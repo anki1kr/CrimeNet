@@ -59,8 +59,6 @@ datasource db {
 // this just keeps FKs consistent if one ever did).
 // ============================================================
 
-
-
 // ----------------- ENUMS -----------------
 
 enum Role {
@@ -92,6 +90,7 @@ enum FirStatus {
 // A Suspect's entire investigative + judicial lifecycle lives in one
 // field. CONVICTED is the terminal state that makes this suspect a
 // "criminal" — no separate table/flag needed.
+
 enum SuspectStatus {
   UNKNOWN
   UNDER_INVESTIGATION
@@ -207,7 +206,13 @@ model User {
   personsCreated        Person[]                    @relation("PersonCreatedBy")
   auditLogs             AuditLog[]
 
+  emailVerified Boolean   @default(false)
+  image         String?
+  sessions      Session[]
+  accounts      Account[]
+
   @@index([policeStationId])
+  @@map("user")
 }
 
 model PoliceStation {
@@ -237,7 +242,7 @@ model Case {
   firs                       FIR[]
   suspects                   Suspect[]
   evidence                   Evidence[]
-  caseEntityLinks             CaseEntityLink[]
+  caseEntityLinks            CaseEntityLink[]
   entityResolutionCandidates EntityResolutionCandidate[]
   caseNarrativeEmbeddings    CaseNarrativeEmbedding[]
 
@@ -303,13 +308,13 @@ model Suspect {
   faceEmbeddings             FaceEmbedding[]
   entityResolutionCandidates EntityResolutionCandidate[] @relation("EntityResolutionSourceSuspect")
 
-  @@index([caseId])
-  @@index([personId])
-  @@index([convictedById])
   // Perf optimization once large — not expressible in the Prisma schema,
   // add via a raw-SQL migration step:
   // CREATE INDEX CONCURRENTLY suspect_convicted_record_idx
   //   ON "Suspect" ("criminalRecordNumber") WHERE status = 'CONVICTED';
+  @@index([caseId])
+  @@index([personId])
+  @@index([convictedById])
 }
 
 // ----------------- EVIDENCE -----------------
@@ -425,7 +430,7 @@ model PersonAlias {
 }
 
 model Phone {
-  id     String  @id @default(uuid())
+  id     String @id @default(uuid())
   number String
 
   personId String?
@@ -480,6 +485,7 @@ model BankAccount {
 }
 
 // Links a resolved Person into a specific case with a role.
+
 model CaseEntityLink {
   id     String @id @default(uuid())
   caseId String
@@ -542,14 +548,14 @@ model FaceEmbedding {
   pineconeSyncedAt DateTime?
   createdAt        DateTime  @default(now())
 
+  // Serves the pinecone-upsert retry job — add via raw-SQL migration:
+  // CREATE INDEX CONCURRENTLY face_embedding_pending_sync_idx
+  //   ON "FaceEmbedding" ("pineconeSyncedAt") WHERE "pineconeSyncedAt" IS NULL;
   @@index([personId])
   @@index([suspectId])
   @@index([evidenceFileId])
   @@index([policeStationId])
   @@index([confirmedById])
-  // Serves the pinecone-upsert retry job — add via raw-SQL migration:
-  // CREATE INDEX CONCURRENTLY face_embedding_pending_sync_idx
-  //   ON "FaceEmbedding" ("pineconeSyncedAt") WHERE "pineconeSyncedAt" IS NULL;
 }
 
 // ----------------- ENTITY RESOLUTION -----------------
@@ -569,7 +575,7 @@ model EntityResolutionCandidate {
 
   matchType       ResolutionMatchType
   confidenceScore Float
-  status          ResolutionStatus @default(PENDING)
+  status          ResolutionStatus    @default(PENDING)
 
   confirmedById String?
   confirmedBy   User?   @relation("EntityResolutionConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -616,10 +622,10 @@ model CaseNarrativeEmbedding {
   pineconeSyncedAt DateTime?
   createdAt        DateTime  @default(now())
 
-  @@index([caseId])
   // Same partial-index pattern as FaceEmbedding above — add via raw-SQL migration:
   // CREATE INDEX CONCURRENTLY case_narrative_embedding_pending_sync_idx
   //   ON "CaseNarrativeEmbedding" ("pineconeSyncedAt") WHERE "pineconeSyncedAt" IS NULL;
+  @@index([caseId])
 }
 
 // ----------------- AUDIT LOG -----------------
@@ -638,4 +644,54 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([action])
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  issuer                String
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([issuer, accountId], map: "account_issuer_accountId_uidx")
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }
