@@ -13,7 +13,7 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             new QueryClient({
                 defaultOptions: {
                     queries: {
-                        staleTime: 2 * 1000, // 30 seconds // that after how much time ou need to fetch the fresh data 
+                        staleTime: 4 * 1000, // 4 seconds // that after how much time ou need to fetch the fresh data 
                     },
                 },
             })
