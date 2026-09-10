@@ -21,5 +21,9 @@
     "express": "^5.2.1",
     "pg": "^8.23.0"
   },
-  "scripts": {}
+  "scripts": {
+    "dev": "bun --watch ./src/app.ts",
+    "build": "bun build ./src/app.ts --outdir ./dist --target bun",
+    "start": "bun run build && bun ./dist/app.js"
+  }
 }
