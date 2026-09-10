@@ -126,6 +126,7 @@ model Account {
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   providerId            String // "google"
   accountId             String // Google's subject id
+  issuer                String?
   accessToken           String?
   refreshToken          String?
   idToken               String?
