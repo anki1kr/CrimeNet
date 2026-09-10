@@ -13,6 +13,7 @@
     "@remixicon/react": "^4.9.0",
     "@shadcn/react": "^0.3.0",
     "@tanstack/react-query": "^5.102.8",
+    "better-auth": "^1.6.31",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
