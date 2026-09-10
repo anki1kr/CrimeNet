@@ -12,54 +12,62 @@ datasource db {
   provider = "postgresql"
 }
 
-// ============================================================
-// AI-Powered Criminal Network Analysis System — Prisma Schema
-// Converted from DBML v5
+// ============================================================================
+// Criminal Network Analysis System — Prisma Schema
+// Postgres (relational source-of-truth) + Cloudflare R2 (files, ptr only)
+// + Neo4j (graph, not modeled here) + Pinecone (vectors, ptr only via `id`)
+// ============================================================================
+// Design notes (read before extending this file):
 //
-// Architecture carried over from the source schema:
-// - Postgres is the relational system of record. No pgvector —
-//   FaceEmbedding and CaseNarrativeEmbedding vectors live in
-//   Pinecone ("face-embeddings" 512-d cosine, "case-narratives"
-//   1536-d cosine indexes), keyed by each row's own `id`. The
-//   Postgres primary key IS the Pinecone vector id.
-// - All binary/file content (FIR scans, evidence files, photos)
-//   lives in Cloudflare R2; Postgres only stores the R2 object key.
+// 1. This is the RELATIONAL source of truth. Neo4j holds the *graph*
+//    projection (nodes/edges) built FROM these rows — we don't model Neo4j
+//    here. Postgres owns durable records; the graph is a queryable view
+//    derived from them, not the other way around.
 //
-// CASCADE / REFERENTIAL-ACTION POLICY
-// Prisma requires an explicit choice per relation — nothing below
-// relies on a default. Three rules, applied consistently:
+// 2. Vectors never live here (§8 of the spec). FaceEmbedding /
+//    CaseNarrativeEmbedding store metadata + `pineconeSyncedAt` only. The
+//    row's own `id` IS the Pinecone vector id — no separate mapping table.
 //
-//   1. Aggregate-root ownership — the child row is meaningless
-//      without its parent, so the parent deletion should take it:
-//        Case      -> FIR, Suspect, Evidence, CaseEntityLink,
-//                     EntityResolutionCandidate, CaseNarrativeEmbedding
-//        Evidence  -> EvidenceFile
-//        EvidenceFile -> OcrResult, AudioTranscript
-//        Person    -> PersonAlias
-//      onDelete: Cascade
+// 3. Files never live here either (§11). EvidenceFile stores an R2 object
+//    key + sha256 hash + ledger tx id — never bytes.
 //
-//   2. Optional cross-links to a resolved/canonical entity where the
-//      FK is already nullable (Person, Suspect, EvidenceFile,
-//      PoliceStation, Location) — the referencing record must
-//      survive, it just reverts to its existing "not yet resolved /
-//      not yet linked" NULL state:
-//      onDelete: SetNull
+// 4. Graph "edge" tables (CallRecord, Transaction, CoOccurrence, ...) are
+//    kept because they are themselves SOURCE DATA (a CDR row, a bank
+//    transaction row) that gets *loaded into* Neo4j — they are not modeled
+//    "just because the graph has an edge type." Each carries the
+//    timestamp + source + confidenceScore the spec calls for on every edge.
 //
-//   3. Links that record who-did-what (User actor FKs: filedById,
-//      loggedById, uploadedById, addedById, convictedById,
-//      createdById, confirmedById, AuditLog.userId) and required
-//      links into a canonical Person (CaseEntityLink.personId,
-//      EntityResolutionCandidate.candidatePersonId) — never silently
-//      delete or orphan accountability / chain-of-custody data.
-//      Deactivate the User (status = SUSPENDED) instead of deleting
-//      the row.
-//      onDelete: Restrict
-//
-// All onUpdate: Cascade (ids are UUIDs and effectively never change,
-// this just keeps FKs consistent if one ever did).
-// ============================================================
+// 5. Deliberately NOT linked, to avoid transitive-linking rubbish:
+//    - Person is never linked directly to Phone/Vehicle/BankAccount as a
+//      hard FK column. That relationship is exactly what `Ownership` (an
+//      edge, itself confidence-scored and revisable) exists to express —
+//      a person "owning" a phone is a claim, not a fact, until an
+//      investigator confirms it. Hardcoding personId onto Phone would
+//      bake in an unconfirmed, un-scored assumption.
+//    - EvidenceFile links to Case (it belongs to an investigation) but NOT
+//      to every entity extracted from it — that provenance already lives
+//      on each edge/candidate row's own `evidenceFileId`/`sourceId`, so we
+//      don't also duplicate it as a many-to-many on EvidenceFile itself.
+//    - AuditLog and LedgerAnchor are intentionally loosely coupled
+//      (resourceType + resourceId as a polymorphic pointer, not a real FK)
+//      because they must be able to reference literally any resource type
+//      in the system, present or future, without a schema migration each
+//      time, and because an audit row must still exist even if the
+//      resource it describes is later deleted.
+//    - FaceEmbedding.policeStationId is intentionally DENORMALIZED (copied
+//      from Case→PoliceStation at write time) per §8.3/§9 — it's what lets
+//      the Pinecone RBAC metadata filter work without a join Pinecone can't
+//      perform. This is the one deliberate exception to "don't duplicate
+//      data," called out explicitly rather than accidental.
+// ============================================================================
 
-// ----------------- ENUMS -----------------
+
+
+// ============================================================================
+// AUTH — Better Auth tables (§6). Shapes match what the Prisma adapter
+// expects; `role` / `policeStationId` are Better Auth `additionalFields`
+// living directly on `User`, not a second profile table (§6.3).
+// ============================================================================
 
 enum Role {
   INSPECTOR
@@ -67,625 +75,81 @@ enum Role {
   AUDIT_LOGGER
 }
 
-enum UserStatus {
-  FORCE_PASSWORD_CHANGE
-  ACTIVE
-  SUSPENDED
-}
-
-enum CaseStatus {
-  ACTIVE
+enum InviteStatus {
   PENDING
-  SOLVED
-  CLOSED
+  ACTIVE
+  REVOKED
 }
-
-enum FirStatus {
-  REGISTERED
-  UNDER_INVESTIGATION
-  CHARGE_SHEET_FILED
-  QUASHED
-}
-
-// A Suspect's entire investigative + judicial lifecycle lives in one
-// field. CONVICTED is the terminal state that makes this suspect a
-// "criminal" — no separate table/flag needed.
-
-enum SuspectStatus {
-  UNKNOWN
-  UNDER_INVESTIGATION
-  CLEARED
-  ARRESTED
-  ABSCONDING
-  CHARGED
-  UNDER_TRIAL
-  CONVICTED
-  ACQUITTED
-}
-
-enum EvidenceType {
-  PHYSICAL
-  DIGITAL
-  DOCUMENTARY
-  BIOLOGICAL
-  TESTIMONIAL
-}
-
-enum EvidenceStatus {
-  LOGGED
-  IN_LAB_ANALYSIS
-  IN_TRANSIT
-  SECURED_IN_LOCKER
-  COURT_RELEASED
-}
-
-enum Gender {
-  MALE
-  FEMALE
-  OTHER
-}
-
-enum EvidenceFileType {
-  AUDIO
-  IMAGE
-  DOCUMENT
-  VIDEO
-  CSV
-}
-
-enum IdentitySource {
-  MANUAL
-  FIR_INFERRED
-  FACE_MATCH_CONFIRMED
-}
-
-enum ResolutionMatchType {
-  FUZZY
-  PHONETIC
-  FACE
-  MANUAL
-}
-
-enum ResolutionStatus {
-  PENDING
-  CONFIRMED
-  REJECTED
-}
-
-enum RiskBand {
-  GREEN
-  AMBER
-  RED
-}
-
-enum CaseEntityRole {
-  SUSPECT
-  VICTIM
-  WITNESS
-  ASSOCIATE
-  VEHICLE_OWNER
-}
-
-enum AuditAction {
-  CREATE
-  UPDATE
-  DELETE
-  READ_SENSITIVE
-  EXPORT
-  FACE_MATCH_QUERY
-  ENTITY_RESOLUTION_CONFIRM
-  SUSPECT_STATUS_CHANGE
-  LOGIN
-}
-
-// ----------------- CORE -----------------
 
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  name         String
-  passwordHash String
-  role         Role
-  status       UserStatus @default(FORCE_PASSWORD_CHANGE)
-
-  policeStationId String?
-  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  createdAt DateTime  @default(now())
-  updatedAt DateTime? @updatedAt
-
-  // Reverse relations — every one of these is an accountability /
-  // chain-of-custody actor link, hence onDelete: Restrict above.
-  firsFiled             FIR[]                       @relation("FirFiledBy")
-  evidenceLogged        Evidence[]                  @relation("EvidenceLoggedBy")
-  evidenceFilesUploaded EvidenceFile[]              @relation("EvidenceFileUploadedBy")
-  caseEntityLinksAdded  CaseEntityLink[]            @relation("CaseEntityLinkAddedBy")
-  faceMatchesConfirmed  FaceEmbedding[]             @relation("FaceEmbeddingConfirmedBy")
-  resolutionsConfirmed  EntityResolutionCandidate[] @relation("EntityResolutionConfirmedBy")
-  suspectsConvicted     Suspect[]                   @relation("SuspectConvictedBy")
-  personsCreated        Person[]                    @relation("PersonCreatedBy")
-  auditLogs             AuditLog[]
-
-  emailVerified Boolean   @default(false)
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  sessions      Session[]
-  accounts      Account[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  @@index([policeStationId])
+  // additionalFields (Better Auth) — authorization, never asserted by Google
+  role            Role
+  policeStationId String?
+  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id])
+
+  banned         Boolean   @default(false) // Better Auth `admin` plugin
+  banReason      String?
+  banExpires     DateTime?
+
+  sessions Session[]
+  accounts Account[]
+
+  // reverse relations — kept minimal, only what's actually queried from User
+  invitedUsersCreated InvitedUser[]     @relation("InvitedBy")
+  auditLogs           AuditLog[]
+  entityReviews       EntityResolutionCandidate[]
+  caseExports         CaseExport[]
+  warrantsGranted     WarrantAccess[]
+
   @@map("user")
 }
 
-model PoliceStation {
-  id       String  @id @default(uuid())
-  name     String
-  district String?
-
-  users           User[]
-  cases           Case[]
-  locations       Location[]
-  faceEmbeddings  FaceEmbedding[]
-  crimeZoneScores CrimeZoneScore[]
-}
-
-model Case {
-  id              String        @id @default(uuid())
-  policeStationId String
-  policeStation   PoliceStation @relation(fields: [policeStationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  locationId String?
-  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  caseStatus CaseStatus @default(PENDING)
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime?  @updatedAt
-
-  firs                       FIR[]
-  suspects                   Suspect[]
-  evidence                   Evidence[]
-  caseEntityLinks            CaseEntityLink[]
-  entityResolutionCandidates EntityResolutionCandidate[]
-  caseNarrativeEmbeddings    CaseNarrativeEmbedding[]
-
-  @@index([policeStationId])
-  @@index([locationId])
-}
-
-// ----------------- FIR -----------------
-
-model FIR {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  firNumber         String    @unique
-  firDocumentNumber String?
-  firDocumentR2Key  String?
-  status            FirStatus @default(REGISTERED)
-  description       String?
-
-  filedById String
-  filedBy   User   @relation("FirFiledBy", fields: [filedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  registeredAt DateTime @default(now())
-
-  @@index([caseId])
-  @@index([filedById])
-}
-
-// ----------------- SUSPECT -----------------
-// Case-scoped MENTION of a person, not the canonical identity —
-// personId resolves to Person once entity/face resolution confirms
-// it. A Suspect reaching status = CONVICTED *is* what makes them a
-// "criminal"; criminal-record fields live directly on this row.
-
-model Suspect {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  personId String?
-  person   Person? @relation(fields: [personId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  name                 String
-  gender               Gender?
-  dob                  DateTime?
-  nationalIdNumber     String?
-  status               SuspectStatus @default(UNDER_INVESTIGATION)
-  arrestDate           DateTime?
-  contactInfo          String?
-  photoR2Key           String?
-  criminalRecordNumber String?       @unique
-
-  convictedById String?
-  convictedBy   User?     @relation("SuspectConvictedBy", fields: [convictedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  convictedAt   DateTime?
-
-  notes     String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime? @updatedAt // bumped on every status transition
-
-  evidence                   Evidence[]
-  faceEmbeddings             FaceEmbedding[]
-  entityResolutionCandidates EntityResolutionCandidate[] @relation("EntityResolutionSourceSuspect")
-
-  // Perf optimization once large — not expressible in the Prisma schema,
-  // add via a raw-SQL migration step:
-  // CREATE INDEX CONCURRENTLY suspect_convicted_record_idx
-  //   ON "Suspect" ("criminalRecordNumber") WHERE status = 'CONVICTED';
-  @@index([caseId])
-  @@index([personId])
-  @@index([convictedById])
-}
-
-// ----------------- EVIDENCE -----------------
-
-model Evidence {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  suspectId String?
-  suspect   Suspect? @relation(fields: [suspectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  type        EvidenceType
-  status      EvidenceStatus @default(LOGGED)
-  description String?
-  collectedAt DateTime       @default(now())
-
-  loggedById String
-  loggedBy   User   @relation("EvidenceLoggedBy", fields: [loggedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  files EvidenceFile[]
-
-  @@index([caseId])
-  @@index([suspectId])
-  @@index([loggedById])
-}
-
-model EvidenceFile {
-  id         String   @id @default(uuid())
-  evidenceId String
-  evidence   Evidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  fileType         EvidenceFileType
-  r2Key            String
-  mimeType         String?
-  originalFileName String?
-  sizeBytes        BigInt?
-
-  uploadedById String
-  uploadedBy   User   @relation("EvidenceFileUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  uploadedAt DateTime @default(now())
-
-  ocrResult       OcrResult?
-  audioTranscript AudioTranscript?
-  faceEmbeddings  FaceEmbedding[]
-
-  @@index([evidenceId])
-  @@index([uploadedById])
-}
-
-model OcrResult {
-  id             String       @id @default(uuid())
-  evidenceFileId String       @unique
-  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  extractedText String?
-  confidence    Float?
-  language      String?
-  processedAt   DateTime @default(now())
-}
-
-model AudioTranscript {
-  id             String       @id @default(uuid())
-  evidenceFileId String       @unique
-  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  transcriptText  String?
-  language        String?
-  durationSeconds Int?
-  confidence      Float?
-  processedAt     DateTime @default(now())
-}
-
-// ----------------- KNOWLEDGE-GRAPH ENTITY MIRROR -----------------
-
-model Person {
-  id               String         @id @default(uuid())
-  canonicalName    String
-  gender           Gender?
-  dob              DateTime?
-  nationalIdNumber String?
-  photoR2Key       String?
-  identitySource   IdentitySource @default(MANUAL)
-  nameConfidence   Float?
-
-  createdById String?
-  createdBy   User?   @relation("PersonCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  createdAt DateTime @default(now())
-
-  aliases                    PersonAlias[]
-  phones                     Phone[]
-  vehicles                   Vehicle[]
-  bankAccounts               BankAccount[]
-  suspects                   Suspect[]
-  caseEntityLinks            CaseEntityLink[]
-  faceEmbeddings             FaceEmbedding[]
-  entityResolutionCandidates EntityResolutionCandidate[] @relation("EntityResolutionCandidatePerson")
-
-  @@index([createdById])
-}
-
-model PersonAlias {
-  id       String @id @default(uuid())
-  personId String
-  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  alias  String
-  source String?
-
-  @@index([personId])
-}
-
-model Phone {
-  id     String @id @default(uuid())
-  number String
-
-  personId String?
-  person   Person? @relation(fields: [personId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  carrier    String?
-  verifiedAt DateTime?
-
-  @@index([number])
-  @@index([personId])
-}
-
-model Vehicle {
-  id          String @id @default(uuid())
-  plateNumber String
-
-  personId String?
-  person   Person? @relation(fields: [personId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  type  String?
-  color String?
-
-  @@index([plateNumber])
-  @@index([personId])
-}
-
-model Location {
-  id      String  @id @default(uuid())
-  name    String?
-  lat     Float
-  lng     Float
-  address String?
-
-  policeStationId String?
-  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  cases Case[]
-
-  @@index([policeStationId])
-}
-
-model BankAccount {
-  id                     String  @id @default(uuid())
-  accountNumberEncrypted String
-  bankName               String
-  ifsc                   String?
-
-  personId String?
-  person   Person? @relation(fields: [personId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  @@index([personId])
-}
-
-// Links a resolved Person into a specific case with a role.
-
-model CaseEntityLink {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  personId String
-  person   Person @relation(fields: [personId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  role CaseEntityRole
-
-  addedById String
-  addedBy   User   @relation("CaseEntityLinkAddedBy", fields: [addedById], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  addedAt DateTime @default(now())
-
-  @@index([caseId])
-  @@index([personId])
-  @@index([addedById])
-}
-
-// ----------------- FACE RECOGNITION -----------------
-// The raw embedding vector is NOT a column here — it lives in
-// Pinecone's `face-embeddings` index (512-d, cosine), keyed by this
-// row's own `id`. This table is the source of truth for everything
-// else: provenance, confidence, confirmation state, sync status, and
-// the denormalized station used for RBAC filtering at query time.
-
-model FaceEmbedding {
-  id String @id @default(uuid())
-
-  personId String?
-  person   Person? @relation(fields: [personId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  suspectId String?
-  suspect   Suspect? @relation(fields: [suspectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  evidenceFileId String?
-  evidenceFile   EvidenceFile? @relation(fields: [evidenceFileId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  // Denormalized from suspectId/evidenceFileId -> Case -> PoliceStation
-  // at write time, purely so the Pinecone metadata filter enforcing
-  // INSPECTOR station-scoped faceMatch doesn't need a join Pinecone
-  // can't perform.
-  policeStationId String?
-  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  sourceImageR2Key   String
-  sourceType         String? // FIR_ANNEXURE | CCTV_STILL | SOCIAL_MEDIA | SUSPECT_BOOKING_PHOTO
-  detectorConfidence Float
-  matchConfidence    Float?
-  status             ResolutionStatus @default(PENDING)
-
-  confirmedById String?
-  confirmedBy   User?     @relation("FaceEmbeddingConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  confirmedAt   DateTime?
-
-  // NULL = "recorded in Postgres, not yet queryable via face-match".
-  // A vector being queryable in Pinecone with no Postgres row here
-  // should never happen — Pinecone is never written first.
-  pineconeSyncedAt DateTime?
-  createdAt        DateTime  @default(now())
-
-  // Serves the pinecone-upsert retry job — add via raw-SQL migration:
-  // CREATE INDEX CONCURRENTLY face_embedding_pending_sync_idx
-  //   ON "FaceEmbedding" ("pineconeSyncedAt") WHERE "pineconeSyncedAt" IS NULL;
-  @@index([personId])
-  @@index([suspectId])
-  @@index([evidenceFileId])
-  @@index([policeStationId])
-  @@index([confirmedById])
-}
-
-// ----------------- ENTITY RESOLUTION -----------------
-
-model EntityResolutionCandidate {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  sourceSuspectId String?
-  sourceSuspect   Suspect? @relation("EntityResolutionSourceSuspect", fields: [sourceSuspectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  sourceMentionText String
-
-  candidatePersonId String
-  candidatePerson   Person @relation("EntityResolutionCandidatePerson", fields: [candidatePersonId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  matchType       ResolutionMatchType
-  confidenceScore Float
-  status          ResolutionStatus    @default(PENDING)
-
-  confirmedById String?
-  confirmedBy   User?   @relation("EntityResolutionConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([caseId])
-  @@index([sourceSuspectId])
-  @@index([candidatePersonId])
-  @@index([confirmedById])
-}
-
-// ----------------- GEOSPATIAL RISK -----------------
-
-model CrimeZoneScore {
-  id          String   @id @default(uuid())
-  h3Index     String
-  riskScore   Float
-  band        RiskBand
-  offenseType String? // NULL = all-offense-types aggregate score for the hex
-
-  policeStationId String
-  policeStation   PoliceStation @relation(fields: [policeStationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  computedAt DateTime @default(now())
-
-  @@index([h3Index])
-  @@index([policeStationId])
-}
-
-// ----------------- SEMANTIC SEARCH -----------------
-// Same pattern as FaceEmbedding: the raw vector lives in Pinecone's
-// `case-narratives` index (1536-d, cosine), keyed by this row's own
-// `id`. No denormalized policeStationId — the `case` RBAC resource is
-// `all`-scoped for every role, so caseId alone is enough to filter on.
-
-model CaseNarrativeEmbedding {
-  id     String @id @default(uuid())
-  caseId String
-  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  sourceText String
-
-  pineconeSyncedAt DateTime?
-  createdAt        DateTime  @default(now())
-
-  // Same partial-index pattern as FaceEmbedding above — add via raw-SQL migration:
-  // CREATE INDEX CONCURRENTLY case_narrative_embedding_pending_sync_idx
-  //   ON "CaseNarrativeEmbedding" ("pineconeSyncedAt") WHERE "pineconeSyncedAt" IS NULL;
-  @@index([caseId])
-}
-
-// ----------------- AUDIT LOG -----------------
-
-model AuditLog {
-  id     String @id @default(uuid())
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  action       AuditAction
-  resourceType String // e.g. Case, FaceEmbedding, Evidence, Suspect, AuditLog itself
-  resourceId   String
-  metadata     Json? // filters used, confidence scores, query params, SUSPECT_STATUS_CHANGE from/to pair
-  ipAddress    String?
-  createdAt    DateTime    @default(now())
-
-  @@index([userId, createdAt])
-  @@index([action])
-}
-
 model Session {
-  id        String   @id
-  expiresAt DateTime
-  token     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?
+  id        String   @id @default(cuid())
+  token     String   @unique
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  @@unique([token])
   @@index([userId])
   @@map("session")
 }
 
 model Account {
-  id                    String    @id
-  issuer                String
-  accountId             String
-  providerId            String
+  id                    String    @id @default(cuid())
   userId                String
   user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId            String // "google"
+  accountId             String // Google's subject id
   accessToken           String?
   refreshToken          String?
   idToken               String?
   accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
-  scope                 String?
-  password              String?
+  scope                 String? // "email profile" (§6.2 — minimal scope)
+  password              String? // unused — no password auth (§6.2), kept for adapter shape
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  @@unique([issuer, accountId], map: "account_issuer_accountId_uidx")
+  @@unique([providerId, accountId])
   @@index([userId])
   @@map("account")
 }
 
 model Verification {
-  id         String   @id
+  id         String   @id @default(cuid())
   identifier String
   value      String
   expiresAt  DateTime
@@ -694,4 +158,615 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// Invite-only onboarding gate (§6.3) — the actual authorization boundary.
+model InvitedUser {
+  id              String       @id @default(cuid())
+  email           String       @unique
+  role            Role
+  policeStationId String?
+  policeStation   PoliceStation? @relation(fields: [policeStationId], references: [id])
+  status          InviteStatus @default(PENDING)
+  invitedById     String
+  invitedBy       User         @relation("InvitedBy", fields: [invitedById], references: [id])
+  createdAt       DateTime     @default(now())
+  activatedAt     DateTime?
+
+  @@index([status])
+  @@map("invited_user")
+}
+
+// ============================================================================
+// ORG STRUCTURE
+// ============================================================================
+
+model PoliceStation {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  district  String
+  state     String
+  createdAt DateTime @default(now())
+
+  users        User[]
+  invitedUsers InvitedUser[]
+  cases        Case[]
+
+  @@map("police_station")
+}
+
+// ============================================================================
+// CASE — the anchor every source record and entity ultimately traces back to
+// ============================================================================
+
+enum CaseStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  CLOSED
+  ARCHIVED
+}
+
+model Case {
+  id              String     @id @default(cuid())
+  firNumber       String     @unique
+  policeStationId String
+  policeStation   PoliceStation @relation(fields: [policeStationId], references: [id])
+  offenseType     String
+  narrative       String
+  status          CaseStatus @default(OPEN)
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  evidenceFiles         EvidenceFile[]
+  personLinks           PersonCase[]
+  callRecords           CallRecord[]
+  transactions          Transaction[]
+  coOccurrences         CoOccurrence[]
+  narrativeEmbeddings   CaseNarrativeEmbedding[]
+  caseExports           CaseExport[]
+  warrantAccesses       WarrantAccess[]
+
+  @@index([policeStationId])
+  @@index([status])
+  @@map("case")
+}
+
+// ============================================================================
+// CORE ENTITIES (graph nodes' relational source)
+// Kept deliberately "flat" — no direct FK to each other. Any relationship
+// between two of these is an explicit, confidence-scored edge below.
+// ============================================================================
+
+enum PersonStatus {
+  IDENTIFIED
+  UNIDENTIFIED
+}
+
+enum IdentitySource {
+  CONFIRMED       // investigator-confirmed identity
+  FIR_INFERRED    // named only via NER on a linked FIR narrative (Module G.4)
+  MANUAL          // named manually by an investigator with no face match
+}
+
+model Person {
+  id             String         @id @default(cuid())
+  fullName       String?
+  aliases        String[]       @default([])
+  dateOfBirth    DateTime?
+  gender         String?
+  status         PersonStatus   @default(UNIDENTIFIED)
+  identitySource IdentitySource?
+  photoR2Key     String? // representative thumbnail, R2 object key — not the file itself
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  caseLinks              PersonCase[]
+  faceEmbeddings         FaceEmbedding[]
+  ownershipClaims        Ownership[]
+  coOccurrencesAsA       CoOccurrence[]           @relation("CoOccurrencePersonA")
+  coOccurrencesAsB       CoOccurrence[]           @relation("CoOccurrencePersonB")
+  associationsAsA        FamilyOrAssociate[]      @relation("AssociatePersonA")
+  associationsAsB        FamilyOrAssociate[]      @relation("AssociatePersonB")
+  resolutionCandidatesAs EntityResolutionCandidate[] @relation("CandidatePerson")
+
+  @@index([status])
+  @@map("person")
+}
+
+// A person's involvement in a specific case — needed because Person is
+// case-independent (the same person can recur across cases) but their role
+// in each case is not.
+enum PersonRoleInCase {
+  SUSPECT
+  VICTIM
+  WITNESS
+  ASSOCIATE
+}
+
+model PersonCase {
+  id       String           @id @default(cuid())
+  personId String
+  person   Person           @relation(fields: [personId], references: [id], onDelete: Cascade)
+  caseId   String
+  case     Case             @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  role     PersonRoleInCase
+  addedAt  DateTime         @default(now())
+
+  @@unique([personId, caseId, role])
+  @@index([caseId])
+  @@map("person_case")
+}
+
+model Phone {
+  id        String   @id @default(cuid())
+  number    String   @unique
+  carrier   String?
+  createdAt DateTime @default(now())
+
+  callsAsCaller       CallRecord[]     @relation("CallerPhone")
+  callsAsCallee       CallRecord[]     @relation("CalleePhone")
+  ownershipClaims     Ownership[]
+
+  @@map("phone")
+}
+
+model Vehicle {
+  id           String   @id @default(cuid())
+  plateNumber  String   @unique // XX-00-XX-0000
+  vehicleType  String?
+  createdAt    DateTime @default(now())
+
+  ownershipClaims Ownership[]
+
+  @@map("vehicle")
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  accountNumber String   @unique
+  bankName      String
+  ifsc          String?
+  createdAt     DateTime @default(now())
+
+  transactionsSent     Transaction[] @relation("FromAccount")
+  transactionsReceived Transaction[] @relation("ToAccount")
+  ownershipClaims      Ownership[]
+
+  @@map("bank_account")
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  name      String?
+  latitude  Float
+  longitude Float
+  h3Index   String? // resolution ~8-9, for zone aggregation (Module H)
+  createdAt DateTime @default(now())
+
+  coOccurrences    CoOccurrence[]
+  physicalProximities PhysicalProximity[]
+
+  @@index([h3Index])
+  @@map("location")
+}
+
+// ============================================================================
+// EDGES — each mirrors a Neo4j edge type (§3 C.2), carries
+// timestamp + sourceReliability + confidenceScore, and is itself SOURCE DATA
+// (a literal CDR/transaction/sighting row), not a derived graph artifact.
+// ============================================================================
+
+enum SourceReliabilityTier {
+  UNVERIFIED
+  LOW
+  MEDIUM
+  HIGH
+  CORROBORATED
+}
+
+model CallRecord {
+  id               String                @id @default(cuid())
+  caseId           String
+  case             Case                  @relation(fields: [caseId], references: [id])
+  callerPhoneId    String
+  callerPhone      Phone                 @relation("CallerPhone", fields: [callerPhoneId], references: [id])
+  calleePhoneId    String
+  calleePhone      Phone                 @relation("CalleePhone", fields: [calleePhoneId], references: [id])
+  occurredAt       DateTime
+  durationSeconds  Int?
+  sourceEvidenceId String?
+  sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability      SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore  Float                 @default(1.0)
+  createdAt        DateTime              @default(now())
+
+  @@index([caseId])
+  @@index([callerPhoneId])
+  @@index([calleePhoneId])
+  @@map("call_record")
+}
+
+model Transaction {
+  id                String                @id @default(cuid())
+  caseId            String
+  case              Case                  @relation(fields: [caseId], references: [id])
+  fromAccountId     String
+  fromAccount       BankAccount           @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccountId       String
+  toAccount         BankAccount           @relation("ToAccount", fields: [toAccountId], references: [id])
+  amount            Decimal               @db.Decimal(14, 2)
+  occurredAt        DateTime
+  sourceEvidenceId  String?
+  sourceEvidence    EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability       SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore   Float                 @default(1.0)
+  createdAt         DateTime              @default(now())
+
+  @@index([caseId])
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@map("transaction")
+}
+
+// Two persons observed together (at a location, in a time window) — the
+// source signal, distinct from FamilyOrAssociate which is a claimed
+// relationship independent of any single sighting.
+model CoOccurrence {
+  id                String                @id @default(cuid())
+  caseId            String
+  case              Case                  @relation(fields: [caseId], references: [id])
+  personAId         String
+  personA           Person                @relation("CoOccurrencePersonA", fields: [personAId], references: [id])
+  personBId         String
+  personB           Person                @relation("CoOccurrencePersonB", fields: [personBId], references: [id])
+  locationId        String?
+  location          Location?             @relation(fields: [locationId], references: [id])
+  occurredAt        DateTime
+  sourceEvidenceId  String?
+  sourceEvidence    EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability       SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore   Float                 @default(1.0)
+  createdAt         DateTime              @default(now())
+
+  @@index([caseId])
+  @@index([personAId])
+  @@index([personBId])
+  @@map("co_occurrence")
+}
+
+enum AssociationType {
+  FAMILY
+  ASSOCIATE
+  KNOWN_CRIMINAL_LINK
+}
+
+// A claimed/confirmed relationship between two persons — independent of any
+// single sighting (unlike CoOccurrence).
+model FamilyOrAssociate {
+  id                String                @id @default(cuid())
+  personAId         String
+  personA           Person                @relation("AssociatePersonA", fields: [personAId], references: [id])
+  personBId         String
+  personB           Person                @relation("AssociatePersonB", fields: [personBId], references: [id])
+  associationType    AssociationType
+  sourceEvidenceId  String?
+  sourceEvidence    EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability       SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore   Float                 @default(1.0)
+  createdAt         DateTime              @default(now())
+
+  @@unique([personAId, personBId, associationType])
+  @@index([personAId])
+  @@index([personBId])
+  @@map("family_or_associate")
+}
+
+enum OwnedAssetType {
+  PHONE
+  VEHICLE
+  BANK_ACCOUNT
+}
+
+// Ownership is its own edge (not a hard FK on Phone/Vehicle/BankAccount)
+// because it is a *claim* requiring the same confirm/reject flow as any
+// other entity-resolution candidate (§3 C.1 principle applied to assets).
+model Ownership {
+  id                String                @id @default(cuid())
+  personId          String
+  person            Person                @relation(fields: [personId], references: [id])
+  assetType         OwnedAssetType
+  phoneId           String?
+  phone             Phone?                @relation(fields: [phoneId], references: [id])
+  vehicleId         String?
+  vehicle           Vehicle?              @relation(fields: [vehicleId], references: [id])
+  bankAccountId     String?
+  bankAccount       BankAccount?          @relation(fields: [bankAccountId], references: [id])
+  sourceEvidenceId  String?
+  sourceEvidence    EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability       SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore   Float                 @default(1.0)
+  confirmed         Boolean               @default(false)
+  createdAt         DateTime              @default(now())
+
+  @@index([personId])
+  @@index([phoneId])
+  @@index([vehicleId])
+  @@index([bankAccountId])
+  @@map("ownership")
+}
+
+// A person physically placed at a location at a time (surveillance-derived),
+// distinct from CoOccurrence which is person-to-person.
+model PhysicalProximity {
+  id                String                @id @default(cuid())
+  personId          String
+  locationId        String
+  location          Location              @relation(fields: [locationId], references: [id])
+  observedAt        DateTime
+  sourceEvidenceId  String?
+  sourceEvidence    EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
+  reliability       SourceReliabilityTier @default(UNVERIFIED)
+  confidenceScore   Float                 @default(1.0)
+  createdAt         DateTime              @default(now())
+
+  @@index([personId])
+  @@index([locationId])
+  @@map("physical_proximity")
+}
+
+// ============================================================================
+// EVIDENCE / FILES — R2 pointer + hash only (§11). Never the file bytes.
+// ============================================================================
+
+enum EvidenceSourceType {
+  FIR
+  CDR
+  BANK_STATEMENT
+  SURVEILLANCE
+  SOCIAL_MEDIA
+  CRIMINAL_DB
+  PHOTO
+}
+
+model EvidenceFile {
+  id              String             @id @default(cuid())
+  caseId          String
+  case            Case               @relation(fields: [caseId], references: [id])
+  sourceType      EvidenceSourceType
+  r2ObjectKey     String             @unique
+  sha256Hash      String
+  uploadedById    String?
+  ledgerTxId      String? // AnchorEvidenceHash tx id (Module I.2)
+  createdAt       DateTime           @default(now())
+
+  // reverse relations from edges/embeddings that cite this file as their
+  // provenance — intentionally NOT an exhaustive many-to-many; each edge
+  // just points back here via its own sourceEvidenceId.
+  callRecords     CallRecord[]
+  transactions    Transaction[]
+  coOccurrences   CoOccurrence[]
+  associations    FamilyOrAssociate[]
+  ownerships      Ownership[]
+  proximities     PhysicalProximity[]
+  faceEmbeddings  FaceEmbedding[]
+  narrativeEmbeds CaseNarrativeEmbedding[]
+
+  @@index([caseId])
+  @@map("evidence_file")
+}
+
+// ============================================================================
+// ENTITY RESOLUTION — candidates always PENDING until human confirmation
+// (§3 C.1 — "never silently auto-correct")
+// ============================================================================
+
+enum ResolutionEntityType {
+  PERSON
+}
+
+enum ResolutionMatchMethod {
+  FUZZY
+  PHONETIC
+  SECONDARY_SIGNAL // phone/vehicle/DOB/case overlap
+  FACE_EMBEDDING
+}
+
+enum ResolutionStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model EntityResolutionCandidate {
+  id              String                 @id @default(cuid())
+  entityType      ResolutionEntityType   @default(PERSON)
+  // the existing record this candidate proposes merging with
+  candidatePersonId String
+  candidatePerson   Person               @relation("CandidatePerson", fields: [candidatePersonId], references: [id])
+  matchMethod     ResolutionMatchMethod
+  confidenceScore Float
+  status          ResolutionStatus       @default(PENDING)
+  reviewedById    String?
+  reviewedBy      User?                  @relation(fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  createdAt       DateTime               @default(now())
+
+  @@index([status])
+  @@index([candidatePersonId])
+  @@map("entity_resolution_candidate")
+}
+
+// ============================================================================
+// VECTOR-BACKED MODELS — metadata only. `id` IS the Pinecone vector id.
+// (§8) No embeddingVector column — pgvector was dropped in v4.
+// ============================================================================
+
+enum FaceMatchStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model FaceEmbedding {
+  id                String          @id @default(cuid())
+  evidenceFileId    String
+  evidenceFile      EvidenceFile    @relation(fields: [evidenceFileId], references: [id])
+  personId          String?         // null until confirmed/created (Module G.3-4)
+  person            Person?         @relation(fields: [personId], references: [id])
+  // denormalized on write from Case→PoliceStation (§8.3/§9) — enables the
+  // Pinecone RBAC metadata filter without a join Pinecone can't do.
+  policeStationId   String
+  boundingBox       Json // { x, y, width, height }
+  detectorConfidence Float
+  status            FaceMatchStatus @default(PENDING)
+  identitySource    IdentitySource?
+  pineconeSyncedAt  DateTime? // null = "processing" state, honestly surfaced in UI
+  createdAt         DateTime        @default(now())
+
+  @@index([personId])
+  @@index([policeStationId])
+  @@index([status])
+  @@map("face_embedding")
+}
+
+model CaseNarrativeEmbedding {
+  id               String       @id @default(cuid())
+  caseId           String
+  case             Case         @relation(fields: [caseId], references: [id])
+  evidenceFileId   String?
+  evidenceFile     EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
+  textSnippet      String
+  pineconeSyncedAt DateTime?
+  createdAt        DateTime     @default(now())
+
+  @@index([caseId])
+  @@map("case_narrative_embedding")
+}
+
+// ============================================================================
+// GEOSPATIAL — cached, recomputed on schedule (Module H)
+// ============================================================================
+
+enum RiskBand {
+  GREEN
+  AMBER
+  RED
+}
+
+model CrimeZoneScore {
+  id          String   @id @default(cuid())
+  h3Index     String
+  offenseType String? // null = aggregate across all offense types
+  riskScore   Float // normalized 0-1
+  band        RiskBand
+  computedAt  DateTime @default(now())
+
+  @@unique([h3Index, offenseType])
+  @@index([band])
+  @@map("crime_zone_score")
+}
+
+// ============================================================================
+// BLOCKCHAIN / LEDGER — hashes and access-control transactions only.
+// Raw personal data never touches this table (Module I closing note).
+// ============================================================================
+
+enum LedgerAnchorType {
+  EVIDENCE_HASH
+  AUDIT_BATCH
+  GRAPH_SNAPSHOT
+}
+
+// Polymorphic-by-convention pointer (resourceType + resourceId), not a real
+// FK — an anchor must be able to reference any resource type, and must
+// survive that resource later being deleted.
+model LedgerAnchor {
+  id           String           @id @default(cuid())
+  anchorType   LedgerAnchorType
+  resourceType String // e.g. "EvidenceFile", "AuditLog", "Graph"
+  resourceId   String? // null for e.g. a full-graph snapshot anchor
+  hash         String // sha256
+  txId         String // Fabric transaction id
+  anchoredAt   DateTime         @default(now())
+
+  @@index([resourceType, resourceId])
+  @@map("ledger_anchor")
+}
+
+enum WarrantResource {
+  FACE_MATCH_ESCALATION
+  BULK_FINANCIAL_ACCESS
+  CROSS_STATION_ENTITY_RESOLUTION
+}
+
+// Smart-contract-gated escalation (Module I.5 / §6 smart-contract gate)
+model WarrantAccess {
+  id           String          @id @default(cuid())
+  caseId       String
+  case         Case            @relation(fields: [caseId], references: [id])
+  resource     WarrantResource
+  grantedToId  String
+  grantedTo    User            @relation(fields: [grantedToId], references: [id])
+  warrantHash  String
+  txId         String // GrantWarrantAccess chaincode tx id
+  grantedAt    DateTime        @default(now())
+  expiresAt    DateTime?
+
+  @@index([caseId])
+  @@index([grantedToId])
+  @@map("warrant_access")
+}
+
+// ============================================================================
+// AUDIT — append-only. Every query, expansion, face-match, export.
+// ============================================================================
+
+enum AuditAction {
+  READ
+  WRITE
+  FACE_MATCH_QUERY
+  FACE_MATCH_CONFIRM
+  FACE_MATCH_REJECT
+  CASE_EXPORT
+  GRAPH_QUERY
+  NL_QUERY
+  LOGIN
+  WARRANT_ESCALATION
+}
+
+// Loosely coupled by design (see file header) — resourceType/resourceId is
+// a descriptive pointer, not an FK, so this table never blocks a delete
+// and never needs a migration to audit a new resource type.
+model AuditLog {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  action       AuditAction
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime    @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+model CaseExport {
+  id            String   @id @default(cuid())
+  caseId        String
+  case          Case     @relation(fields: [caseId], references: [id])
+  exportedById  String
+  exportedBy    User     @relation(fields: [exportedById], references: [id])
+  filters       Json?
+  ledgerTxId    String?
+  createdAt     DateTime @default(now())
+
+  @@index([caseId])
+  @@map("case_export")
 }
