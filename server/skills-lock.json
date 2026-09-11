@@ -1,6 +1,60 @@
 {
   "version": 1,
   "skills": {
+    "pinecone-assistant": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-assistant/SKILL.md",
+      "computedHash": "cd14a0d3c9ab8c0252baaf308dfece9794ade9f2287ccb9d0654027b19e8e039"
+    },
+    "pinecone-cli": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-cli/SKILL.md",
+      "computedHash": "3b3bfe7904799937da26267b2761e2f523989524eac56701076143b7da299be1"
+    },
+    "pinecone-docs": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-docs/SKILL.md",
+      "computedHash": "a9b262a04fe2d5d81bac2e59acc79cc609429a94ecbb710bc18f996926de18e1"
+    },
+    "pinecone-full-text-search": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-full-text-search/SKILL.md",
+      "computedHash": "c8fb03f2e8f515772942ddf83d10956a27ecba0948be075fdc7a4361d016166a"
+    },
+    "pinecone-help": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-help/SKILL.md",
+      "computedHash": "b2b39ef558cea6b1a9dfad1147da8ecf800ba4e5d127f3e7df5e719a2d72e860"
+    },
+    "pinecone-mcp": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-mcp/SKILL.md",
+      "computedHash": "ced96211bfe2cd8a09d257b9a2e92def6bb0e4d4c89452d298e8e0acd77cb890"
+    },
+    "pinecone-n8n": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-n8n/SKILL.md",
+      "computedHash": "ad618782544d2335efbbad477e433d33e722c5e8e0cd2b8949f5e021b8672a5f"
+    },
+    "pinecone-query": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-query/SKILL.md",
+      "computedHash": "9bc01b2ab4f1f9b6b6666998e9a82ac64eb103a6e1d85a76a4210037731635bc"
+    },
+    "pinecone-quickstart": {
+      "source": "pinecone-io/skills",
+      "sourceType": "github",
+      "skillPath": "skills/pinecone-quickstart/SKILL.md",
+      "computedHash": "ab8eeb5e6457cab0edbb9f88a130394ca737dd5ed52736787660e4a5bab552bc"
+    },
     "prisma-cli": {
       "source": "prisma/skills",
       "sourceType": "github",
