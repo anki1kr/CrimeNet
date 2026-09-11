@@ -30,8 +30,13 @@ app.get('/health',async (req:Request,res:Response) => {
         sourceId:"source/created",
         workspaceId:"hello"
     }
-      await inngest.send(inngestEventTypes.sourceCreated.create(input));
+      await inngest.send(inngestEventTypes.sourceCreated.create(input)); // demo
   return res.status(200).json({health:"ok"})
+})
+
+app.post('/upload',uploadSinglePdf,async(req: Request, res: Response) => {
+ console.log(req.file)
+ res.status(201).json({status:"file uploaded"})
 })
 
 app.use(errorHandler);
