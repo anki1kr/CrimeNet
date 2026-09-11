@@ -4,6 +4,10 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth";
 import 'dotenv/config'
 import type {Request,Response} from 'express'
+import { inngest } from "./inngest/client.js";
+import { functions } from "./inngest/index.js";
+import { serve } from 'inngest/express';
+import * as inngestEventTypes from './inngest/types'
 
 const app = express();
 const PORT = process.env.PORT
@@ -12,14 +16,20 @@ app.all('/api/auth/{*any}', toNodeHandler(auth));
 
 // Mount body-parsing middleware after the Better Auth handler.
 app.use(express.json());
+app.use("/api/inngest", serve({ client: inngest, functions }));
 app.use(express.urlencoded({extended:true}))
 app.use(cors({
     credentials:true,
     origin:"*"
 }))
 
-app.get('/health',(req:Request,res:Response) => {
-  res.status(200).json({health:"ok"})
+app.get('/health',async (req:Request,res:Response) => {
+    const input = {
+        sourceId:"source/created",
+        workspaceId:"hello"
+    }
+      await inngest.send(inngestEventTypes.sourceCreated.create(input));
+  return res.status(200).json({health:"ok"})
 })
 
 app.listen(PORT, () => {

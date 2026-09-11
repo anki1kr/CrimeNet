@@ -28,6 +28,7 @@ const KNOWN_ROUTE_PATTERNS: RegExp[] = [
     /^\/$/,
     /^\/login$/,
     /^\/dashboard$/,
+    /^\/health$/
 ];
 
 function isKnownRoute(pathname: string) {
