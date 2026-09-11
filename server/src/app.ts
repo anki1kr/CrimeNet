@@ -8,6 +8,8 @@ import { inngest } from "./inngest/client.js";
 import { functions } from "./inngest/index.js";
 import { serve } from 'inngest/express';
 import * as inngestEventTypes from './inngest/types'
+import {errorHandler} from './middleware/error-handler.middleware.js'
+import {uploadSinglePdf} from './middleware/upload.middleware.js'
 
 const app = express();
 const PORT = process.env.PORT
@@ -31,6 +33,8 @@ app.get('/health',async (req:Request,res:Response) => {
       await inngest.send(inngestEventTypes.sourceCreated.create(input));
   return res.status(200).json({health:"ok"})
 })
+
+app.use(errorHandler);
 
 app.listen(PORT, () => {
     console.log(`Better Auth app listening on PORT ${PORT}`);
