@@ -1,12 +1,9 @@
-import { Inngest, eventType, staticSchema } from "inngest";
+import { Inngest } from 'inngest';
 
-export type SourceCreatedData = {
-    sourceId: string;
-    workspaceId: string;
-};
-
-export const sourceCreated = eventType("source/created", {
-    schema: staticSchema<SourceCreatedData>(),
-});
-
-export const inngest = new Inngest({ id: "crimenet" });
+/**
+ * Singleton Inngest client.
+ *
+ * `id` must match the app ID in the Inngest dashboard.
+ * All event types are defined in `types.ts` — never here.
+ */
+export const inngest = new Inngest({ id: 'crimenet' });

@@ -1,19 +1,88 @@
-import { inngest } from "./client.js";
-import * as inngestEventTypes from './types'
+/**
+ * Inngest function definitions for CrimeNet.
+ *
+ * `processSource` — triggered by `source/created`.
+ *
+ * 4-step pipeline (R2 upload already done synchronously in the controller):
+ *
+ *   Step 1 │ chunk-source       │ Download from R2 → rawChunk → ParsedChunk[]
+ *   Step 2 │ save-chunks-to-pg  │ Insert CaseNarrativeEmbedding rows (PG IDs = vector IDs)
+ *   Step 3 │ embed-and-index    │ addDocumentsToNamespace → Pinecone (namespace: case:{caseId})
+ *   Step 4 │ mark-synced        │ Stamp pineconeSyncedAt on PG rows
+ *
+ * Each step is individually retriable (Inngest default: 3 retries with
+ * exponential backoff). If step 3 fails, steps 1 and 2 are NOT re-run.
+ */
 
+import { inngest } from './client.js';
+import * as inngestEventTypes from './types.js';
+import {
+  chunkSourceFile,
+  saveChunksToPg,
+  embedAndIndexChunks,
+  markChunksSynced,
+} from '../services/process-source.service.js';
 
 export const processSource = inngest.createFunction(
-    {
-        id: "process-source",
-        retries: 3,
-        triggers: [{ event: inngestEventTypes.sourceCreated }],
-    },
-    async ({ event, step }) => {
-        const { sourceId,workspaceId } = event.data;
+  {
+    id: 'process-source',
+    retries: 3,
+    triggers: [{ event: inngestEventTypes.sourceCreated }],
+  },
+  async ({ event, step }) => {
+    const {
+      evidenceFileId,
+      caseId,
+      r2ObjectKey,
+      mimeType,
+      fileName,
+    } = event.data;
 
-        await step.run("mark-processing", () =>console.log(sourceId,workspaceId));
+    // -------------------------------------------------------------------------
+    // Step 1: Download from R2 and chunk
+    // -------------------------------------------------------------------------
+    const chunks = await step.run('chunk-source', () =>
+      chunkSourceFile({ r2ObjectKey, fileName, mimeType, evidenceFileId }),
+    );
 
+    if (chunks.length === 0) {
+      console.warn(
+        `[inngest/processSource] No chunks produced for evidenceFileId="${evidenceFileId}". ` +
+        'The file may be blank or entirely image-based without detectable content.',
+      );
+      return { evidenceFileId, chunksProduced: 0 };
     }
+
+    // -------------------------------------------------------------------------
+    // Step 2: Persist chunks to Postgres
+    // -------------------------------------------------------------------------
+    const savedRows = await step.run('save-chunks-to-pg', () =>
+      saveChunksToPg({ chunks, caseId, evidenceFileId }),
+    );
+
+    // -------------------------------------------------------------------------
+    // Step 3: Embed and index in Pinecone
+    // -------------------------------------------------------------------------
+    await step.run('embed-and-index', () =>
+      embedAndIndexChunks({ chunks, savedRows, caseId, evidenceFileId }),
+    );
+
+    // -------------------------------------------------------------------------
+    // Step 4: Confirm sync in Postgres
+    // -------------------------------------------------------------------------
+    await step.run('mark-synced', () =>
+      markChunksSynced(savedRows.map((r) => r.id)),
+    );
+
+    return {
+      evidenceFileId,
+      caseId,
+      chunksProduced:  chunks.length,
+      chunksIndexed:   savedRows.length,
+      pineconeNamespace: `case:${caseId}`,
+    };
+  },
 );
 
+// All functions exported as an array for the Inngest serve handler.
 export const functions = [processSource];
