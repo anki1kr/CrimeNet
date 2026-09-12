@@ -1,0 +1,29 @@
+/**
+ * Route registration barrel.
+ *
+ * This is the single place where every feature router is:
+ *   1. Imported.
+ *   2. Mounted at its base path.
+ *
+ * To add a new feature:
+ *   1. Create `routes/<feature>.routes.ts` and define its Router there.
+ *   2. Import the router below and add `app.use(basePath, router)` inside
+ *      `registerRoutes`.
+ *
+ * Usage in `app.ts`:
+ *   ```ts
+ *   import { registerRoutes } from './routes/index.js';
+ *   registerRoutes(app);
+ *   ```
+ */
+
+import type { Express } from 'express';
+import { evidenceRouter } from './evidence.routes.js';
+
+/**
+ * Mount all application routers onto the Express app.
+ * Call this once, after body-parsing middleware but before the error handler.
+ */
+export function registerRoutes(app: Express): void {
+  app.use('/api/evidence', evidenceRouter);
+}
