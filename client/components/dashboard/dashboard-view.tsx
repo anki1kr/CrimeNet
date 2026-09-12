@@ -30,29 +30,29 @@ export function DashboardView() {
     setIsUploading(true);
 
     try {
-      const formData = new FormData();
-      files.forEach((file) => {
-        formData.append("file", file); // Or whatever field name your backend expects
-      });
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        // TODO: replace these hardcoded values with actual case selection UI
+        formData.append("caseId", "PLACEHOLDER_CASE_ID");
+        formData.append("sourceType", "FIR");
 
-      // Include additional metadata if needed
-      formData.append("timestamp", new Date().toISOString());
+        const response = await fetch("/api/evidence/upload", {
+          method: "POST",
+          body: formData,
+        });
 
-      // Send to the /upload endpoint 
-      const response = await fetch("/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to upload files");
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({ message: "Upload failed" }));
+          throw new Error(err.message ?? "Failed to upload files");
+        }
       }
 
-      toast.success(`${files.length} file(s) uploaded successfully!`);
-      setFiles([]); // Clear list on success
+      toast.success(`${files.length} file(s) queued for processing!`);
+      setFiles([]);
     } catch (error) {
       console.error("Upload error:", error);
-      toast.error("An error occurred while uploading your files.");
+      toast.error(error instanceof Error ? error.message : "An error occurred while uploading.");
     } finally {
       setIsUploading(false);
     }

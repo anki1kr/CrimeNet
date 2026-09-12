@@ -10,8 +10,8 @@ const nextConfig: NextConfig = {
                 destination: `${apiUrl}/api/auth/:path*`,
             },
             {
-                source: "/upload",
-                destination: `${apiUrl}/upload`,
+                source: "/api/evidence/:path*",
+                destination: `${apiUrl}/api/evidence/:path*`,
             }
         ];
     },
