@@ -126,6 +126,7 @@ export async function rawChunk(doc: RawDocument): Promise<ParsedChunk[]> {
     sourceId:     doc.sourceId,
     chunkSize:    doc.chunkSize,
     chunkOverlap: doc.chunkOverlap,
+    mimeType,
   };
 
   return parser.parse(doc.buffer, opts);

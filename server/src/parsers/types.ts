@@ -24,6 +24,23 @@ export interface ChunkMetadata {
   mimeType: string;
   /** Optional caller-supplied identifier (e.g. a DB record ID for the source). */
   sourceId?: string;
+
+  // ---------------------------------------------------------------------------
+  // Image-specific fields (image/jpeg, image/png parsers only)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Whether a human face was detected in the image via OpenAI Vision.
+   * Only present on chunks produced by the image parser.
+   */
+  containsFace?: boolean;
+  /** Number of distinct faces detected. */
+  faceCount?: number;
+  /**
+   * AI-generated semantic description of the image (used as the embedding
+   * content when no meaningful OCR text is present).
+   */
+  imageDescription?: string;
 }
 
 /** A single retrievable text chunk produced by a parser. */
@@ -114,6 +131,12 @@ export interface ParserOptions {
   /** Resolved file name (always present after registry processing). */
   fileName: string;
   sourceId?: string;
+  /**
+   * The resolved MIME type for this document.
+   * Forwarded from the registry's MIME-detection result so parsers don't
+   * have to re-detect the type they've already been selected for.
+   */
+  mimeType?: string;
 }
 
 // ---------------------------------------------------------------------------
