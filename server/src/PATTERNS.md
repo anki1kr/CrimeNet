@@ -192,22 +192,32 @@ await addDocumentsToNamespace({
 
 ---
 
-## 10. R2 File Storage (`src/lib/r2.ts`)
+## 10. File Storage (`src/lib/r2.ts`)
 
 ```ts
 // R2 object key format — always follow this convention
 const r2ObjectKey = `cases/${caseId}/evidence/${evidenceFileId}${ext}`;
 
 // Upload (sync in controller — fail fast)
-await uploadToR2(r2ObjectKey, buffer, mimeType);
+const key = await uploadToR2(r2ObjectKey, buffer, mimeType);
 
 // Download (in Inngest steps — async, retried automatically)
 const buffer = await downloadFromR2(r2ObjectKey);
 ```
 
-- R2 object keys follow: `cases/{caseId}/evidence/{evidenceFileId}{.ext}`
-- **Never store raw bytes in Postgres.** `EvidenceFile.r2ObjectKey` is the only pointer to the file.
-- `sha256Hash` is computed from the raw buffer in the controller before upload — used for deduplication and ledger anchoring.
+**Current status:** Cloudflare R2 is the active storage backend (`lib/r2.ts`).
+`lib/cloudinary.ts` has been removed. Cloudinary env vars are commented out in `.env`.
+
+**To switch to Cloudinary temporarily (if R2 keys are unavailable):**
+1. Add Cloudinary vars to `.env`, comment out R2 vars.
+2. Re-create `lib/cloudinary.ts` with matching function signatures.
+3. In `controllers/evidence.controller.ts`: swap `uploadToR2` → `uploadToCloudinary`.
+4. In `services/process-source.service.ts`: swap `downloadFromR2` → `downloadFromCloudinary`.
+5. No other files need to change.
+
+- Object keys follow: `cases/{caseId}/evidence/{evidenceFileId}{.ext}`.
+- **Never store raw bytes in Postgres.** `EvidenceFile.r2ObjectKey` stores the object key only.
+- `sha256Hash` is computed from the raw buffer before upload — used for deduplication and ledger anchoring.
 
 ---
 

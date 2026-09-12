@@ -30,6 +30,18 @@ export interface CreateEvidenceFileInput {
 // ---------------------------------------------------------------------------
 
 /**
+ * Returns a single case by its primary key, selecting only the fields needed
+ * for evidence upload validation.
+ * Returns `null` if not found.
+ */
+export async function getCaseById(id: string) {
+  return prisma.case.findUnique({
+    where:  { id },
+    select: { id: true, policeStationId: true },
+  });
+}
+
+/**
  * Persist a newly uploaded evidence file record in Postgres.
  * The file itself is in R2; only the pointer + metadata is stored here.
  */

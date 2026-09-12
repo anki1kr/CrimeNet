@@ -40,7 +40,7 @@ export const pinecone = new PineconeClient();
  * Produces 3072-dim vectors — make sure your Pinecone index dimension matches.
  */
 export const embeddings = new OpenAIEmbeddings({
-  model: 'text-embedding-3-large',
+  model: 'text-embedding-3-small',
 });
 
 // ---------------------------------------------------------------------------
@@ -77,6 +77,17 @@ export async function getVectorStore(namespace: string): Promise<PineconeStore> 
 
 /**
  * Options for `addDocumentsToNamespace`.
+ * 
+ * every chunk has => {
+ * text:"...",
+ * metadata:{
+ * page,
+ * totalPages,
+ * fileName,
+ * mimeType,
+ * sourceId
+ * }
+ * }
  *
  * @example
  * ```ts

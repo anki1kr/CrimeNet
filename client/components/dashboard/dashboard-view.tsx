@@ -5,7 +5,7 @@ import { FileUploader } from "./file-uploader";
 import { CategorizedFileList } from "./categorized-file-list";
 import { Button } from "@/components/ui/button";
 import { Send, Loader2, FileUp } from "lucide-react";
-import { toast } from "sonner"; // Assuming sonner is installed for toasts (shadcn default)
+import { toast } from "sonner";
 
 export function DashboardView() {
   const [files, setFiles] = useState<File[]>([]);
@@ -13,7 +13,6 @@ export function DashboardView() {
 
   const handleFilesSelected = (newFiles: File[]) => {
     setFiles((prev) => {
-      // Prevent duplicates based on file name
       const existingNames = new Set(prev.map((f) => f.name));
       const uniqueNewFiles = newFiles.filter((f) => !existingNames.has(f.name));
       return [...prev, ...uniqueNewFiles];
@@ -33,8 +32,6 @@ export function DashboardView() {
       for (const file of files) {
         const formData = new FormData();
         formData.append("file", file);
-        // TODO: replace these hardcoded values with actual case selection UI
-        formData.append("caseId", "PLACEHOLDER_CASE_ID");
         formData.append("sourceType", "FIR");
 
         const response = await fetch("/api/evidence/upload", {
@@ -60,7 +57,7 @@ export function DashboardView() {
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
+
       {/* Header section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b pb-6">
         <div className="space-y-1">
@@ -69,9 +66,9 @@ export function DashboardView() {
             Securely upload and manage your documents and media files.
           </p>
         </div>
-        
-        <Button 
-          onClick={handleSendFiles} 
+
+        <Button
+          onClick={handleSendFiles}
           disabled={files.length === 0 || isUploading}
           className="w-full md:w-auto transition-all shadow-sm group"
           size="lg"
@@ -91,28 +88,26 @@ export function DashboardView() {
       </div>
 
       {/* Main Content */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-        <div className="xl:col-span-12 space-y-6">
-          <div className="bg-card rounded-xl border shadow-sm p-1">
-            <FileUploader onFilesSelected={handleFilesSelected} />
-          </div>
-
-          {files.length > 0 ? (
-            <div className="p-6 bg-card/50 rounded-xl border border-dashed shadow-sm">
-              <div className="flex items-center gap-2 mb-6 text-lg font-medium">
-                <FileUp className="w-5 h-5 text-primary" />
-                <h2>Selected Files</h2>
-              </div>
-              <CategorizedFileList files={files} onRemoveFile={handleRemoveFile} />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center p-12 border border-dashed rounded-xl bg-muted/20 text-muted-foreground">
-              <FileUp className="w-12 h-12 mb-4 opacity-20" />
-              <p>No files selected yet</p>
-              <p className="text-sm">Select files above to see them organized here.</p>
-            </div>
-          )}
+      <div className="space-y-6">
+        <div className="bg-card rounded-xl border shadow-sm p-1">
+          <FileUploader onFilesSelected={handleFilesSelected} />
         </div>
+
+        {files.length > 0 ? (
+          <div className="p-6 bg-card/50 rounded-xl border border-dashed shadow-sm">
+            <div className="flex items-center gap-2 mb-6 text-lg font-medium">
+              <FileUp className="w-5 h-5 text-primary" />
+              <h2>Selected Files</h2>
+            </div>
+            <CategorizedFileList files={files} onRemoveFile={handleRemoveFile} />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center p-12 border border-dashed rounded-xl bg-muted/20 text-muted-foreground">
+            <FileUp className="w-12 h-12 mb-4 opacity-20" />
+            <p>No files selected yet</p>
+            <p className="text-sm">Select files above to see them organized here.</p>
+          </div>
+        )}
       </div>
     </div>
   );

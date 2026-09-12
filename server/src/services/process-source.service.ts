@@ -1,7 +1,7 @@
 /**
  * Process-source service — pure functions called by the Inngest pipeline.
  *
- * Each function maps 1-to-1 to an Inngest step.  They are pure in the
+ * Each function maps 1-to-1 to an Inngest step. They are pure in the
  * sense that they have no awareness of HTTP or Inngest internals — they
  * accept typed inputs and return typed outputs, making them independently
  * testable and composable.
@@ -70,10 +70,10 @@ export async function saveChunksToPg(
   input: SaveChunksInput,
 ): Promise<SavedEmbeddingRow[]> {
   const rows = input.chunks.map((chunk) => ({
-    id:            randomUUID(), // PG PK = Pinecone vector ID
-    caseId:        input.caseId,
+    id:             randomUUID(), // PG PK = Pinecone vector ID
+    caseId:         input.caseId,
     evidenceFileId: input.evidenceFileId,
-    textSnippet:   chunk.text,
+    textSnippet:    chunk.text,
   }));
 
   const created = await batchCreateNarrativeEmbeddings(rows);
