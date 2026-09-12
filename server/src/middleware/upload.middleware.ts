@@ -1,18 +1,47 @@
-import multer from "multer";
+import multer from 'multer';
+import { AppError } from '../types/app-error.js';
 
-const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024;
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
 
-export const pdfUpload = multer({
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+
+/** MIME types accepted by the evidence upload endpoint. */
+const ACCEPTED_MIME_TYPES = new Set([
+    'application/pdf',
+    'image/jpeg',
+    'image/png',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+    'application/msword', // .doc (legacy — parser will give a helpful error)
+]);
+
+// ---------------------------------------------------------------------------
+// Multer instance
+// ---------------------------------------------------------------------------
+
+const fileUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_PDF_SIZE_BYTES },
+    limits: { fileSize: MAX_FILE_SIZE_BYTES },
     fileFilter: (_req, file, callback) => {
-        if (file.mimetype === "application/pdf") {
+        if (ACCEPTED_MIME_TYPES.has(file.mimetype)) {
             callback(null, true);
             return;
         }
 
-        callback(new Error("Only PDF files are allowed"));
+        const supported = [...ACCEPTED_MIME_TYPES].join(', ');
+        callback(
+            AppError.badRequest(
+                400,
+                `Unsupported file type "${file.mimetype}". Accepted types: ${supported}`,
+            ),
+        );
     },
 });
 
-export const uploadSinglePdf = pdfUpload.single("file");
+// ---------------------------------------------------------------------------
+// Exports
+// ---------------------------------------------------------------------------
+
+/** Multer middleware: accepts a single file under the field name `"file"`. */
+export const uploadSingleFile = fileUpload.single('file');

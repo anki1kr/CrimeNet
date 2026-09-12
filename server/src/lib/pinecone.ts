@@ -1,13 +1,15 @@
 /**
- * Pinecone client setup and shared upsert helper.
+ * Pinecone vector store — LangChain-backed setup.
  *
- * All Pinecone interactions in the application go through this module.
- * Concrete callers (Inngest steps, services) only import `upsertToNamespace`
- * — they never touch the raw Pinecone SDK directly.
+ * All vector storage interactions in the application go through this module.
+ * Callers only ever import `getVectorStore` or `addDocumentsToNamespace` —
+ * they never touch the raw Pinecone or LangChain APIs directly.
  */
 
-import { Pinecone } from '@pinecone-database/pinecone';
-import type { IntegratedRecord, RecordMetadata } from '@pinecone-database/pinecone';
+import { PineconeStore } from '@langchain/pinecone';
+import { OpenAIEmbeddings } from '@langchain/openai';
+import { Pinecone as PineconeClient } from '@pinecone-database/pinecone';
+import type { Document } from '@langchain/core/documents';
 import 'dotenv/config';
 
 // ---------------------------------------------------------------------------
@@ -22,156 +24,126 @@ if (!process.env.PINECONE_INDEX_NAME) {
   throw new Error('[pinecone] PINECONE_INDEX_NAME environment variable is not set');
 }
 
+if (!process.env.OPENAI_API_KEY) {
+  throw new Error('[pinecone] OPENAI_API_KEY environment variable is not set');
+}
+
 // ---------------------------------------------------------------------------
-// Singleton client
+// Singletons — one client and one embeddings model for the whole process
 // ---------------------------------------------------------------------------
 
-export const pinecone = new Pinecone({
-  apiKey: process.env.PINECONE_API_KEY,
+/** Raw Pinecone SDK client. Auto-reads PINECONE_API_KEY from env. */
+export const pinecone = new PineconeClient();
+
+/**
+ * OpenAI embeddings using `text-embedding-3-large`.
+ * Produces 3072-dim vectors — make sure your Pinecone index dimension matches.
+ */
+export const embeddings = new OpenAIEmbeddings({
+  model: 'text-embedding-3-large',
 });
 
 // ---------------------------------------------------------------------------
-// Index accessor (lazy — resolves the host on first call)
+// Vector store factory
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the `Index` instance for the configured index name.
- * The optional `indexHost` override is for production use where you pin to a
- * stable host URL instead of resolving by name on every request.
+ * Returns a `PineconeStore` scoped to the given namespace.
  *
- * @see https://docs.pinecone.io/guides/manage-data/target-an-index#target-by-index-host-recommended
- */
-export const getPineconeIndex = (indexHost?: string) => {
-  const indexName = process.env.PINECONE_INDEX_NAME!; // guarded above
-  return indexHost
-    ? pinecone.index(indexName, indexHost)
-    : pinecone.index(indexName);
-};
-
-// ---------------------------------------------------------------------------
-// Upsert options type
-// ---------------------------------------------------------------------------
-
-/**
- * Options for `upsertToNamespace`.
+ * The store is created from an existing Pinecone index — no new index is
+ * provisioned here. LangChain handles batching, embedding, and upsert.
  *
- * @typeParam T - Shape of the metadata / extra fields stored on each record.
- *   Defaults to `RecordMetadata` (open `Record<string, RecordMetadataValue>`).
+ * @param namespace - Isolate vectors per source/workspace for multi-tenancy.
  *
  * @example
  * ```ts
- * // With typed metadata:
- * await upsertToNamespace<{ category: string; page: number }>({
- *   namespace: 'source-abc',
- *   records: [
- *     { _id: 'chunk-1', chunk_text: 'hello', category: 'intro', page: 1 },
- *   ],
+ * const store = await getVectorStore('source-abc123');
+ * await store.addDocuments(documents, { ids });
+ * ```
+ */
+export async function getVectorStore(namespace: string): Promise<PineconeStore> {
+  const pineconeIndex = pinecone.Index(process.env.PINECONE_INDEX_NAME!);
+
+  return PineconeStore.fromExistingIndex(embeddings, {
+    pineconeIndex,
+    namespace,
+    maxConcurrency: 5, // max parallel batch requests; each batch holds up to 1000 vectors
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Upsert helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Options for `addDocumentsToNamespace`.
+ *
+ * @example
+ * ```ts
+ * await addDocumentsToNamespace({
+ *   namespace: `source-${sourceId}`,
+ *   documents: chunks.map(chunk => ({
+ *     pageContent: chunk.text,
+ *     metadata: {
+ *       page:       chunk.metadata.page,
+ *       totalPages: chunk.metadata.totalPages,
+ *       fileName:   chunk.metadata.fileName,
+ *       mimeType:   chunk.metadata.mimeType,
+ *       sourceId:   chunk.metadata.sourceId,
+ *     },
+ *   })),
+ *   ids: chunks.map(chunk =>
+ *     `${sourceId}-p${chunk.metadata.page}-c${chunk.metadata.chunkIndex}`
+ *   ),
  * });
  * ```
  */
-export interface UpsertOptions<T extends RecordMetadata = RecordMetadata> {
+export interface AddDocumentsOptions {
   /**
    * Pinecone namespace to upsert into.
-   * Use a per-source or per-workspace namespace for multi-tenancy isolation.
-   *
-   * @example `"source-abc123"` | `"workspace-xyz"`
+   * Isolates vectors per source or workspace for multi-tenancy.
    */
   namespace: string;
 
   /**
-   * Records to upsert.  Every record MUST include either `id` or `_id`.
-   * Additional fields (e.g. `chunk_text`, `category`) are stored as metadata
-   * and — if the index has integrated embeddings — the designated text field
-   * is automatically embedded by Pinecone.
-   *
-   * @see https://docs.pinecone.io/guides/index-data/upsert-data
+   * LangChain `Document` objects to embed and upsert.
+   * Each document's `pageContent` is embedded; `metadata` is stored verbatim.
    */
-  records: Array<IntegratedRecord<T>>;
+  documents: Document[];
 
   /**
-   * Optional index host override for production.  When provided the SDK
-   * targets this host directly and skips the name-resolution network call.
-   *
-   * @see https://docs.pinecone.io/guides/manage-data/target-an-index#target-by-index-host-recommended
+   * Stable, deterministic IDs for each document (1-to-1 with `documents`).
+   * Re-upserting with the same ID overwrites the existing vector — safe to
+   * call multiple times for idempotent indexing pipelines.
    */
-  indexHost?: string;
+  ids: string[];
 }
-
-// ---------------------------------------------------------------------------
-// Public upsert helper
-// ---------------------------------------------------------------------------
 
 /**
- * Upsert records into a Pinecone namespace.
+ * Embed and upsert LangChain `Document`s into a Pinecone namespace.
  *
  * This is the **single function** all callers use to write data into Pinecone.
- * It encapsulates index resolution, namespace scoping, and the SDK call —
- * so adding a cross-cutting concern (logging, retry policy, metrics) means
- * editing exactly one place.
+ * LangChain handles embedding generation and batched upserts internally.
  *
- * For indexes with integrated embeddings (like `llama-text-embed-v2`), Pinecone
- * converts the designated text field to a dense vector automatically.
- * For bring-your-own-embedding indexes, include a `values` field on each record.
- *
- * @typeParam T - Record metadata shape (inferred when you pass typed records).
- *
- * @example Basic usage from an Inngest step:
- * ```ts
- * import { upsertToNamespace } from '../lib/pinecone.js';
- *
- * await upsertToNamespace({
- *   namespace: `source-${sourceId}`,
- *   records: chunks.map((chunk, i) => ({
- *     _id: `${sourceId}-p${chunk.metadata.page}-c${chunk.metadata.chunkIndex}`,
- *     chunk_text: chunk.text,
- *     page:        chunk.metadata.page,
- *     totalPages:  chunk.metadata.totalPages,
- *     fileName:    chunk.metadata.fileName,
- *     mimeType:    chunk.metadata.mimeType,
- *     sourceId:    chunk.metadata.sourceId ?? sourceId,
- *   })),
- * });
- * ```
- *
- * @throws {Error} When `records` is empty (caught early to avoid a no-op API call).
- * @throws {PineconeArgumentError} When a record is missing both `id` and `_id`.
+ * @throws {Error} When `documents` is empty.
+ * @throws {Error} When `documents` and `ids` lengths do not match.
  */
-export async function upsertToNamespace<T extends RecordMetadata = RecordMetadata>(
-  opts: UpsertOptions<T>,
+export async function addDocumentsToNamespace(
+  opts: AddDocumentsOptions,
 ): Promise<void> {
-  const { namespace, records, indexHost } = opts;
+  const { namespace, documents, ids } = opts;
 
-  if (records.length === 0) {
-    throw new Error('[pinecone] upsertToNamespace called with an empty records array.');
+  if (documents.length === 0) {
+    throw new Error('[pinecone] addDocumentsToNamespace called with an empty documents array.');
   }
 
-  const index = getPineconeIndex(indexHost);
+  if (documents.length !== ids.length) {
+    throw new Error(
+      `[pinecone] documents and ids arrays must be the same length. ` +
+      `Got ${documents.length} documents and ${ids.length} ids.`,
+    );
+  }
 
-  // Scope to the namespace — the SDK sends the namespace in the request URL.
-  await index.namespace(namespace).upsertRecords({ records });
+  const store = await getVectorStore(namespace);
+  await store.addDocuments(documents, { ids });
 }
-
-// const dummy = [
-//         {
-//             "_id": "rec1",
-//             "text": "Apples are a great source of dietary fiber, which supports digestion and helps maintain a healthy gut.",
-//             "category": "digestive system", 
-//         },
-//         {
-//             "_id": "rec2",
-//             "text": "Apples originated in Central Asia and have been cultivated for thousands of years, with over 7,500 varieties available today.",
-//             "category": "cultivation",
-//         },
-//         {
-//             "_id": "rec3",
-//             "text": "Rich in vitamin C and other antioxidants, apples contribute to immune health and may reduce the risk of chronic diseases.",
-//             "category": "immune system",
-//         },
-//         {
-//             "_id": "rec4",
-//             "text": "The high fiber content in apples can also help regulate blood sugar levels, making them a favorable snack for people with diabetes.",
-//             "category": "endocrine system",
-//         }
-// ]
-// await upsertToNamespace({namespace:"mehul",records:dummy})
-// console.log('[pinecone] Dummy records upserted successfully');
