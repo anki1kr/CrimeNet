@@ -234,6 +234,15 @@ await prisma.evidenceFile.create(...); // only in repositories
 
 Exception: repositories import `prisma` directly — that is their purpose.
 
+- Extend `BaseRepository<T, CreateInput, UpdateInput, WhereInput, SelectInput>` in `repositories/base.repository.ts` for standard CRUD + pagination. 
+  Example:
+  ```ts
+  class CaseRepository extends BaseRepository<Case, Prisma.CaseCreateInput, Prisma.CaseUpdateInput, Prisma.CaseWhereInput> {
+    constructor() { super(prisma.case); }
+  }
+  export const caseRepository = new CaseRepository();
+  ```
+  This is the one exception to the 'named export async function' rule for repositories, specifically for base CRUD operations. Custom domain logic still goes in exported async functions or custom methods on the class.
 - Use `createManyAndReturn` (Prisma 7) for bulk inserts that need IDs back.
 - `pineconeSyncedAt: null` honestly surfaces "processing" state in the UI — never skip this.
 
