@@ -266,6 +266,7 @@ model Person {
   associationsAsA        FamilyOrAssociate[]         @relation("AssociatePersonA")
   associationsAsB        FamilyOrAssociate[]         @relation("AssociatePersonB")
   resolutionCandidatesAs EntityResolutionCandidate[] @relation("CandidatePerson")
+  resolutionCandidatesAsSource EntityResolutionCandidate[] @relation("SourcePerson")
 
   @@index([status])
   @@map("person")
@@ -583,6 +584,9 @@ enum ResolutionStatus {
 model EntityResolutionCandidate {
   id                String                @id @default(cuid())
   entityType        ResolutionEntityType  @default(PERSON)
+  // the newly extracted, unidentified person proposing a merge
+  sourcePersonId    String?
+  sourcePerson      Person?               @relation("SourcePerson", fields: [sourcePersonId], references: [id])
   // the existing record this candidate proposes merging with
   candidatePersonId String
   candidatePerson   Person                @relation("CandidatePerson", fields: [candidatePersonId], references: [id])
@@ -596,6 +600,7 @@ model EntityResolutionCandidate {
 
   @@index([status])
   @@index([candidatePersonId])
+  @@index([sourcePersonId])
   @@map("entity_resolution_candidate")
 }
 

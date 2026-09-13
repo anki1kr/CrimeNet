@@ -24,6 +24,8 @@ import {
   markChunksSynced,
 } from '../services/process-source.service.js';
 
+import { resolveExtractedPersons } from '../services/entity-resolution.service.js';
+
 export const processSource = inngest.createFunction(
   {
     id: 'process-source',
@@ -60,6 +62,23 @@ export const processSource = inngest.createFunction(
     const chunksWithEntities = await step.run('extract-entities', () =>
       extractEntitiesFromChunks(chunks),
     );
+
+    // -------------------------------------------------------------------------
+    // Step 1.6: Resolve extracted entities
+    // -------------------------------------------------------------------------
+    await step.run('resolve-entities', async () => {
+      // Gather all unique person names from chunks
+      const allPersonNames: string[] = [];
+      for (const c of chunksWithEntities) {
+        const ents = c.metadata.extractedEntities || [];
+        for (const e of ents) {
+          if (e.label === 'person') {
+            allPersonNames.push(e.text);
+          }
+        }
+      }
+      await resolveExtractedPersons(allPersonNames);
+    });
 
     // -------------------------------------------------------------------------
     // Step 2: Persist chunks to Postgres
