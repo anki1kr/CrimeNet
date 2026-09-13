@@ -13,9 +13,13 @@ services:
       - neo4j_data:/data
     restart: unless-stopped
 
-  # Placeholder for future services defined in docs/build-spec-v5.md
-  # ner-service:
-  #   image: ...
+  ner-service:
+    build:
+      context: ./ner-service
+    container_name: crimenet-ner-service
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
   
   # face-recognition-service:
   #   image: ...

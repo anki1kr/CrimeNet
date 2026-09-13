@@ -18,6 +18,7 @@ import { inngest } from './client.js';
 import * as inngestEventTypes from './types.js';
 import {
   chunkSourceFile,
+  extractEntitiesFromChunks,
   saveChunksToPg,
   embedAndIndexChunks,
   markChunksSynced,
@@ -54,17 +55,24 @@ export const processSource = inngest.createFunction(
     }
 
     // -------------------------------------------------------------------------
+    // Step 1.5: Extract entities and relations
+    // -------------------------------------------------------------------------
+    const chunksWithEntities = await step.run('extract-entities', () =>
+      extractEntitiesFromChunks(chunks),
+    );
+
+    // -------------------------------------------------------------------------
     // Step 2: Persist chunks to Postgres
     // -------------------------------------------------------------------------
     const savedRows = await step.run('save-chunks-to-pg', () =>
-      saveChunksToPg({ chunks, caseId, evidenceFileId }),
+      saveChunksToPg({ chunks: chunksWithEntities, caseId, evidenceFileId }),
     );
 
     // -------------------------------------------------------------------------
     // Step 3: Embed and index in Pinecone
     // -------------------------------------------------------------------------
     await step.run('embed-and-index', () =>
-      embedAndIndexChunks({ chunks, savedRows, caseId, evidenceFileId }),
+      embedAndIndexChunks({ chunks: chunksWithEntities, savedRows, caseId, evidenceFileId }),
     );
 
     // -------------------------------------------------------------------------

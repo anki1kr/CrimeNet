@@ -41,6 +41,12 @@ export interface ChunkMetadata {
    * content when no meaningful OCR text is present).
    */
   imageDescription?: string;
+
+  // ---------------------------------------------------------------------------
+  // NLP Metadata (added during ingestion)
+  // ---------------------------------------------------------------------------
+  extractedEntities?: Array<{ text: string; label: string }>;
+  extractedRelations?: Array<{ subject: string; predicate: string; object: string }>;
 }
 
 /** A single retrievable text chunk produced by a parser. */

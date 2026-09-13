@@ -47,6 +47,44 @@ export async function chunkSourceFile(
 }
 
 // ---------------------------------------------------------------------------
+// Step 1.5: Extract entities and relations
+// ---------------------------------------------------------------------------
+
+import { extractEntitiesAndRelations } from '../nlp/ner-client.service.js';
+import { processExtractedRelations } from '../nlp/relation-extraction.service.js';
+
+/**
+ * Runs each chunk's text through the Python NER service and attaches the
+ * extracted entities and relations to the chunk metadata.
+ */
+export async function extractEntitiesFromChunks(
+  chunks: ParsedChunk[],
+): Promise<ParsedChunk[]> {
+  const processedChunks = await Promise.all(
+    chunks.map(async (chunk) => {
+      // Skip empty or purely visual chunks (though NER service could just return empty)
+      if (!chunk.text || chunk.text.trim().length === 0) {
+        return chunk;
+      }
+      
+      const res = await extractEntitiesAndRelations(chunk.text);
+      const extractedRelations = processExtractedRelations(res.relations);
+      
+      return {
+        ...chunk,
+        metadata: {
+          ...chunk.metadata,
+          extractedEntities: res.entities,
+          extractedRelations,
+        },
+      };
+    })
+  );
+
+  return processedChunks;
+}
+
+// ---------------------------------------------------------------------------
 // Step 2: Save chunks to Postgres
 // ---------------------------------------------------------------------------
 
@@ -125,6 +163,13 @@ export async function embedAndIndexChunks(
         containsFace:     chunk.metadata.containsFace,
         faceCount:        chunk.metadata.faceCount,
         imageDescription: chunk.metadata.imageDescription,
+      }),
+      // NLP-specific
+      ...(chunk.metadata.extractedEntities && {
+        extractedEntities: JSON.stringify(chunk.metadata.extractedEntities),
+      }),
+      ...(chunk.metadata.extractedRelations && {
+        extractedRelations: JSON.stringify(chunk.metadata.extractedRelations),
       }),
     },
   }));
