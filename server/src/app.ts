@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './lib/auth.js';
-import 'dotenv/config';
+import { env } from './env.js';
 import { inngest } from './inngest/client.js';
 import { functions } from './inngest/index.js';
 import { serve } from 'inngest/express';
@@ -10,8 +10,9 @@ import { errorHandler } from './middleware/error-handler.middleware.js';
 import { registerRoutes } from './routes/index.js';
 
 const app = express();
-const PORT = process.env.PORT ?? 4000;
 
+// Better Auth handles its own body-parsing internally; mount it before
+// express.json() so multipart/form-data auth callbacks aren't consumed twice.
 app.all('/api/auth/{*any}', toNodeHandler(auth));
 
 app.use(express.json());
@@ -20,20 +21,18 @@ app.use(express.urlencoded({ extended: true }));
 app.use(
   cors({
     credentials: true,
-    origin: process.env.CLIENT_URL ?? '*',
+    origin: env.CLIENT_URL,
   }),
 );
 
 app.use('/api/inngest', serve({ client: inngest, functions }));
 
-app.get('/health', (_req, res) => {
-  res.status(200).json({ health: 'ok' });
-});
-
+// All feature routes + /healthz are registered here.
+// The inline GET /health stub has been replaced by routes/health.routes.ts.
 registerRoutes(app);
 
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`CrimeNet server listening on PORT ${PORT}`);
+app.listen(env.PORT, () => {
+  console.log(`CrimeNet server listening on PORT ${env.PORT}`);
 });

@@ -10,23 +10,7 @@ import { PineconeStore } from '@langchain/pinecone';
 import { OpenAIEmbeddings } from '@langchain/openai';
 import { Pinecone as PineconeClient } from '@pinecone-database/pinecone';
 import type { Document } from '@langchain/core/documents';
-import 'dotenv/config';
-
-// ---------------------------------------------------------------------------
-// Env-var guards — fail fast at startup, not at first use
-// ---------------------------------------------------------------------------
-
-if (!process.env.PINECONE_API_KEY) {
-  throw new Error('[pinecone] PINECONE_API_KEY environment variable is not set');
-}
-
-if (!process.env.PINECONE_INDEX_NAME) {
-  throw new Error('[pinecone] PINECONE_INDEX_NAME environment variable is not set');
-}
-
-if (!process.env.OPENAI_API_KEY) {
-  throw new Error('[pinecone] OPENAI_API_KEY environment variable is not set');
-}
+import { env } from '../env.js';
 
 // ---------------------------------------------------------------------------
 // Singletons — one client and one embeddings model for the whole process
@@ -62,7 +46,7 @@ export const embeddings = new OpenAIEmbeddings({
  * ```
  */
 export async function getVectorStore(namespace: string): Promise<PineconeStore> {
-  const pineconeIndex = pinecone.Index(process.env.PINECONE_INDEX_NAME!);
+  const pineconeIndex = pinecone.Index(env.PINECONE_INDEX_NAME);
 
   return PineconeStore.fromExistingIndex(embeddings, {
     pineconeIndex,

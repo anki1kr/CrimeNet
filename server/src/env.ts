@@ -1,0 +1,75 @@
+/**
+ * Centralised environment variable validation.
+ *
+ * Import `env` from here — never read `process.env` directly in lib/ or
+ * anywhere else that consumes environment variables.  This module throws at
+ * startup if any required variable is missing or malformed, so failures are
+ * loud and immediate rather than silent surprises at first use.
+ */
+
+import { z } from 'zod';
+import 'dotenv/config';
+
+const envSchema = z.object({
+  // ── Database ────────────────────────────────────────────────────────────────
+  DATABASE_URL: z.string().url('DATABASE_URL must be a valid connection URL'),
+
+  // ── Better Auth ─────────────────────────────────────────────────────────────
+  BETTER_AUTH_SECRET: z.string().min(16, 'BETTER_AUTH_SECRET must be at least 16 characters'),
+  BETTER_AUTH_URL: z.string().url('BETTER_AUTH_URL must be a valid URL'),
+
+  // ── Google OAuth ─────────────────────────────────────────────────────────────
+  GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
+  GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
+  /**
+   * Restrict sign-in to this Google Workspace domain (the `hd` OAuth param).
+   * Set to your agency domain in production (e.g. "police.gov.in").
+   * In dev/demo, can be any string — the hd check is still enforced by Google
+   * only if the account belongs to a Workspace; personal accounts are rejected
+   * unless you set hd=* (not recommended for production).
+   */
+  ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().min(1, 'ALLOWED_GOOGLE_WORKSPACE_DOMAIN is required'),
+
+  // ── Pinecone ─────────────────────────────────────────────────────────────────
+  PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
+  PINECONE_INDEX_NAME: z.string().min(1, 'PINECONE_INDEX_NAME is required'),
+
+  // ── OpenAI ───────────────────────────────────────────────────────────────────
+  OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
+
+  // ── Cloudflare R2 ────────────────────────────────────────────────────────────
+  R2_ACCOUNT_ID: z.string().min(1, 'R2_ACCOUNT_ID is required'),
+  R2_ACCESS_KEY_ID: z.string().min(1, 'R2_ACCESS_KEY_ID is required'),
+  R2_SECRET_ACCESS_KEY: z.string().min(1, 'R2_SECRET_ACCESS_KEY is required'),
+  R2_BUCKET_NAME: z.string().min(1, 'R2_BUCKET_NAME is required'),
+  R2_PUBLIC_URL: z.string().url().optional(),
+
+  // ── Server ───────────────────────────────────────────────────────────────────
+  PORT: z
+    .string()
+    .optional()
+    .default('4000')
+    .transform((v) => parseInt(v, 10))
+    .pipe(z.number().int().min(1).max(65535)),
+
+  CLIENT_URL: z.string().url('CLIENT_URL must be a valid URL').optional().default('http://localhost:3000'),
+
+  // ── Node env ─────────────────────────────────────────────────────────────────
+  NODE_ENV: z
+    .enum(['development', 'production', 'test'])
+    .optional()
+    .default('development'),
+});
+
+// Parse once — throws a ZodError with a clear message if validation fails.
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('❌ Invalid environment variables:');
+  for (const issue of parsed.error.issues) {
+    console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+export const env = parsed.data;

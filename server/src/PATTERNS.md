@@ -270,3 +270,56 @@ const text = texts[chunkIndex]!.trim(); // non-null assertion safe — iterating
 | Repositories | `<feature>.repository.ts` | named `export async function` |
 | Validations | `<feature>.validation.ts` | named `export const <name>Schema` + `export type` |
 | Lib | `<name>.ts` | named exports (singletons + helpers) |
+
+---
+
+## 14. Auth & RBAC Patterns (`src/auth/`, `src/env.ts`)
+
+### Environment Variables
+All env vars are validated at startup via `src/env.ts`. Never read `process.env.X` directly in `lib/` or anywhere else:
+
+```ts
+// ✅ Correct
+import { env } from '../env.js';
+const pineconeIndex = pinecone.Index(env.PINECONE_INDEX_NAME);
+
+// ❌ Never
+const key = process.env.PINECONE_INDEX_NAME!;
+```
+
+### Gating a route with RBAC
+`requirePermission` is a factory — apply it in the route file, after `requireAuth`, never in controllers:
+
+```ts
+import { requireAuth } from '../middleware/require-auth.middleware.js';
+import { requirePermission } from '../auth/rbac.middleware.js';
+
+router.post(
+  '/',
+  requireAuth,
+  requirePermission('userManagement', 'write'),  // ← in route, not controller
+  asyncHandler(createInvite),
+);
+```
+
+### Reading `role` from the session
+`role` is a Better Auth `additionalField` — it is NOT on the base `Session.user` type.
+Cast through a record to access it without a TS error:
+
+```ts
+const sessionUser = req.session.user as Record<string, unknown>;
+const role = sessionUser['role'] as string | undefined;
+```
+
+### Station-scope helper
+For write operations that are station-scoped (INSPECTOR only writes own station):
+
+```ts
+import { withStationScope } from '../auth/station-scope.middleware.js';
+
+const where = withStationScope(role, policeStationId, { status: 'OPEN' });
+// INSPECTOR → { status: 'OPEN', policeStationId: '<id>' }
+// ADMIN     → { status: 'OPEN' }
+```
+
+**Exception:** `faceMatch` is scoped via Pinecone metadata filter (§9), not SQL WHERE.

@@ -94,7 +94,7 @@ One subtlety worth noting: only the pathname is preserved, not the full URL — 
                 <CardHeader className="text-center">
                     <CardTitle className="text-xl">Welcome back</CardTitle>
                     <CardDescription>
-                        Sign in with Google to continue to Chaibook
+                    Sign in with Google to continue to CrimeNet
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

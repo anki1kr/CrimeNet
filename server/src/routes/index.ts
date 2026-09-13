@@ -19,11 +19,15 @@
 
 import type { Express } from 'express';
 import { evidenceRouter } from './evidence.routes.js';
+import { invitedUserRouter } from './invited-user.routes.js';
+import { healthRouter } from './health.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
  * Call this once, after body-parsing middleware but before the error handler.
  */
 export function registerRoutes(app: Express): void {
+  app.use('/healthz', healthRouter);
   app.use('/api/evidence', evidenceRouter);
+  app.use('/api/invited-users', invitedUserRouter);
 }
