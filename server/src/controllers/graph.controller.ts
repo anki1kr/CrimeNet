@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
+import prisma from '../lib/db.js';
 import { getCaseCentrality } from '../graph/analytics/centrality.service.js';
 import { getCaseCommunities } from '../graph/analytics/community.service.js';
 import { predictLinks } from '../graph/analytics/link-prediction.service.js';
@@ -8,28 +9,57 @@ import {
   detectTransactionAnomalies,
   detectCallBursts,
 } from '../graph/anomaly/anomaly-detection.service.js';
+import {
+  explainCentrality,
+  explainCommunity,
+  explainLinkPrediction,
+  explainTransactionAnomaly,
+  explainCallBurstAnomaly,
+} from '../explainability/graph-explainer.service.js';
 
-// ── Centrality ──────────────────────────────────────────────────────────────
+// ── Centrality ───────────────────────────────────────────────────────────────
 
 export async function getCentrality(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const results = await getCaseCentrality(caseId);
+  const rawResults = await getCaseCentrality(caseId);
+  const personIds = rawResults.map((r) => r.personId);
+  
+  const persons = await prisma.person.findMany({
+    where: { id: { in: personIds } },
+    select: { id: true, photoR2Key: true },
+  });
+  const photoMap = new Map(persons.map((p) => [p.id, p.photoR2Key]));
+
+  const results = rawResults.map((r) => {
+    const explained = explainCentrality(r);
+    return { ...explained, photoR2Key: photoMap.get(r.personId) };
+  });
+  
   AppResponse.ok(res, 'Centrality scores computed.', results);
 }
 
-// ── Communities ─────────────────────────────────────────────────────────────
+// ── Communities ──────────────────────────────────────────────────────────────
 
 export async function getCommunities(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const results = await getCaseCommunities(caseId);
+  const rawResults = await getCaseCommunities(caseId);
+  
+  // Compute community sizes for explanation
+  const sizes = new Map<number, number>();
+  for (const r of rawResults) {
+    sizes.set(r.communityId, (sizes.get(r.communityId) || 0) + 1);
+  }
+  
+  const results = rawResults.map(r => explainCommunity(r, sizes.get(r.communityId)!));
+  
   AppResponse.ok(res, 'Communities detected.', results);
 }
 
-// ── Link prediction ─────────────────────────────────────────────────────────
+// ── Link prediction ──────────────────────────────────────────────────────────
 
 export async function getLinkPredictions(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
@@ -40,20 +70,25 @@ export async function getLinkPredictions(req: Request, res: Response): Promise<v
     throw AppError.badRequest(400, 'topK must be an integer between 1 and 100');
   }
 
-  const results = await predictLinks(caseId, topK);
+  const rawResults = await predictLinks(caseId, topK);
+  const results = rawResults.map(explainLinkPrediction);
+  
   AppResponse.ok(res, 'Link predictions computed.', results);
 }
 
-// ── Anomalies ───────────────────────────────────────────────────────────────
+// ── Anomalies ────────────────────────────────────────────────────────────────
 
 export async function getAnomalies(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const [transactionAnomalies, callBursts] = await Promise.all([
+  const [rawTxnAnomalies, rawCallBursts] = await Promise.all([
     detectTransactionAnomalies(caseId),
     detectCallBursts(caseId),
   ]);
+
+  const transactionAnomalies = rawTxnAnomalies.map(explainTransactionAnomaly);
+  const callBursts = rawCallBursts.map(explainCallBurstAnomaly);
 
   AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies, callBursts });
 }
