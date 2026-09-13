@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import * as crypto from 'node:crypto';
 
 /**
  * Applies a lightweight differential-privacy / k-anonymity pass to an entity's name.
