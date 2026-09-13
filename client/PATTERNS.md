@@ -124,3 +124,19 @@ boundary. The server's `requireAuth` middleware is the security boundary.
 | Feature lib | `features/<feature>/lib/<name>.ts` | named exports |
 | Shared components | `components/<category>/<Name>.tsx` | named `export function` |
 | Shared hooks | `hooks/use-<name>.ts` | named `export function use<Name>` |
+
+## 7. RBAC & <CanAccess> Gating Convention
+
+Client-side role-based access control (RBAC) relies on lib/permissions.ts and the <CanAccess> component.
+
+- Use <CanAccess resource="..." action="..."> to wrap UI elements that should only be visible to specific roles.
+- lib/permissions.ts mirrors the backend's auth/rbac.policy.ts. It provides the RBAC_POLICY matrix and the hasAccess helper.
+- Avoid hardcoding role checks in your components. Always use <CanAccess>. This keeps role definitions centralized.
+
+## 8. Role-Aware App Shell Layout Convention
+
+The primary layout for protected areas is app/(protected)/layout.tsx.
+
+- We use shadcn's Sidebar as the core app shell.
+- Navigation items inside the sidebar are strictly filtered using <CanAccess>.
+- If an INSPECTOR signs in, they will seamlessly see only the nav items they have permission to access while ADMIN will additionally see Admin tools. No dead links to unbuilt or inaccessible pages should ever be rendered.
