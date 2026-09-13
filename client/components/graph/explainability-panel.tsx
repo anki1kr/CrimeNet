@@ -12,6 +12,7 @@ export function ExplainabilityPanel({ insight }: { insight: any }) {
           {insight.type === 'centrality' && <Activity className="w-5 h-5 text-blue-500" />}
           {insight.type === 'anomaly' && <ShieldAlert className="w-5 h-5 text-red-500" />}
           {insight.type === 'prediction' && <GitCommit className="w-5 h-5 text-purple-500" />}
+          {insight.type === 'reliability' && <Info className="w-5 h-5 text-green-500" />}
           AI Insight
         </h3>
       </div>

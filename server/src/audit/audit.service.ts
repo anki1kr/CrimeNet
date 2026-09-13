@@ -18,20 +18,38 @@ export interface AuditLogInput {
 
 export async function logAuditAction(input: AuditLogInput): Promise<void> {
   // Fire-and-forget: do not block the request
-  void prisma.auditLog
-    .create({
-      data: {
-        userId: input.userId,
-        action: input.action,
-        resourceType: input.resourceType,
-        resourceId: input.resourceId,
-        metadata: (input.metadata ?? {}) as any,
-        ipAddress: input.ipAddress,
-      },
-    })
-    .catch((err) => {
-      console.error('[audit] Failed to write audit log:', err);
-    });
+  void (async () => {
+    try {
+      await prisma.auditLog.create({
+        data: {
+          userId: input.userId,
+          action: input.action,
+          resourceType: input.resourceType,
+          resourceId: input.resourceId,
+          metadata: (input.metadata ?? {}) as any,
+          ipAddress: input.ipAddress,
+        },
+      });
+
+      // Insider Threat Check (Runs async after log)
+      const { detectInsiderThreatAnomaly } = await import('../security/anomaly-insider-threat.service.js');
+      const isAnomaly = await detectInsiderThreatAnomaly(input.userId, input.action);
+      
+      if (isAnomaly) {
+        await prisma.auditLog.create({
+          data: {
+            userId: input.userId,
+            action: 'READ' as AuditAction,
+            resourceType: 'insider-threat-alert',
+            metadata: { reason: `Anomalous query velocity/volume detected for action ${input.action}` } as any,
+            ipAddress: 'SYSTEM',
+          }
+        });
+      }
+    } catch (err) {
+      console.error('[audit] Failed to write audit log or run threat detection:', err);
+    }
+  })();
 }
 
 export interface GetAuditLogsParams {

@@ -7,6 +7,7 @@ import {
   getCommunities,
   getLinkPredictions,
   getAnomalies,
+  getEdges,
 } from '../controllers/graph.controller.js';
 
 export const graphRouter = Router();
@@ -55,4 +56,14 @@ graphRouter.get(
   '/:caseId/anomalies',
   requirePermission('graph', 'read'),
   asyncHandler(getAnomalies),
+);
+
+/**
+ * GET /api/graph/:caseId/edges
+ * Returns actual graph edges (e.g. CallRecord) mapped with source reliability.
+ */
+graphRouter.get(
+  '/:caseId/edges',
+  requirePermission('graph', 'read'),
+  asyncHandler(getEdges),
 );

@@ -8,11 +8,19 @@ import { functions } from './inngest/index.js';
 import { serve } from 'inngest/express';
 import { errorHandler } from './middleware/error-handler.middleware.js';
 import { registerRoutes } from './routes/index.js';
+import rateLimit from 'express-rate-limit';
 
 const app = express();
 
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 100, // 100 requests per 15 minutes
+  message: 'Too many auth requests from this IP, please try again later.',
+});
+
 // Better Auth handles its own body-parsing internally; mount it before
 // express.json() so multipart/form-data auth callbacks aren't consumed twice.
+app.use('/api/auth', authLimiter);
 app.all('/api/auth/{*any}', toNodeHandler(auth));
 
 app.use(express.json());

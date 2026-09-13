@@ -15,18 +15,31 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
+import { requirePermission } from '../auth/rbac.middleware.js';
 import { uploadSingleFile } from '../middleware/upload.middleware.js';
 import { uploadEvidence } from '../controllers/evidence.controller.js';
+import rateLimit from 'express-rate-limit';
 
-const evidenceRouter = Router();
+export const evidenceRouter = Router();
+
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 50,
+  message: 'Too many evidence uploads from this IP, please try again later.',
+});
+
+// All evidence endpoints require authentication
+evidenceRouter.use(requireAuth);
 
 /**
  * POST /api/evidence/upload
- *
- * Upload a single evidence file (PDF, JPEG, PNG, DOCX, DOC).
- * Requires an active session.
- * Returns 202 Accepted; processing continues asynchronously via Inngest.
+ * Requires `case: write` permission.
+ * Uploads a file, hashes it, and fires an Inngest background job.
  */
-evidenceRouter.post('/upload', requireAuth, uploadSingleFile, asyncHandler(uploadEvidence));
-
-export { evidenceRouter };
+evidenceRouter.post(
+  '/upload',
+  uploadLimiter,
+  requirePermission('case', 'write'),
+  uploadSingleFile,
+  asyncHandler(uploadEvidence),
+);

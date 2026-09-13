@@ -92,3 +92,40 @@ export async function getAnomalies(req: Request, res: Response): Promise<void> {
 
   AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies, callBursts });
 }
+
+// â”€â”€ Known Edges with Source Reliability â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+export async function getEdges(req: Request, res: Response): Promise<void> {
+  const caseId = req.params.caseId as string;
+  if (!caseId) throw AppError.badRequest(400, 'caseId is required');
+
+  const { calculateSourceReliability, explainReliabilityScore } = await import('../security/source-reliability.service.js');
+
+  const callRecords = await prisma.callRecord.findMany({
+    where: { caseId },
+    take: 50,
+  });
+
+  const edges = callRecords.map((cr) => {
+    // Generate a mock reliability scenario for demo purposes
+    const isCorroborated = cr.reliability === 'CORROBORATED';
+    const corroborationCount = isCorroborated ? 3 : 0;
+    const factors = {
+      sourceType: 'CDR' as const,
+      corroborationCount,
+      historicalAccuracy: 0.8,
+    };
+    const score = calculateSourceReliability(factors);
+    
+    return {
+      id: cr.id,
+      source: cr.callerPhoneId,
+      target: cr.calleePhoneId,
+      type: 'CALL',
+      score,
+      explanation: explainReliabilityScore(score, factors)
+    };
+  });
+
+  AppResponse.ok(res, 'Edges fetched.', edges);
+}

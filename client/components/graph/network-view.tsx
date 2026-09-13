@@ -40,6 +40,14 @@ export function NetworkView({ caseId }: { caseId: string }) {
     },
   });
 
+  const { data: edgesData } = useQuery({
+    queryKey: ['graph', caseId, 'edges'],
+    queryFn: async () => {
+      const res = await fetch(`/api/graph/${caseId}/edges`);
+      return res.json();
+    },
+  });
+
   const { nodes, edges, insightsMap } = useMemo(() => {
     const nodeMap = new Map<string, GraphNode>();
     const edgeList: GraphEdge[] = [];
@@ -133,9 +141,28 @@ export function NetworkView({ caseId }: { caseId: string }) {
 
       anomaliesData.data.callBursts?.forEach((item: any) => {
         // Call bursts are assigned to a phone/person
-        const pId = item.data.phoneId;
-        if (!nodeMap.has(pId)) nodeMap.set(pId, { id: pId, label: item.data.phoneNumber, fill: 'red' });
-        insights.set(pId, { type: 'anomaly', data: item.data, explanation: item.explanation });
+        // Stub missing nodes
+        if (!nodeMap.has(item.data.callerPhoneId)) nodeMap.set(item.data.callerPhoneId, { id: item.data.callerPhoneId, label: 'Phone' });
+        if (!nodeMap.has(item.data.calleePhoneId)) nodeMap.set(item.data.calleePhoneId, { id: item.data.calleePhoneId, label: 'Phone' });
+      });
+    }
+
+    // 5. Known Edges (e.g. CallRecords)
+    if (edgesData?.data) {
+      edgesData.data.forEach((edge: any) => {
+        edgeList.push({
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          label: edge.type,
+          // Highlight visually if score is low
+          size: edge.score < 0.6 ? 1 : 2,
+        });
+        insights.set(edge.id, { type: 'reliability', data: edge, explanation: edge.explanation });
+        
+        // Ensure nodes exist for these edges
+        if (!nodeMap.has(edge.source)) nodeMap.set(edge.source, { id: edge.source, label: 'Entity' });
+        if (!nodeMap.has(edge.target)) nodeMap.set(edge.target, { id: edge.target, label: 'Entity' });
       });
     }
 
@@ -144,7 +171,7 @@ export function NetworkView({ caseId }: { caseId: string }) {
       edges: edgeList,
       insightsMap: insights,
     };
-  }, [centralityData, communityData, predictionsData, anomaliesData]);
+  }, [centralityData, communityData, predictionsData, anomaliesData, edgesData]);
 
   const canvasRef = useRef<any>(null);
   const { selections, onNodeClick, onCanvasClick } = useSelection({

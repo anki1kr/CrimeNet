@@ -1,6 +1,7 @@
 import prisma from '../lib/db.js';
 import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
 import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
+import { redactNonRelevantPii } from '../security/pii-redaction.service.js';
 
 export async function resolveExtractedPersons(personNames: string[]) {
   // Deduplicate incoming names
@@ -69,10 +70,11 @@ export async function resolveExtractedPersons(personNames: string[]) {
         },
       });
     } else {
-      // No match -> create new UNIDENTIFIED Person only
+      // No match -> likely a non-case-relevant bystander. Apply PII Redaction.
+      const redactedName = redactNonRelevantPii(name, false);
       await prisma.person.create({
         data: {
-          fullName: name,
+          fullName: redactedName,
           status: 'UNIDENTIFIED',
         },
       });
