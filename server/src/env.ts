@@ -38,6 +38,9 @@ const envSchema = z.object({
   // ── Face Recognition Service ──
   FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),
 
+  // ── NER Service ──
+  NER_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+
   // ── OpenAI ───────────────────────────────────────────────────────────────────
   OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
 

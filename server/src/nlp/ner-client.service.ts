@@ -1,3 +1,5 @@
+import { env } from '../env.js';
+
 export interface ExtractedEntity {
   text: string;
   label: string;
@@ -19,7 +21,7 @@ export interface NERResponse {
  * Defaults to localhost:8000 (accessible via docker-compose).
  */
 export async function extractEntitiesAndRelations(text: string): Promise<NERResponse> {
-  const nerServiceUrl = process.env.NER_SERVICE_URL || 'http://localhost:8000';
+  const nerServiceUrl = env.NER_SERVICE_URL;
   
   const response = await fetch(`${nerServiceUrl}/extract`, {
     method: 'POST',
