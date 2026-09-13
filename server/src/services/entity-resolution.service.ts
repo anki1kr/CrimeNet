@@ -50,15 +50,19 @@ export async function resolveExtractedPersons(personNames: string[]) {
       }
     }
 
-    if (bestMatch && matchedMethod) {
-      // Candidate match -> create new UNIDENTIFIED Person + EntityResolutionCandidate
-      const newPerson = await prisma.person.create({
-        data: {
-          fullName: name,
-          status: 'UNIDENTIFIED',
-        },
-      });
+    // PII redaction is deliberately NOT applied here — "no existing DB match" means
+    // "first mention," not "not case-relevant." Redaction needs an actual incidental/bystander
+    // signal (e.g. NER role classification), which this pipeline does not yet produce.
+    // See docs/identity-resolution-model.md.
+    const newPerson = await prisma.person.create({
+      data: {
+        fullName: name,
+        status: 'UNIDENTIFIED',
+      },
+    });
 
+    if (bestMatch && matchedMethod) {
+      // Candidate match -> create EntityResolutionCandidate linking to existing person
       await prisma.entityResolutionCandidate.create({
         data: {
           entityType: 'PERSON',
@@ -67,15 +71,6 @@ export async function resolveExtractedPersons(personNames: string[]) {
           matchMethod: matchedMethod,
           confidenceScore: bestScore,
           status: 'PENDING',
-        },
-      });
-    } else {
-      // No match -> likely a non-case-relevant bystander. Apply PII Redaction.
-      const redactedName = redactNonRelevantPii(name, false);
-      await prisma.person.create({
-        data: {
-          fullName: redactedName,
-          status: 'UNIDENTIFIED',
         },
       });
     }
