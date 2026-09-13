@@ -30,9 +30,13 @@ const envSchema = z.object({
    */
   ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().min(1, 'ALLOWED_GOOGLE_WORKSPACE_DOMAIN is required'),
 
-  // ── Pinecone ─────────────────────────────────────────────────────────────────
+  // ── Pinecone ──────────────────────────────────────────────────────────────────
   PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
   PINECONE_INDEX_NAME: z.string().min(1, 'PINECONE_INDEX_NAME is required'),
+  PINECONE_FACE_INDEX_NAME: z.string().min(1, 'PINECONE_FACE_INDEX_NAME is required').default('crimenet-face-index'),
+
+  // ── Face Recognition Service ──
+  FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),
 
   // ── OpenAI ───────────────────────────────────────────────────────────────────
   OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),

@@ -21,8 +21,13 @@ services:
       - "8000:8000"
     restart: unless-stopped
   
-  # face-recognition-service:
-  #   image: ...
+  face-recognition-service:
+    build:
+      context: ./face-recognition-service
+    container_name: crimenet-face-recognition-service
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
   
   # ledger-service:
   #   image: ...

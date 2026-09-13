@@ -24,6 +24,7 @@ import { healthRouter } from './health.routes.js';
 import { caseRouter } from './case.routes.js';
 import { policeStationRouter } from './police-station.routes.js';
 import { entityResolutionRouter } from './entity-resolution.routes.js';
+import { faceRecognitionRouter } from './face-recognition.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -36,4 +37,5 @@ export function registerRoutes(app: Express): void {
   app.use('/api/cases', caseRouter);
   app.use('/api/police-stations', policeStationRouter);
   app.use('/api/entity-resolution', entityResolutionRouter);
+  app.use('/api/faces', faceRecognitionRouter);
 }

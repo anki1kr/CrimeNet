@@ -81,6 +81,19 @@ export const processSource = inngest.createFunction(
     });
 
     // -------------------------------------------------------------------------
+    // Step 1.7: Extract and Embed Faces (if image has faces)
+    // -------------------------------------------------------------------------
+    if (mimeType.startsWith('image/')) {
+      const hasFace = chunks.some(c => c.metadata.containsFace);
+      if (hasFace) {
+        await step.run('detect-and-embed-faces', async () => {
+          const { processFaceEmbeddings } = await import('../services/face-processing.service.js');
+          await processFaceEmbeddings(evidenceFileId, r2ObjectKey, event.data.policeStationId);
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // Step 2: Persist chunks to Postgres
     // -------------------------------------------------------------------------
     const savedRows = await step.run('save-chunks-to-pg', () =>
@@ -111,5 +124,7 @@ export const processSource = inngest.createFunction(
   },
 );
 
+import { pineconeUpsert } from './pinecone-upsert.js';
+
 // All functions exported as an array for the Inngest serve handler.
-export const functions = [processSource];
+export const functions = [processSource, pineconeUpsert];
