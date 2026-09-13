@@ -1,8 +1,11 @@
+import { AppError } from '../types/app-error.js';
 import { env } from '../env.js';
 import { downloadFromR2 } from '../lib/r2.js';
 import prisma from '../lib/db.js';
 import { inngest } from '../inngest/client.js';
 import { faceUpsertEvent } from '../inngest/pinecone-upsert.js';
+import { matchFace } from '../face-recognition/face-match.service.js';
+import { resolveNewFaceIdentity } from '../face-recognition/face-identity-resolution.service.js';
 import FormData from 'form-data';
 
 export async function processFaceEmbeddings(
@@ -22,8 +25,11 @@ export async function processFaceEmbeddings(
   });
 
   if (!res.ok) {
-    console.error('Face recognition service failed', await res.text());
-    return;
+    const errorBody = await res.text();
+    throw AppError.serviceUnavailable(
+      502,
+      `Face recognition service failed: ${errorBody}`
+    );
   }
 
   const { faces } = (await res.json()) as {
@@ -34,9 +40,6 @@ export async function processFaceEmbeddings(
 
   // Postgres-first write path
   const createdFaces = [];
-  
-  const { matchFace } = await import('../face-recognition/face-match.service.js');
-  const { resolveNewFaceIdentity } = await import('../face-recognition/face-identity-resolution.service.js');
 
   for (const f of faces) {
     const row = await prisma.faceEmbedding.create({
