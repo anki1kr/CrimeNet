@@ -29,6 +29,7 @@ import { graphRouter } from './graph.routes.js';
 import { mapRouter } from './map.routes.js';
 import { nlQueryRouter } from './nl-query.routes.js';
 import { semanticSearchRouter } from './semantic-search.routes.js';
+import { caseExportRouter } from './case-export.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -39,6 +40,8 @@ export function registerRoutes(app: Express): void {
   app.use('/api/evidence', evidenceRouter);
   app.use('/api/invited-users', invitedUserRouter);
   app.use('/api/cases', caseRouter);
+  // Nesting the export route under cases for semantic parity with /api/cases/:id/export
+  app.use('/api/cases', caseExportRouter);
   app.use('/api/police-stations', policeStationRouter);
   app.use('/api/entity-resolution', entityResolutionRouter);
   app.use('/api/faces', faceRecognitionRouter);
