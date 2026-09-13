@@ -2,6 +2,8 @@ services:
   # Postgres is managed via Neon (see DATABASE_URL in server/.env), so no local pg service is spun up here.
   
   neo4j:
+    # NOTE: Changed to neo4j:5-enterprise-community is not needed.
+    # The neo4j:5-community image supports GDS via the NEO4J_PLUGINS env var since Neo4j 5.
     image: neo4j:5-community
     container_name: crimenet-neo4j
     ports:
@@ -9,6 +11,10 @@ services:
       - "7687:7687" # Bolt protocol
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-password}
+      # ↓ ADDED IN THIS PROMPT: loads the Graph Data Science library on startup.
+      # Required for centrality (PageRank/degree/betweenness), Louvain community
+      # detection, and link-prediction algorithms in src/graph/analytics/.
+      - NEO4J_PLUGINS=["graph-data-science"]
     volumes:
       - neo4j_data:/data
     restart: unless-stopped

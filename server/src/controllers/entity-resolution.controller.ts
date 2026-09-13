@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
+import { syncPersonNode } from '../graph/writer/person.writer.js';
 
 /**
  * List all pending resolution candidates.
@@ -85,6 +86,22 @@ export async function confirmCandidate(req: Request, res: Response): Promise<voi
       });
     }
   });
+
+  // Fire-and-forget: sync the merged Person node into Neo4j after the PG transaction.
+  void (async () => {
+    const updated = await prisma.person.findUnique({
+      where: { id: candidate.candidatePersonId },
+    });
+    if (updated) {
+      await syncPersonNode({
+        id: updated.id,
+        fullName: updated.fullName,
+        aliases: updated.aliases,
+        status: updated.status,
+        updatedAt: updated.updatedAt,
+      }).catch((err) => console.error('[graph] syncPersonNode failed after ER confirm', err));
+    }
+  })();
 
   AppResponse.ok(res, 'Success.', { success: true });
 }

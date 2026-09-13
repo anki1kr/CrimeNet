@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
+import { syncPersonNode } from '../graph/writer/person.writer.js';
 
 export async function confirmFaceMatch(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
@@ -37,6 +38,22 @@ export async function confirmFaceMatch(req: Request, res: Response): Promise<voi
       identitySource: 'CONFIRMED'
     }
   });
+
+  // Fire-and-forget: sync the linked Person node into Neo4j
+  if (face.personId) {
+    void (async () => {
+      const person = await prisma.person.findUnique({ where: { id: face.personId! } });
+      if (person) {
+        await syncPersonNode({
+          id: person.id,
+          fullName: person.fullName,
+          aliases: person.aliases,
+          status: person.status,
+          updatedAt: person.updatedAt,
+        }).catch((err) => console.error('[graph] syncPersonNode failed after face confirm', err));
+      }
+    })();
+  }
 
   AppResponse.ok(res, 'Face match confirmed.', { success: true });
 }
