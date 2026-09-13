@@ -112,6 +112,9 @@ export async function saveChunksToPg(
     caseId:         input.caseId,
     evidenceFileId: input.evidenceFileId,
     textSnippet:    chunk.text,
+    extractedEntities: chunk.metadata.extractedEntities,
+    // extractedRelations has the same Pinecone-only gap as extractedEntities did, but nothing
+    // reads it from Postgres yet — deferred until a consumer needs it.
   }));
 
   const created = await batchCreateNarrativeEmbeddings(rows);

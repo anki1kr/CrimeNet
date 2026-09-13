@@ -14,6 +14,8 @@ import prisma from '../lib/db.js';
 // Input types
 // ---------------------------------------------------------------------------
 
+import type { ExtractedEntity } from '../nlp/ner-client.service.js';
+
 export interface CreateNarrativeEmbeddingInput {
   /** Will be used as both PG PK and the Pinecone vector ID. */
   id: string;
@@ -21,6 +23,7 @@ export interface CreateNarrativeEmbeddingInput {
   evidenceFileId: string;
   /** The text snippet that was embedded. Stored for audit / display purposes. */
   textSnippet: string;
+  extractedEntities?: ExtractedEntity[];
 }
 
 // ---------------------------------------------------------------------------
@@ -43,6 +46,7 @@ export async function batchCreateNarrativeEmbeddings(
       caseId:        r.caseId,
       evidenceFileId: r.evidenceFileId,
       textSnippet:   r.textSnippet,
+      extractedEntities: r.extractedEntities ?? undefined,
       pineconeSyncedAt: null, // null = "processing" — honest UI state
     })),
   });
