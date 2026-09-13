@@ -2,6 +2,23 @@ import prisma from '../lib/db.js';
 import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
 import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
 import { redactNonRelevantPii } from '../security/pii-redaction.service.js';
+import { classifyConfidence, type ConfidenceThresholds } from '../entity-resolution/resolution-confidence.js';
+
+/**
+ * Threshold boundaries for text-based (Levenshtein fuzzy + Metaphone phonetic) name matching.
+ * See entity-resolution/resolution-confidence.ts for why these differ from FACE_MATCH_THRESHOLDS.
+ *
+ * medium (0.80): minimum fuzzy score to accept a FUZZY candidate, and the gate for phonetic
+ *               fallback (phonetic is only tried when no fuzzy match reaches this bar).
+ * high   (0.90): above this the fuzzy match is strong enough to call HIGH confidence.
+ *
+ * The phonetic sentinel score (0.75) sits between LOW and MEDIUM — it signals a weaker-than-fuzzy
+ * match that still crosses the candidate surface threshold.
+ */
+const TEXT_MATCH_THRESHOLDS: ConfidenceThresholds = { high: 0.90, medium: 0.80 };
+
+/** Sentinel score assigned to phonetic-only matches (no fuzzy match reached MEDIUM). */
+const PHONETIC_SENTINEL_SCORE = 0.75;
 
 export async function resolveExtractedPersons(personNames: string[]) {
   // Deduplicate incoming names
@@ -26,15 +43,15 @@ export async function resolveExtractedPersons(personNames: string[]) {
 
       // 1. Fuzzy Match
       const score = getFuzzyScore(name, p.fullName);
-      if (score > 0.8 && score > bestScore) {
+      if (score > TEXT_MATCH_THRESHOLDS.medium && score > bestScore) {
         bestScore = score;
         bestMatch = p;
         matchedMethod = 'FUZZY';
       }
 
-      // 2. Phonetic Match
-      if (isPhoneticMatch(name, p.fullName) && bestScore < 0.8) {
-        bestScore = 0.75; // Arbitrary high score for phonetic match if no better fuzzy match
+      // 2. Phonetic Match — only considered when no fuzzy match has already reached MEDIUM.
+      if (isPhoneticMatch(name, p.fullName) && bestScore < TEXT_MATCH_THRESHOLDS.medium) {
+        bestScore = PHONETIC_SENTINEL_SCORE; // Sentinel: weaker than fuzzy MEDIUM but still surfaced
         bestMatch = p;
         matchedMethod = 'PHONETIC';
       }
@@ -42,7 +59,7 @@ export async function resolveExtractedPersons(personNames: string[]) {
       // Also check aliases if needed, skipping for brevity unless requested.
       for (const alias of p.aliases) {
         const aliasScore = getFuzzyScore(name, alias);
-        if (aliasScore > 0.8 && aliasScore > bestScore) {
+        if (aliasScore > TEXT_MATCH_THRESHOLDS.medium && aliasScore > bestScore) {
           bestScore = aliasScore;
           bestMatch = p;
           matchedMethod = 'FUZZY';
@@ -63,6 +80,10 @@ export async function resolveExtractedPersons(personNames: string[]) {
 
     if (bestMatch && matchedMethod) {
       // Candidate match -> create EntityResolutionCandidate linking to existing person
+      // TODO(schema): persist `tier` in EntityResolutionCandidate once a `confidenceTier` column
+      // is added to the schema — the value is computed here but the table has no field for it yet.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const _tier = classifyConfidence(bestScore, TEXT_MATCH_THRESHOLDS);
       await prisma.entityResolutionCandidate.create({
         data: {
           entityType: 'PERSON',
