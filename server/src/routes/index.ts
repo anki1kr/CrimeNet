@@ -27,6 +27,8 @@ import { entityResolutionRouter } from './entity-resolution.routes.js';
 import { faceRecognitionRouter } from './face-recognition.routes.js';
 import { graphRouter } from './graph.routes.js';
 import { mapRouter } from './map.routes.js';
+import { nlQueryRouter } from './nl-query.routes.js';
+import { semanticSearchRouter } from './semantic-search.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -42,4 +44,6 @@ export function registerRoutes(app: Express): void {
   app.use('/api/faces', faceRecognitionRouter);
   app.use('/api/graph', graphRouter);
   app.use('/api/map', mapRouter);
+  app.use('/api/nl-query', nlQueryRouter);
+  app.use('/api/semantic-search', semanticSearchRouter);
 }
