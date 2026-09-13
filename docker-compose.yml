@@ -1,0 +1,27 @@
+services:
+  # Postgres is managed via Neon (see DATABASE_URL in server/.env), so no local pg service is spun up here.
+  
+  neo4j:
+    image: neo4j:5-community
+    container_name: crimenet-neo4j
+    ports:
+      - "7474:7474" # HTTP browser
+      - "7687:7687" # Bolt protocol
+    environment:
+      - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-password}
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
+
+  # Placeholder for future services defined in docs/build-spec-v5.md
+  # ner-service:
+  #   image: ...
+  
+  # face-recognition-service:
+  #   image: ...
+  
+  # ledger-service:
+  #   image: ...
+
+volumes:
+  neo4j_data:

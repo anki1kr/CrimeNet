@@ -16,6 +16,8 @@
 
 import { Router } from 'express';
 import prisma from '../lib/db.js';
+import neo4jDriver from '../graph/neo4j.client.js';
+
 
 const healthRouter = Router();
 
@@ -31,8 +33,14 @@ healthRouter.get('/', async (_req, res) => {
   }
 
   // ── Neo4j ───────────────────────────────────────────────────────────────────
-  // TODO(gap): ping Neo4j driver once it's wired in.
-  services['neo4j'] = 'not_configured';
+  try {
+    const session = neo4jDriver.session();
+    await session.run('RETURN 1');
+    await session.close();
+    services['neo4j'] = 'ok';
+  } catch (err) {
+    services['neo4j'] = `error: ${err instanceof Error ? err.message : String(err)}`;
+  }
 
   // ── Pinecone ─────────────────────────────────────────────────────────────────
   // TODO(gap): call pinecone.describeIndex(env.PINECONE_INDEX_NAME) once the

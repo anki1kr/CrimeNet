@@ -59,6 +59,11 @@ const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .optional()
     .default('development'),
+
+  // ── Neo4j ─────────────────────────────────────────────────────────────────────
+  NEO4J_URI: z.string().url().optional().default('bolt://localhost:7687'),
+  NEO4J_USER: z.string().optional().default('neo4j'),
+  NEO4J_PASSWORD: z.string().optional().default('password'),
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.
