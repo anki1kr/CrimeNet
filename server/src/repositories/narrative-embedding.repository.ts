@@ -9,6 +9,7 @@
  */
 
 import prisma from '../lib/db.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 // ---------------------------------------------------------------------------
 // Input types
@@ -46,7 +47,11 @@ export async function batchCreateNarrativeEmbeddings(
       caseId:        r.caseId,
       evidenceFileId: r.evidenceFileId,
       textSnippet:   r.textSnippet,
-      extractedEntities: r.extractedEntities ?? undefined,
+      extractedEntities: r.extractedEntities !== undefined
+        // Prisma's Json field expects InputJsonValue, not a typed array subtype.
+        // The runtime value is identical — only the static type differs.
+        ? (r.extractedEntities as unknown as Prisma.InputJsonValue)
+        : undefined,
       pineconeSyncedAt: null, // null = "processing" — honest UI state
     })),
   });
