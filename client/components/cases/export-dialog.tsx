@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
+import { apiClient } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,16 +25,16 @@ export function ExportDialog({ caseId }: ExportDialogProps) {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/cases/${caseId}/export`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filters: { includeEvidence: true, includeGraph: true } }),
+      const { data, error } = await apiClient.POST('/api/cases/{caseId}/export', {
+        params: { path: { caseId } },
       });
-      if (!res.ok) throw new Error('Failed to initiate export');
-      return res.json();
+      if (error) throw new Error('Failed to initiate export');
+      return data;
     },
     onSuccess: (data) => {
-      setExportResult(data.data);
+      if (data && data.data) {
+        setExportResult(data.data);
+      }
     },
   });
 

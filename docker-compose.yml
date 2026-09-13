@@ -1,9 +1,23 @@
 services:
-  # Postgres is managed via Neon (see DATABASE_URL in server/.env), so no local pg service is spun up here.
+  postgres:
+    image: postgres:15-alpine
+    container_name: crimenet-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: crimenet
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    volumes:
+      - pg_data:/var/lib/postgresql/data
   
   neo4j:
-    # NOTE: Changed to neo4j:5-enterprise-community is not needed.
-    # The neo4j:5-community image supports GDS via the NEO4J_PLUGINS env var since Neo4j 5.
     image: neo4j:5-community
     container_name: crimenet-neo4j
     ports:
@@ -11,13 +25,15 @@ services:
       - "7687:7687" # Bolt protocol
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-password}
-      # ↓ ADDED IN THIS PROMPT: loads the Graph Data Science library on startup.
-      # Required for centrality (PageRank/degree/betweenness), Louvain community
-      # detection, and link-prediction algorithms in src/graph/analytics/.
       - NEO4J_PLUGINS=["graph-data-science"]
     volumes:
       - neo4j_data:/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
 
   ner-service:
     build:
@@ -26,6 +42,11 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   
   face-recognition-service:
     build:
@@ -34,9 +55,91 @@ services:
     ports:
       - "8001:8001"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   
-  # ledger-service:
-  #   image: ...
+  ledger-service:
+    image: oven/bun:1
+    container_name: crimenet-ledger
+    working_dir: /app
+    volumes:
+      - ./ledger-service:/app
+    command: bun run index.ts
+    ports:
+      - "3002:3002"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/crimenet
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  inngest-dev-server:
+    image: inngest/inngest
+    container_name: crimenet-inngest
+    ports:
+      - "8288:8288"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:8288 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  server:
+    image: oven/bun:1
+    container_name: crimenet-server
+    working_dir: /app
+    volumes:
+      - ./server:/app
+      - ./docs:/docs
+    command: sh -c "bun install && bunx prisma generate && bun run dev"
+    ports:
+      - "4000:4000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/crimenet
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=password
+      - INNGEST_EVENT_KEY=local
+      - INNGEST_SIGNING_KEY=local
+      - INNGEST_DEV=1
+      - NODE_ENV=development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      inngest-dev-server:
+        condition: service_healthy
+      ner-service:
+        condition: service_healthy
+      face-recognition-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:4000/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  client:
+    image: oven/bun:1
+    container_name: crimenet-client
+    working_dir: /app
+    volumes:
+      - ./client:/app
+    command: sh -c "bun install && bun run dev"
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://server:4000
+    depends_on:
+      server:
+        condition: service_healthy
 
 volumes:
   neo4j_data:
+  pg_data:
