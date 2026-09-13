@@ -114,12 +114,30 @@ export const processSource = inngest.createFunction(
       markChunksSynced(savedRows.map((r) => r.id)),
     );
 
+    // -------------------------------------------------------------------------
+    // Step 5: Anchor Evidence File to Ledger
+    // -------------------------------------------------------------------------
+    const ledgerTxId = await step.run('anchor-ledger', async () => {
+      // Import here to avoid unneeded startup cost if skipped
+      const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');
+      const prisma = (await import('../lib/db.js')).default;
+      
+      const fileRecord = await prisma.evidenceFile.findUnique({
+        where: { id: evidenceFileId },
+        select: { sha256Hash: true }
+      });
+      
+      if (!fileRecord?.sha256Hash) return null;
+      return await anchorEvidenceFile(evidenceFileId, fileRecord.sha256Hash);
+    });
+
     return {
       evidenceFileId,
       caseId,
       chunksProduced:  chunks.length,
       chunksIndexed:   savedRows.length,
       pineconeNamespace: `case:${caseId}`,
+      ledgerTxId,
     };
   },
 );

@@ -31,6 +31,7 @@ import { nlQueryRouter } from './nl-query.routes.js';
 import { semanticSearchRouter } from './semantic-search.routes.js';
 import { caseExportRouter } from './case-export.routes.js';
 import { auditRouter } from './audit.routes.js';
+import { ledgerRouter } from './ledger.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -50,4 +51,5 @@ export function registerRoutes(app: Express): void {
   app.use('/api/nl-query', nlQueryRouter);
   app.use('/api/semantic-search', semanticSearchRouter);
   app.use('/api/audit', auditRouter);
+  app.use('/api/ledger', ledgerRouter);
 }
