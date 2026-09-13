@@ -33,6 +33,7 @@
     "fastest-levenshtein": "^1.0.16",
     "file-type": "^22.1.0",
     "form-data": "^4.0.6",
+    "h3-js": "^4.5.0",
     "inngest": "^4.20.0",
     "mammoth": "^1.12.3",
     "metaphone": "^2.0.1",

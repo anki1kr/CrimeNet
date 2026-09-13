@@ -1,0 +1,140 @@
+/**
+ * Zone risk scoring service.
+ *
+ * Computes a severity-weighted, time-decayed risk score per H3 cell.
+ *
+ * Algorithm
+ * ---------
+ * 1. Group all Cases with lat/lng into H3 cells (optionally filtering by
+ *    offenseType and/or a time window in days).
+ * 2. Each case contributes:
+ *      contribution = severityWeight(offenseType) × timeDecayFactor(ageInDays)
+ * 3. Raw scores are normalised globally to [0, 1].
+ * 4. Banded:
+ *      GREEN  < 0.33
+ *      AMBER  0.33 – 0.66
+ *      RED    > 0.66
+ *
+ * Severity weights are intentionally simple until the specwriter adds an
+ * explicit OffenseCategory enum — they fall back to 1.0 for unknown types.
+ */
+import type { RiskBand } from '../generated/prisma/client.js';
+import { latLngToH3, DEFAULT_H3_RESOLUTION } from './h3-indexing.service.js';
+import prisma from '../lib/db.js';
+
+// ── Configuration ────────────────────────────────────────────────────────────
+
+/** Half-life in days — older incidents contribute exponentially less. */
+const HALF_LIFE_DAYS = 90;
+
+/** Per-type severity weights. Extend as OffenseCategory gets codified. */
+const SEVERITY_WEIGHTS: Record<string, number> = {
+  MURDER: 5.0,
+  RAPE: 5.0,
+  KIDNAPPING: 4.0,
+  ROBBERY: 3.5,
+  ASSAULT: 3.0,
+  THEFT: 2.0,
+  FRAUD: 1.5,
+  DEFAULT: 1.0,
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function severityOf(offenseType: string): number {
+  return SEVERITY_WEIGHTS[offenseType.toUpperCase()] ?? SEVERITY_WEIGHTS['DEFAULT']!;
+}
+
+function timeDecay(ageInDays: number): number {
+  // Exponential decay: score halves every HALF_LIFE_DAYS
+  return Math.pow(0.5, ageInDays / HALF_LIFE_DAYS);
+}
+
+function toBand(normalized: number): RiskBand {
+  if (normalized >= 0.66) return 'RED';
+  if (normalized >= 0.33) return 'AMBER';
+  return 'GREEN';
+}
+
+// ── Public API ───────────────────────────────────────────────────────────────
+
+export interface ZoneRiskScore {
+  h3Index: string;
+  offenseType: string | null;
+  rawScore: number;
+  riskScore: number;   // normalized 0–1
+  band: RiskBand;
+}
+
+/**
+ * Compute risk scores for all H3 cells from Postgres Case data.
+ * Returns one entry per (h3Index, offenseType) plus one aggregate per cell.
+ *
+ * @param offenseTypeFilter  - If provided, only this offense type is scored.
+ * @param windowDays         - Only cases within the past N days are considered.
+ */
+export async function computeZoneRiskScores(
+  offenseTypeFilter?: string,
+  windowDays?: number,
+): Promise<ZoneRiskScore[]> {
+  const now = new Date();
+
+  const where: Record<string, unknown> = {
+    latitude: { not: null },
+    longitude: { not: null },
+  };
+  if (offenseTypeFilter) where['offenseType'] = offenseTypeFilter;
+  if (windowDays) {
+    const cutoff = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
+    where['createdAt'] = { gte: cutoff };
+  }
+
+  const cases = await prisma.case.findMany({
+    where: where as any,
+    select: {
+      id: true,
+      latitude: true,
+      longitude: true,
+      offenseType: true,
+      createdAt: true,
+    },
+  });
+
+  // Aggregate by (h3, offenseType)
+  const cellMap = new Map<string, Map<string, number>>();
+
+  for (const c of cases) {
+    if (c.latitude == null || c.longitude == null) continue;
+    const h3 = latLngToH3(c.latitude, c.longitude, DEFAULT_H3_RESOLUTION);
+    const ageInDays = (now.getTime() - c.createdAt.getTime()) / (1000 * 60 * 60 * 24);
+    const contribution = severityOf(c.offenseType) * timeDecay(ageInDays);
+
+    // Per-type bucket
+    if (!cellMap.has(h3)) cellMap.set(h3, new Map());
+    const typeMap = cellMap.get(h3)!;
+    typeMap.set(c.offenseType, (typeMap.get(c.offenseType) ?? 0) + contribution);
+
+    // Aggregate bucket (key = '' means all types)
+    typeMap.set('', (typeMap.get('') ?? 0) + contribution);
+  }
+
+  // Flatten into array and normalise
+  const raw: { h3Index: string; offenseType: string | null; rawScore: number }[] = [];
+  for (const [h3, typeMap] of cellMap) {
+    for (const [type, score] of typeMap) {
+      raw.push({ h3Index: h3, offenseType: type === '' ? null : type, rawScore: score });
+    }
+  }
+
+  if (raw.length === 0) return [];
+
+  const maxRaw = Math.max(...raw.map((r) => r.rawScore));
+  return raw.map((r) => {
+    const riskScore = maxRaw > 0 ? r.rawScore / maxRaw : 0;
+    return {
+      ...r,
+      riskScore,
+      band: toBand(riskScore),
+    };
+  });
+}

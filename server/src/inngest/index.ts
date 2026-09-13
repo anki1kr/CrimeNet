@@ -125,6 +125,7 @@ export const processSource = inngest.createFunction(
 );
 
 import { pineconeUpsert } from './pinecone-upsert.js';
+import { zoneRiskRecompute } from './zone-risk-recompute.js';
 
 // All functions exported as an array for the Inngest serve handler.
-export const functions = [processSource, pineconeUpsert];
+export const functions = [processSource, pineconeUpsert, zoneRiskRecompute];
