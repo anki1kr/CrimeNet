@@ -52,7 +52,7 @@ export async function runStructuredLlm<T>({
 
   try {
     const chain = promptTemplate.pipe(llm);
-    return await chain.invoke(input);
+    return (await chain.invoke(input)) as T;
   } catch (error: any) {
     console.error(`[llm-harness] Error in ${context}:`, error);
     throw error;
