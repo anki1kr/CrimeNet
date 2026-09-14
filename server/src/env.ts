@@ -71,6 +71,15 @@ const envSchema = z.object({
   NEO4J_URI: z.string().url().optional().default('bolt://localhost:7687'),
   NEO4J_USER: z.string().optional().default('neo4j'),
   NEO4J_PASSWORD: z.string().optional().default('password'),
+
+  // ── LLM Harness (nl-query agentic pipeline) ─────────────────────
+  LLM_MAX_RETRIES: z.string().optional().default('2').transform((v) => parseInt(v, 10)).pipe(z.number().int().min(0).max(5)),
+  LLM_TIMEOUT_MS: z.string().optional().default('20000').transform((v) => parseInt(v, 10)).pipe(z.number().int().min(1000)),
+  RAG_PIPELINE_MODE: z.enum(['legacy', 'agentic']).optional().default('legacy'),
+
+  // ── mem0 (conversational memory for nl-query) ───────────────────
+  MEM0_API_KEY: z.string().min(1, 'MEM0_API_KEY is required'),
+  MEM0_HOST: z.string().url().optional(),
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.
