@@ -81,6 +81,7 @@ export interface CorrectiveRagResult {
   grade: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT';
   ragContextUsed: boolean;
   attempts: number;
+  hypotheticalDocument: string | null;
 }
 
 /**
@@ -102,6 +103,7 @@ export async function retrieveWithCorrection(
       grade: 'CORRECT',
       ragContextUsed: true,
       attempts: 1,
+      hypotheticalDocument: initialData.hypotheticalDocument,
     };
   }
 
@@ -113,6 +115,7 @@ export async function retrieveWithCorrection(
       grade: 'AMBIGUOUS',
       ragContextUsed: true,
       attempts: 2,
+      hypotheticalDocument: retryData.hypotheticalDocument,
     };
   }
 
@@ -122,5 +125,6 @@ export async function retrieveWithCorrection(
     grade: initialGrade.grade,
     ragContextUsed: false,
     attempts: 1,
+    hypotheticalDocument: initialData.hypotheticalDocument,
   };
 }

@@ -16,7 +16,7 @@ import { searchCaseNarrative } from '../vector-search/narrative-vector.service.j
 import { env } from '../env.js';
 
 // The graph schema provided to the LLM for query generation
-const GRAPH_SCHEMA = `
+export const GRAPH_SCHEMA = `
 Nodes:
 - Person { id: String, fullName: String, aliases: String[], status: String }
 - Phone { id: String, number: String }
@@ -31,7 +31,7 @@ Edges:
 - (Person)-[:OWNS { assetType, createdAt }]->(Phone | BankAccount | Vehicle)
 `;
 
-const CYPHER_PROMPT = `
+export const CYPHER_PROMPT = `
 You are a Neo4j Cypher expert assisting an investigator.
 Convert the user's natural language question into a valid Cypher query based on the schema below.
 
@@ -54,6 +54,32 @@ export interface NlQueryResponse {
   cypher: string;
   results: Record<string, unknown>[];
   ragContext: string[];
+}
+
+export async function executeNeo4jCypher(cypher: string): Promise<Record<string, unknown>[]> {
+  const session = neo4jDriver.session();
+  let results: Record<string, unknown>[] = [];
+  
+  try {
+    const res = await session.run(cypher);
+    results = res.records.map((rec) => {
+      const row: Record<string, unknown> = {};
+      rec.keys.forEach((key) => {
+        let val = rec.get(key);
+        // Clean up Neo4j Integer types to standard JS numbers
+        if (val && typeof val === 'object' && typeof val.toNumber === 'function') {
+          val = val.toNumber();
+        } else if (val && val.properties) {
+           val = val.properties; // Extract properties if it's a Node object
+        }
+        row[key as string] = val;
+      });
+      return row;
+    });
+  } finally {
+    await session.close();
+  }
+  return results;
 }
 
 export async function executeNlQuery(caseId: string, question: string): Promise<NlQueryResponse> {
@@ -81,30 +107,12 @@ export async function executeNlQuery(caseId: string, question: string): Promise<
   cypher = cypher.replace(/^```(cypher)?/im, '').replace(/```$/m, '').trim();
 
   // 3. Execute against Neo4j
-  const session = neo4jDriver.session();
   let results: Record<string, unknown>[] = [];
-  
   try {
-    const res = await session.run(cypher);
-    results = res.records.map((rec) => {
-      const row: Record<string, unknown> = {};
-      rec.keys.forEach((key) => {
-        let val = rec.get(key);
-        // Clean up Neo4j Integer types to standard JS numbers
-        if (val && typeof val === 'object' && typeof val.toNumber === 'function') {
-          val = val.toNumber();
-        } else if (val && val.properties) {
-           val = val.properties; // Extract properties if it's a Node object
-        }
-        row[key as string] = val;
-      });
-      return row;
-    });
+    results = await executeNeo4jCypher(cypher);
   } catch (error) {
     console.error('[cypher-generator] Failed to execute Cypher:', error, '\nQuery was:', cypher);
-    throw new Error('Failed to execute generated Cypher query. The query may be invalid.');
-  } finally {
-    await session.close();
+    throw new Error('Failed to execute generated Cypher query. The question may be too complex or ambiguously worded.');
   }
 
   return {
