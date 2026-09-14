@@ -2,7 +2,9 @@ import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import { executeNlQuery } from '../nl-query/cypher-generator.service.js';
+import { executeAgenticNlQuery } from '../nl-query/query-graph.service.js';
 import { logAuditAction } from '../audit/audit.service.js';
+import { env } from '../env.js';
 
 /**
  * POST /api/nl-query
@@ -17,7 +19,21 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
   const userId = sessionUser?.['id'] as string;
 
-  const result = await executeNlQuery(caseId, question);
+  let result;
+  if (env.RAG_PIPELINE_MODE === 'agentic') {
+    result = await executeAgenticNlQuery(caseId, userId || 'system', question);
+  } else {
+    result = await executeNlQuery(caseId, question);
+  }
+
+  const metadata: Record<string, any> = { question, cypher: result.cypher };
+  
+  if ('ragGrade' in result) {
+    const agenticResult = result as any;
+    metadata.ragGrade = agenticResult.ragGrade;
+    metadata.ragContextUsed = agenticResult.ragContextUsed;
+    metadata.cypherAttempts = agenticResult.cypherAttempts;
+  }
 
   // Audit Log Entry
   await logAuditAction({
@@ -25,7 +41,7 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
     action: 'NL_QUERY',
     resourceType: 'case',
     resourceId: caseId,
-    metadata: { question, cypher: result.cypher },
+    metadata,
     ipAddress: req.ip,
   });
 
