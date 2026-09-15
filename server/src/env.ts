@@ -41,6 +41,9 @@ const envSchema = z.object({
   // ── NER Service ──
   NER_SERVICE_URL: z.string().url().default('http://localhost:8000'),
 
+  // ── Internal Service Auth ──
+  INTERNAL_SERVICE_KEY: z.string().min(1, 'INTERNAL_SERVICE_KEY is required'),
+
   // ── OpenAI ───────────────────────────────────────────────────────────────────
   OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
 
@@ -60,6 +63,9 @@ const envSchema = z.object({
     .pipe(z.number().int().min(1).max(65535)),
 
   CLIENT_URL: z.string().url('CLIENT_URL must be a valid URL').optional().default('http://localhost:3000'),
+
+  // ── Gateway Auth ─────────────────────────────────────────────────────────────
+  GATEWAY_SECRET_TOKEN: z.string().min(1, 'GATEWAY_SECRET_TOKEN is required'),
 
   // ── Node env ─────────────────────────────────────────────────────────────────
   NODE_ENV: z

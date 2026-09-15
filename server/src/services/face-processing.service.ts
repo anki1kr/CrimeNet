@@ -21,6 +21,9 @@ export async function processFaceEmbeddings(
 
   const res = await fetch(`${env.FACE_RECOGNITION_SERVICE_URL}/detect-and-embed`, {
     method: 'POST',
+    headers: {
+      'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY
+    },
     body: formData as any,
   });
 

@@ -25,7 +25,10 @@ export async function extractEntitiesAndRelations(text: string): Promise<NERResp
   
   const response = await fetch(`${nerServiceUrl}/extract`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 
+      'Content-Type': 'application/json',
+      'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY
+    },
     body: JSON.stringify({ text }),
   });
 

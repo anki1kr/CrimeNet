@@ -8,9 +8,13 @@ export function getSecret(key: string): string {
   // In production, this would make an async call to Vault/KMS
   // For the demo, we read from process.env (or our parsed env.js)
   
-  // Example predefined mocks for the hackathon
   if (key === 'GATEWAY_SECRET_TOKEN') {
-    return process.env.GATEWAY_SECRET_TOKEN || 'dev-gateway-token-123';
+    // A hardcoded fallback for a real credential is an anti-pattern.
+    // If the token isn't provided via the environment, we fail loudly here.
+    if (!env.GATEWAY_SECRET_TOKEN) {
+      throw new Error('Missing required secret: GATEWAY_SECRET_TOKEN');
+    }
+    return env.GATEWAY_SECRET_TOKEN;
   }
   
   return process.env[key] || '';

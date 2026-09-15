@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException, Header, status
 from pydantic import BaseModel
 import spacy
 import re
+import os
 from typing import List, Dict, Any
+
+# Ensure INTERNAL_SERVICE_KEY is present; fail to start if it isn't.
+INTERNAL_SERVICE_KEY = os.environ["INTERNAL_SERVICE_KEY"]
 
 app = FastAPI()
 
@@ -30,8 +34,19 @@ INDIAN_PLATE_REGEX = re.compile(r'\b[A-Z]{2}[- \s]?[0-9]{1,2}[- \s]?[A-Z]{1,3}[-
 # Regex for phone numbers (simple international or 10 digit)
 PHONE_REGEX = re.compile(r'\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b')
 
+# 50,000 chars is a reasonable ceiling to prevent unbounded spaCy tokenization times
+MAX_TEXT_LENGTH = 50000
+
+async def verify_internal_key(x_internal_service_key: str = Header(...)):
+    if x_internal_service_key != INTERNAL_SERVICE_KEY:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal service key")
+    return x_internal_service_key
+
 @app.post("/extract", response_model=ExtractResponse)
-def extract_entities(req: ExtractRequest):
+def extract_entities(req: ExtractRequest, key: str = Depends(verify_internal_key)):
+    if len(req.text) > MAX_TEXT_LENGTH:
+        raise HTTPException(status_code=422, detail=f"Text exceeds maximum length of {MAX_TEXT_LENGTH} characters")
+
     doc = nlp(req.text)
     
     entities = []
