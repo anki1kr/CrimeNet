@@ -224,10 +224,18 @@ async function proposeWrite(state: QueryGraphState) {
   }
 }
 
+import { executeGraphWriteProposal } from './graph-write-executor.service.js';
+
 async function executeWrite(state: QueryGraphState) {
-  // TODO(next commit): wire to the real write executor from cypher-write-executor.service.ts
-  console.log('[query-graph] Write proposal APPROVED:', state.proposal);
-  return { results: [{ message: 'Write proposal approved. (Execution placeholder - not yet implemented)' }] };
+  const proposal = state.proposal;
+  if (!proposal) throw new Error('No proposal to execute');
+  
+  try {
+    const result = await executeGraphWriteProposal(proposal, state.userId, state.caseId);
+    return { results: [{ message: 'Write proposal executed successfully.', details: result }] };
+  } catch (error: any) {
+    return { results: [{ message: 'Write proposal execution failed.', error: error.message }] };
+  }
 }
 
 async function cancelWrite(state: QueryGraphState) {
