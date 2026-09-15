@@ -4,6 +4,8 @@ import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js'
 import { redactNonRelevantPii } from '../security/pii-redaction.service.js';
 import { classifyConfidence, type ConfidenceThresholds } from '../entity-resolution/resolution-confidence.js';
 import { metaphone } from 'metaphone';
+import { getIndianNameVariantScore } from '../entity-resolution/name-variant-match.service.js';
+import { getSecondarySignalBonus } from '../entity-resolution/secondary-signal.service.js';
 
 /**
  * Threshold boundaries for text-based (Levenshtein fuzzy + Metaphone phonetic) name matching.
@@ -79,7 +81,17 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
         matchedMethod = 'FUZZY';
       }
 
-      // 2. Phonetic Match — only considered when no fuzzy match has already reached MEDIUM.
+      // 2. Indic Transliteration Variant Match — fallback when fuzzy doesn't reach MEDIUM
+      if (bestScore < TEXT_MATCH_THRESHOLDS.medium) {
+        const indicScore = getIndianNameVariantScore(name, p.fullName);
+        if (indicScore > TEXT_MATCH_THRESHOLDS.medium && indicScore > bestScore) {
+          bestScore = indicScore;
+          bestMatch = p;
+          matchedMethod = 'PHONETIC';
+        }
+      }
+
+      // 3. Classic Phonetic Match — only considered when no fuzzy/indic match has already reached MEDIUM.
       if (isPhoneticMatch(name, p.fullName) && bestScore < TEXT_MATCH_THRESHOLDS.medium) {
         bestScore = PHONETIC_SENTINEL_SCORE; // Sentinel: weaker than fuzzy MEDIUM but still surfaced
         bestMatch = p;
@@ -109,6 +121,18 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
     });
 
     if (bestMatch && matchedMethod) {
+      // TODO(schema/ingestion): We currently don't receive overlapping edge signals (like phone/vehicle ownership
+      // or co-occurrence in the same case) from the ingestion pipeline into resolveExtractedPersons.
+      // To fully implement SECONDARY_SIGNAL corroboration:
+      // 1. The NER ingestion pipeline (process-source.service.ts) must pass the extracted `relations` 
+      //    (e.g., OWNS -> Vehicle/Phone) into this function.
+      // 2. We would query the database to check if `bestMatch.id` already has edges to those same 
+      //    vehicles/phones/bank accounts within `caseId`.
+      // 3. If there's an overlap, calculate the bonus:
+      //    const bonus = getSecondarySignalBonus(overlappingEdgesCount);
+      //    bestScore = Math.min(bestScore + bonus, 1.0);
+      //    // Optionally update matchedMethod to 'SECONDARY_SIGNAL' if the bonus pushed it past a threshold.
+      
       // Candidate match -> create EntityResolutionCandidate linking to existing person
       // TODO(schema): persist `tier` in EntityResolutionCandidate once a `confidenceTier` column
       // is added to the schema — the value is computed here but the table has no field for it yet.
