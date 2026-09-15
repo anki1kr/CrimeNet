@@ -11,9 +11,35 @@ import FormData from 'form-data';
 export async function processFaceEmbeddings(
   evidenceFileId: string,
   r2ObjectKey: string,
-  policeStationId: string
+  policeStationId: string,
+  fileName?: string
 ) {
   const buffer = await downloadFromR2(r2ObjectKey);
+
+  // Extract candidate hint from filename if present
+  let hintedPersonIds: string[] = [];
+  if (fileName) {
+    const FILENAME_HINT_PATTERN = /^([A-Za-z0-9_-]+)_[A-Za-z0-9_-]+\.\w+$/;
+    const match = fileName.match(FILENAME_HINT_PATTERN);
+    if (match) {
+      const hint = match[1];
+      const matchingCases = await prisma.case.findMany({
+        where: {
+          firNumber: { contains: hint, mode: 'insensitive' },
+          policeStationId
+        },
+        include: {
+          persons: true
+        }
+      });
+      
+      for (const c of matchingCases) {
+        for (const pc of c.persons) {
+          hintedPersonIds.push(pc.personId);
+        }
+      }
+    }
+  }
 
   // Send to Python service
   const formData = new FormData();
@@ -78,20 +104,32 @@ export async function processFaceEmbeddings(
     // For admin role in background task, we can use unscoped search or scope to station
     const candidates = await matchFace(face.embedding, 'INSPECTOR', policeStationId);
     
+    let bestMatchPersonId: string | null = null;
+    
     if (candidates.length > 0) {
-      // We have candidates! Associate the best match as PENDING.
-      const bestMatch = candidates.sort((a, b) => b.score - a.score)[0];
-      if (bestMatch && bestMatch.person) {
-        await prisma.faceEmbedding.update({
-          where: { id: face.id },
-          data: {
-            personId: bestMatch.person.id,
-            status: 'PENDING',
-          },
-        });
+      // Prioritize candidate if they match the hint
+      const hintedCandidate = candidates.find(c => c.person && hintedPersonIds.includes(c.person.id));
+      if (hintedCandidate) {
+        bestMatchPersonId = hintedCandidate.person.id;
       } else {
-        await resolveNewFaceIdentity(face.id, evidenceFileId);
+        const bestMatch = candidates.sort((a, b) => b.score - a.score)[0];
+        if (bestMatch && bestMatch.person) {
+          bestMatchPersonId = bestMatch.person.id;
+        }
       }
+    } else if (hintedPersonIds.length > 0) {
+      // If there are no biometric candidates (e.g., person's first photo), surface the hinted person
+      bestMatchPersonId = hintedPersonIds[0];
+    }
+    
+    if (bestMatchPersonId) {
+      await prisma.faceEmbedding.update({
+        where: { id: face.id },
+        data: {
+          personId: bestMatchPersonId,
+          status: 'PENDING',
+        },
+      });
     } else {
       // No match -> create new Person and try FIR inference
       await resolveNewFaceIdentity(face.id, evidenceFileId);

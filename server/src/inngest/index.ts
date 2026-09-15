@@ -229,7 +229,7 @@ export const processSource = inngest.createFunction(
       if (hasFace) {
         await step.run('detect-and-embed-faces', async () => {
           const { processFaceEmbeddings } = await import('../services/face-processing.service.js');
-          await processFaceEmbeddings(evidenceFileId, r2ObjectKey, event.data.policeStationId);
+          await processFaceEmbeddings(evidenceFileId, r2ObjectKey, event.data.policeStationId, fileName);
         });
       }
     }
