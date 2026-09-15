@@ -1,12 +1,5 @@
 /**
  * Cypher Generator Service for Natural Language Query.
- *
- * Uses @langchain/openai to convert a natural-language question into a Neo4j
- * Cypher query. We use LangChain.js here because it's already a dependency for
- * Pinecone and provides the ChatOpenAI client cleanly configured.
- *
- * It uses the `narrative-vector.service.ts` output as RAG context to supply
- * specific entity names and context to the LLM.
  */
 import neo4jDriver, { runReadOnlyCypher } from '../graph/neo4j.client.js';
 import { searchCaseNarrative } from '../vector-search/narrative-vector.service.js';
@@ -14,7 +7,80 @@ import { env } from '../env.js';
 import { isLlmAvailable, runTextLlm } from '../lib/llm-harness.js';
 import { executeFallbackQuery } from './fallback-query.service.js';
 
-// The graph schema provided to the LLM for query generation
+import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
+import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
+import { getIndianNameVariantScore } from '../entity-resolution/name-variant-match.service.js';
+import prisma from '../lib/db.js';
+
+const TEXT_MATCH_THRESHOLDS = { high: 0.90, medium: 0.80 };
+const PHONETIC_SENTINEL_SCORE = 0.75;
+
+export interface ResolvedMention {
+  mention: string;
+  personId: string;
+}
+
+export async function resolveMentionsInCase(question: string, caseId: string): Promise<{ resolved: ResolvedMention[], clarificationNeeded?: string }> {
+  // Extract candidate capitalized phrases. (e.g., John Doe)
+  const matches = question.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [];
+  const uniqueMentions = Array.from(new Set(matches)).filter(m => m.length > 2);
+  
+  if (uniqueMentions.length === 0) return { resolved: [] };
+
+  const personsInCase = await prisma.person.findMany({
+    where: { caseLinks: { some: { caseId } } },
+    select: { id: true, fullName: true, aliases: true }
+  });
+  
+  const resolved: ResolvedMention[] = [];
+
+  for (const name of uniqueMentions) {
+    let bestCandidates: { person: any, score: number }[] = [];
+    
+    for (const p of personsInCase) {
+      let maxScore = 0;
+      
+      const checkScore = (val: string | null) => {
+        if (!val) return;
+        maxScore = Math.max(maxScore, getFuzzyScore(name, val));
+        if (maxScore < TEXT_MATCH_THRESHOLDS.medium) {
+          maxScore = Math.max(maxScore, getIndianNameVariantScore(name, val));
+        }
+        if (maxScore < TEXT_MATCH_THRESHOLDS.medium && isPhoneticMatch(name, val)) {
+          maxScore = Math.max(maxScore, PHONETIC_SENTINEL_SCORE);
+        }
+      };
+      
+      checkScore(p.fullName);
+      for (const alias of p.aliases) {
+        checkScore(alias);
+      }
+      
+      if (maxScore >= PHONETIC_SENTINEL_SCORE) {
+        bestCandidates.push({ person: p, score: maxScore });
+      }
+    }
+    
+    if (bestCandidates.length > 0) {
+      bestCandidates.sort((a, b) => b.score - a.score);
+      const topScore = bestCandidates[0].score;
+      const plausibleCandidates = bestCandidates.filter(c => Math.abs(c.score - topScore) < 0.05);
+      
+      if (plausibleCandidates.length > 1) {
+        const names = plausibleCandidates.map(c => `${c.person.fullName || 'Unknown'} (ID: ${c.person.id})`).join(', ');
+        return { 
+          resolved: [], 
+          clarificationNeeded: `I found ${plausibleCandidates.length} people matching '${name}' in this case: ${names}. Which one did you mean?` 
+        };
+      }
+      
+      resolved.push({ mention: name, personId: plausibleCandidates[0].person.id });
+    }
+  }
+  
+  return { resolved };
+}
+
 export const GRAPH_SCHEMA = `
 Nodes:
 - Person { id: String, fullName: String, aliases: String[], status: String }
@@ -48,9 +114,10 @@ RAG CONTEXT (from case files, use this to resolve exact names or details):
 RULES:
 // Note: These constraints are also strictly enforced in code. Any violation will cause the query to be rejected.
 1. ONLY return the raw Cypher query text. No markdown blocks, no explanations.
-2. Use case-insensitive matching for names where possible (e.g., toLower(p.fullName) CONTAINS 'rahul').
+2. Use case-insensitive matching for names where possible, UNLESS a specific parameter is provided in the RAG CONTEXT for that entity.
 3. Limit the results to 50 using LIMIT 50.
-4. Ensure the query is read-only (MATCH and RETURN only). Never generate write clauses (CREATE, MERGE, SET, DELETE).
+{caseScopeRule}
+5. Ensure the query is read-only (MATCH and RETURN only). Never generate write clauses (CREATE, MERGE, SET, DELETE).
 
 QUESTION: {question}
 `;
@@ -61,21 +128,14 @@ export interface NlQueryResponse {
   ragContext: string[];
   truncated?: boolean;
   mode: 'llm' | 'fallback';
+  clarificationNeeded?: string;
 }
 
-export function validateCypherString(cypher: string): void {
+export function validateCypherString(cypher: string, crossCaseAllowed: boolean = false): void {
   const forbiddenPatterns = [
-    /\bCREATE\b/i,
-    /\bMERGE\b/i,
-    /\bDELETE\b/i,
-    /\bDETACH\b/i,
-    /\bSET\b/i,
-    /\bREMOVE\b/i,
-    /\bDROP\b/i,
-    /\bLOAD\s+CSV\b/i,
-    /\bCALL\s+apoc\./i,
-    /\bCALL\s+dbms\./i,
-    /\bCALL\s+db\./i
+    /\bCREATE\b/i, /\bMERGE\b/i, /\bDELETE\b/i, /\bDETACH\b/i, /\bSET\b/i,
+    /\bREMOVE\b/i, /\bDROP\b/i, /\bLOAD\s+CSV\b/i, /\bCALL\s+apoc\./i,
+    /\bCALL\s+dbms\./i, /\bCALL\s+db\./i
   ];
   
   for (const pattern of forbiddenPatterns) {
@@ -85,11 +145,12 @@ export function validateCypherString(cypher: string): void {
     }
   }
 
-  // Schema grounding validation
-  // NOTE: fallback queries might use Neo4j internal functions like type(r) or node labels,
-  // which is fine, but we need to ensure we don't accidentally reject valid queries.
-  // We'll skip schema validation for fallback queries by allowing comments like // Fallback Mode
   if (cypher.includes('// Fallback Mode')) return;
+
+  if (!crossCaseAllowed && !cypher.includes('$caseId')) {
+    console.error(`[cypher-generator] Rejected Cypher due to missing $caseId constraint. Query: ${cypher}`);
+    throw new Error("Generated Cypher is missing the required $caseId parameter to scope the query.");
+  }
 
   const schemaElementsRegex = /:\s*([A-Za-z0-9_]+)/g;
   let match;
@@ -102,14 +163,13 @@ export function validateCypherString(cypher: string): void {
   }
 }
 
-export async function executeNeo4jCypher(cypher: string): Promise<Record<string, unknown>[]> {
-  validateCypherString(cypher);
+export async function executeNeo4jCypher(cypher: string, params: Record<string, any> = {}, crossCaseAllowed: boolean = false): Promise<Record<string, unknown>[]> {
+  validateCypherString(cypher, crossCaseAllowed);
 
-  // 3. Execute against Neo4j with read-only transaction and timeout
   let truncated = false;
   let formattedResults: Record<string, unknown>[] = [];
   
-  const res = await runReadOnlyCypher(cypher, {}, 5000);
+  const res = await runReadOnlyCypher(cypher, params, 5000);
   
   const MAX_ROWS = 50;
   if (res.records.length > MAX_ROWS) {
@@ -122,11 +182,10 @@ export async function executeNeo4jCypher(cypher: string): Promise<Record<string,
     const row: Record<string, unknown> = {};
     rec.keys.forEach((key) => {
       let val = rec.get(key);
-      // Clean up Neo4j Integer types to standard JS numbers
       if (val && typeof val === 'object' && typeof val.toNumber === 'function') {
         val = val.toNumber();
       } else if (val && val.properties) {
-         val = val.properties; // Extract properties if it's a Node object
+         val = val.properties;
       }
       row[key as string] = val;
     });
@@ -139,58 +198,64 @@ export async function executeNeo4jCypher(cypher: string): Promise<Record<string,
   return returnArray;
 }
 
-export async function executeNlQuery(caseId: string, question: string): Promise<NlQueryResponse> {
-  // Check LLM Availability first
+export async function executeNlQuery(caseId: string, question: string, crossCaseAllowed: boolean = false): Promise<NlQueryResponse> {
   if (!isLlmAvailable()) {
     const fallbackRes = await executeFallbackQuery(caseId, question);
-    return {
-      ...fallbackRes,
-      mode: 'fallback'
-    };
+    return { ...fallbackRes, mode: 'fallback' };
   }
 
-  // 1. Gather RAG context from Pinecone
+  const { resolved, clarificationNeeded } = await resolveMentionsInCase(question, caseId);
+  if (clarificationNeeded) {
+    return { cypher: '', results: [], ragContext: [], mode: 'llm', clarificationNeeded };
+  }
+
   const ragResults = await searchCaseNarrative(caseId, question, 5);
   const ragContextText = ragResults.map((r, i) => `[Doc ${i + 1}] ${r.text}`).join('\n\n');
 
-  // 2. Generate Cypher query via LangChain wrapper in harness
+  const params: Record<string, any> = { caseId };
+  let paramInstructions = '';
+  if (resolved.length > 0) {
+    paramInstructions = '\nUse the following Neo4j query parameters for entity resolution (DO NOT use CONTAINS for these names):\n';
+    resolved.forEach((res, idx) => {
+      const pName = `personId_${idx}`;
+      params[pName] = res.personId;
+      paramInstructions += `- For "${res.mention}", use $${pName} (e.g. MATCH (p:Person {id: $${pName}}))\n`;
+    });
+  }
+
+  const caseScopeRule = crossCaseAllowed 
+      ? "4. You MAY span multiple cases, but prioritize the requested schema." 
+      : "4. You MUST include `$caseId` in your MATCH clauses to restrict edges/nodes to the target case. E.g., `MATCH (p:Person)-[r]->(other) WHERE r.caseId = $caseId`. Your query will be rejected if it lacks $caseId.";
+
   let cypher = '';
   try {
     cypher = await runTextLlm({
       prompt: CYPHER_PROMPT,
       input: {
         schema: GRAPH_SCHEMA,
-        context: ragContextText || 'No relevant unstructured text found.',
+        context: (ragContextText || 'No relevant unstructured text found.') + paramInstructions,
         question,
+        caseScopeRule
       },
       context: 'nl-query-cypher-gen'
     });
   } catch (error) {
-    // If the LLM call fails, the harness will record the failure.
-    // We immediately fail over to the fallback for THIS request as well,
-    // so the user doesn't get a hard crash if it's the first failure.
     console.warn('[cypher-generator] LLM failed, falling back to template matching...', error);
     const fallbackRes = await executeFallbackQuery(caseId, question);
-    return {
-      ...fallbackRes,
-      mode: 'fallback'
-    };
+    return { ...fallbackRes, mode: 'fallback' };
   }
 
-  // Clean up any markdown blocks if the LLM leaked them despite instructions
   cypher = cypher.replace(/^```(cypher)?/im, '').replace(/```$/m, '').trim();
 
-  // 3. Execute against Neo4j
   let results: Record<string, unknown>[] = [];
   let truncated = false;
   try {
-    const executedResults = await executeNeo4jCypher(cypher);
+    const executedResults = await executeNeo4jCypher(cypher, params, crossCaseAllowed);
     results = executedResults;
     truncated = (executedResults as any).truncated || false;
   } catch (error) {
     console.error('[cypher-generator] Failed to execute Cypher:', error, '\nQuery was:', cypher);
-    // Rethrow validation errors directly
-    if (error instanceof Error && (error.message.includes("forbidden") || error.message.includes("unknown schema element"))) {
+    if (error instanceof Error && (error.message.includes("forbidden") || error.message.includes("unknown schema element") || error.message.includes("missing the required $caseId parameter"))) {
         throw error;
     }
     throw new Error('Failed to execute generated Cypher query. The question may be too complex or ambiguously worded.');

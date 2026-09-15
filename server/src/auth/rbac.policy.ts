@@ -41,7 +41,8 @@ export type Resource =
   | 'caseExport'
   | 'auditLog'
   | 'userManagement'
-  | 'policeStation';
+  | 'policeStation'
+  | 'crossCaseSearch';
 
 // ── Capability entry ─────────────────────────────────────────────────────────
 
@@ -91,6 +92,7 @@ export const RBAC_POLICY: Record<Role, ResourceCapabilities> = {
     auditLog: ['all'],
     userManagement: ['all'],
     policeStation: ['all'],
+    crossCaseSearch: ['all'],
   },
   AUDIT_LOGGER: {
     case: ['all'],
@@ -98,6 +100,7 @@ export const RBAC_POLICY: Record<Role, ResourceCapabilities> = {
     graph: ['all'],
     map: ['all'],
     auditLog: ['all'],
+    crossCaseSearch: ['all'],
   },
 };
 
