@@ -57,7 +57,32 @@ export const processSource = inngest.createFunction(
         importCdrFile(buffer, caseId, evidenceFileId)
       );
 
-      // We still anchor the evidence file to the ledger
+      const ledgerTxId = await step.run('anchor-ledger', async () => {
+        const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');
+        const fileRecord = await prisma.evidenceFile.findUnique({
+          where: { id: evidenceFileId },
+          select: { sha256Hash: true }
+        });
+        if (!fileRecord?.sha256Hash) return null;
+        return await anchorEvidenceFile(evidenceFileId, fileRecord.sha256Hash);
+      });
+
+      return {
+        evidenceFileId,
+        caseId,
+        summary,
+        ledgerTxId
+      };
+    } else if (evidenceFile?.sourceType === 'BANK_STATEMENT') {
+      const { importTransactionFile } = await import('../services/transaction-import.service.js');
+      const { downloadFile } = await import('../lib/r2.js');
+      
+      const buffer = await step.run('download-bank-statement', () => downloadFile(r2ObjectKey));
+      
+      const summary = await step.run('import-bank-statement', () => 
+        importTransactionFile(buffer, caseId, evidenceFileId)
+      );
+
       const ledgerTxId = await step.run('anchor-ledger', async () => {
         const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');
         const fileRecord = await prisma.evidenceFile.findUnique({

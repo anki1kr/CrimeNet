@@ -24,9 +24,13 @@ const TEXT_MATCH_THRESHOLDS: ConfidenceThresholds = { high: 0.90, medium: 0.80 }
 const PHONETIC_SENTINEL_SCORE = 0.75;
 
 export async function resolveExtractedPersons(personNames: string[], caseId: string, evidenceFileId?: string) {
+  if (!personNames || personNames.length === 0) return [];
+
+  const resolvedPersons = [];
+
   // Deduplicate incoming names
   const uniqueNames = Array.from(new Set(personNames.map((n) => n.trim()))).filter(Boolean);
-  if (uniqueNames.length === 0) return;
+  if (uniqueNames.length === 0) return resolvedPersons;
 
   // 1. Fetch all existing persons to compare against.
   // Instead of an O(n^2) scan, we apply an in-memory metaphone prefix block.
@@ -53,12 +57,16 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
           fullName: name,
           status: 'UNIDENTIFIED'
         }
+      },
+      include: {
+        sourcePerson: true
       }
     });
 
     if (existingPending) {
       // We already have a pending candidate for this exact raw name.
       // TODO: Increment corroboration count here once schema supports it.
+      resolvedPersons.push(existingPending.sourcePerson);
       continue;
     }
 
@@ -120,6 +128,8 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
       },
     });
 
+    resolvedPersons.push(newPerson);
+
     if (bestMatch && matchedMethod) {
       // TODO(schema/ingestion): We currently don't receive overlapping edge signals (like phone/vehicle ownership
       // or co-occurrence in the same case) from the ingestion pipeline into resolveExtractedPersons.
@@ -150,4 +160,5 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
       });
     }
   }
+  return resolvedPersons;
 }

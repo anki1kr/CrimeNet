@@ -326,15 +326,16 @@ model Vehicle {
 
 model BankAccount {
   id            String   @id @default(cuid())
-  accountNumber String   @unique
+  accountNumber String
   bankName      String
-  ifsc          String?
+  ifsc          String
   createdAt     DateTime @default(now())
 
   transactionsSent     Transaction[] @relation("FromAccount")
   transactionsReceived Transaction[] @relation("ToAccount")
   ownershipClaims      Ownership[]
 
+  @@unique([accountNumber, ifsc])
   @@map("bank_account")
 }
 
