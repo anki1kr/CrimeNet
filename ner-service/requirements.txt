@@ -2,3 +2,11 @@ fastapi==0.110.0
 uvicorn==0.28.0
 spacy==3.7.4
 pydantic==2.6.3
+langdetect==1.0.9
+
+# Note: Added for multilingual IndicNER support (ai4bharat/IndicNER).
+# Tradeoff: `torch` and `transformers` are large dependencies that significantly increase
+# the Docker image size and build time. However, this is a necessary tradeoff because non-English 
+# text is a real part of our target deployment and failing silently on it is unacceptable.
+torch==2.2.1
+transformers==4.38.2
