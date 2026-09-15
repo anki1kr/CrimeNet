@@ -7,7 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ExportDialog } from '@/components/cases/export-dialog';
 import { FileUploader } from '@/features/evidence/components/file-uploader';
-import { Map, Share2, CheckCircle, XCircle } from 'lucide-react';
+import { Map, Share2, CheckCircle, XCircle, BotMessageSquare } from 'lucide-react';
+import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { AgentChatPanel } from '@/features/agent-chat/components/agent-chat-panel';
 
 export default function CaseDetailPage({ params }: { params: Promise<{ caseId: string }> }) {
   const { caseId } = use(params);
@@ -74,6 +76,19 @@ export default function CaseDetailPage({ params }: { params: Promise<{ caseId: s
         </div>
         
         <div className="flex items-center gap-2">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="default" className="gap-2 bg-blue-600 hover:bg-blue-700">
+                <BotMessageSquare className="w-4 h-4" /> Agent Chat
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[400px] sm:w-[540px] p-0 flex flex-col">
+              <SheetHeader className="sr-only">
+                <SheetTitle>Agent Chat</SheetTitle>
+              </SheetHeader>
+              <AgentChatPanel caseId={caseId} />
+            </SheetContent>
+          </Sheet>
           <Link href={`/graph`}>
             <Button variant="outline" className="gap-2"><Share2 className="w-4 h-4" /> Graph View</Button>
           </Link>

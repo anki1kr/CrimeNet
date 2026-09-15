@@ -1,0 +1,141 @@
+'use client';
+
+import { useState } from 'react';
+import { useAgentChat, type ChatMessage } from '../hooks/use-agent-chat';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
+import { AlertCircle, CheckCircle, XCircle, Send } from 'lucide-react';
+import { hasAccess } from '@/lib/permissions';
+import { useSession } from '@/features/auth/lib/auth-client';
+
+interface AgentChatPanelProps {
+  caseId: string;
+}
+
+export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
+  const { messages, sendMessage, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId);
+  const [input, setInput] = useState('');
+  
+  const { data: session } = useSession();
+  const userRole = (session?.user as any)?.role;
+  const canProposeWrite = userRole ? hasAccess(userRole, 'graphWrite') : false;
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || isAwaitingApproval || isLoading) return;
+    sendMessage(input);
+    setInput('');
+  };
+
+  return (
+    <div className="flex flex-col h-full border rounded-lg overflow-hidden bg-background">
+      <div className="p-4 border-b bg-muted/30">
+        <h3 className="font-semibold flex items-center gap-2">
+          Agent Assistant
+          {!canProposeWrite && <span className="text-xs font-normal text-muted-foreground ml-2">(Read-only mode)</span>}
+        </h3>
+      </div>
+      
+      <ScrollArea className="flex-1 p-4">
+        <div className="space-y-4">
+          {messages.length === 0 && (
+            <div className="text-center text-muted-foreground text-sm mt-8">
+              Ask a question about this case or propose graph changes.
+            </div>
+          )}
+          
+          {messages.map((msg) => (
+            <div key={msg.id} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+              
+              {msg.isPendingApproval ? (
+                <Card className="w-[90%] border-orange-200 bg-orange-50/50 shadow-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2 text-orange-700">
+                      <AlertCircle className="h-4 w-4" />
+                      Pending Approval: {msg.proposalType}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-sm space-y-2">
+                    <p>The agent proposes a graph mutation:</p>
+                    <div className="bg-white/50 p-2 rounded text-xs font-mono border">
+                      {msg.proposal?.type === 'LinkPersonToEvidence' && (
+                        <>Link Person ({msg.proposal.personId}) to Evidence ({msg.proposal.evidenceFileId}) as {msg.proposal.relationshipType}</>
+                      )}
+                      {msg.proposal?.type === 'LinkPersonToPerson' && (
+                        <>Link Person A ({msg.proposal.personAId}) to Person B ({msg.proposal.personBId}) as {msg.proposal.relationshipType}</>
+                      )}
+                      {msg.proposal?.type === 'LinkPersonToAsset' && (
+                        <>Link Person ({msg.proposal.personId}) to Asset ({msg.proposal.assetId}) as OWNS</>
+                      )}
+                    </div>
+                    <div>
+                      <span className="font-semibold">Reasoning:</span> {msg.proposal?.reasoning}
+                    </div>
+                  </CardContent>
+                  <CardFooter className="flex gap-2 pt-2 border-t mt-2">
+                    <Button 
+                      size="sm" 
+                      className="bg-green-600 hover:bg-green-700" 
+                      onClick={approveProposal}
+                      disabled={isLoading}
+                    >
+                      <CheckCircle className="mr-2 h-4 w-4" /> Approve
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50" 
+                      onClick={rejectProposal}
+                      disabled={isLoading}
+                    >
+                      <XCircle className="mr-2 h-4 w-4" /> Reject
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ) : (
+                <div 
+                  className={`max-w-[85%] p-3 rounded-lg text-sm ${
+                    msg.role === 'user' 
+                      ? 'bg-primary text-primary-foreground rounded-tr-none' 
+                      : 'bg-muted rounded-tl-none whitespace-pre-wrap'
+                  }`}
+                >
+                  {msg.content}
+                </div>
+              )}
+              
+            </div>
+          ))}
+          {isLoading && !isAwaitingApproval && (
+            <div className="flex items-start">
+              <div className="bg-muted max-w-[85%] p-3 rounded-lg rounded-tl-none text-sm text-muted-foreground animate-pulse">
+                Thinking...
+              </div>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+
+      <div className="p-3 border-t bg-muted/10">
+        <form onSubmit={handleSend} className="flex gap-2">
+          <Input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={isAwaitingApproval ? "Awaiting your approval above..." : "Ask a question..."}
+            disabled={isAwaitingApproval || isLoading}
+            className="flex-1"
+          />
+          <Button 
+            type="submit" 
+            size="icon" 
+            disabled={!input.trim() || isAwaitingApproval || isLoading}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
