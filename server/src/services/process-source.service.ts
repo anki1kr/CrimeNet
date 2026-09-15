@@ -52,6 +52,7 @@ export async function chunkSourceFile(
 
 import { extractEntitiesAndRelations } from '../nlp/ner-client.service.js';
 import { processExtractedRelations } from '../nlp/relation-extraction.service.js';
+import { extractStructuredFields } from '../parsers/doc/extract-structured-fields.js';
 
 /**
  * Runs each chunk's text through the Python NER service and attaches the
@@ -67,15 +68,25 @@ export async function extractEntitiesFromChunks(
         return chunk;
       }
       
-      const res = await extractEntitiesAndRelations(chunk.text);
-      const extractedRelations = processExtractedRelations(res.relations);
+      const struct = extractStructuredFields(chunk.text);
+      
+      let extractedEntities = [];
+      let extractedRelations = [];
+      
+      if (struct.narrativeText.length > 0) {
+        const res = await extractEntitiesAndRelations(struct.narrativeText);
+        extractedEntities = res.entities;
+        extractedRelations = processExtractedRelations(res.relations);
+      }
       
       return {
         ...chunk,
         metadata: {
           ...chunk.metadata,
-          extractedEntities: res.entities,
+          extractedEntities,
           extractedRelations,
+          recognizedFields: struct.recognizedFields,
+          unrecognizedFields: struct.unrecognizedFields,
         },
       };
     })
@@ -113,6 +124,8 @@ export async function saveChunksToPg(
     evidenceFileId: input.evidenceFileId,
     textSnippet:    chunk.text,
     extractedEntities: chunk.metadata.extractedEntities,
+    recognizedFields: chunk.metadata.recognizedFields,
+    unrecognizedFields: chunk.metadata.unrecognizedFields,
     // extractedRelations has the same Pinecone-only gap as extractedEntities did, but nothing
     // reads it from Postgres yet — deferred until a consumer needs it.
   }));

@@ -127,17 +127,98 @@ export const processSource = inngest.createFunction(
     // Step 1.6: Resolve extracted entities
     // -------------------------------------------------------------------------
     await step.run('resolve-entities', async () => {
-      // Gather all unique person names from chunks
-      const allPersonNames: string[] = [];
+      // Gather all unique person names from narrative
+      const allPersonNames = new Set<string>();
+      
+      // Keep track of structured entities per chunk so we can link them
       for (const c of chunksWithEntities) {
+        // 1. Gather narrative person names
         const ents = c.metadata.extractedEntities || [];
         for (const e of ents) {
           if (e.label === 'person') {
-            allPersonNames.push(e.text);
+            allPersonNames.add(e.text);
+          }
+        }
+        
+        // 2. Gather structured person names
+        const rec = c.metadata.recognizedFields || {};
+        if (rec.fullName) {
+          allPersonNames.add(rec.fullName);
+        }
+      }
+
+      // Resolve all persons across both unstructured and structured
+      const resolvedPersons = await resolveExtractedPersons(Array.from(allPersonNames), caseId, evidenceFileId);
+
+      // Now create phones/vehicles from structured fields and link to the person in that chunk
+      const prisma = (await import('../lib/db.js')).default;
+      const { SourceReliabilityTier } = await import('../generated/prisma/client.js');
+
+      for (const c of chunksWithEntities) {
+        const rec = c.metadata.recognizedFields || {};
+        if (!rec.phoneNumber && !rec.vehicleRegistrationNumber) continue;
+
+        let personId: string | undefined;
+        if (rec.fullName) {
+          const normName = rec.fullName.trim().toLowerCase();
+          const p = resolvedPersons.find(rp => rp.fullName?.trim().toLowerCase() === normName);
+          if (p) personId = p.id;
+        }
+
+        if (rec.phoneNumber) {
+          const phone = await prisma.phone.upsert({
+            where: { number: rec.phoneNumber },
+            update: {
+              imsi: rec.imsi || undefined,
+              imei: rec.imei || undefined
+            },
+            create: {
+              number: rec.phoneNumber,
+              imsi: rec.imsi || null,
+              imei: rec.imei || null
+            }
+          });
+
+          if (personId) {
+            await prisma.ownership.create({
+              data: {
+                personId,
+                assetType: 'PHONE',
+                phoneId: phone.id,
+                sourceEvidenceId: evidenceFileId,
+                reliability: SourceReliabilityTier.HIGH,
+                confidenceScore: 0.90
+              }
+            });
+          }
+        }
+
+        if (rec.vehicleRegistrationNumber) {
+          const vehicle = await prisma.vehicle.upsert({
+            where: { plateNumber: rec.vehicleRegistrationNumber },
+            update: {
+              vehicleType: rec.vehicleType || undefined
+            },
+            create: {
+              plateNumber: rec.vehicleRegistrationNumber,
+              vehicleType: rec.vehicleType || null
+            }
+          });
+
+          if (personId) {
+            await prisma.ownership.create({
+              data: {
+                personId,
+                assetType: 'VEHICLE',
+                vehicleId: vehicle.id,
+                sourceEvidenceId: evidenceFileId,
+                reliability: SourceReliabilityTier.HIGH,
+                confidenceScore: 0.90
+              }
+            });
           }
         }
       }
-      await resolveExtractedPersons(allPersonNames, caseId, evidenceFileId);
     });
 
     // -------------------------------------------------------------------------

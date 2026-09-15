@@ -642,15 +642,17 @@ model FaceEmbedding {
 }
 
 model CaseNarrativeEmbedding {
-  id                String        @id @default(cuid())
-  caseId            String
-  case              Case          @relation(fields: [caseId], references: [id])
-  evidenceFileId    String?
-  evidenceFile      EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
-  textSnippet       String
-  extractedEntities Json? // ExtractedEntity[] from the NER service — null until Step 1.5 completes; see nlp/ner-client.service.ts
-  pineconeSyncedAt  DateTime?
-  createdAt         DateTime      @default(now())
+  id                 String        @id @default(cuid())
+  caseId             String
+  case               Case          @relation(fields: [caseId], references: [id])
+  evidenceFileId     String?
+  evidenceFile       EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
+  textSnippet        String
+  extractedEntities  Json? // ExtractedEntity[] from the NER service — null until Step 1.5 completes; see nlp/ner-client.service.ts
+  recognizedFields   Json? // Extracted label:value mappings that match CanonicalFieldName
+  unrecognizedFields Json? // Extracted label:value mappings that don't map to a known field
+  pineconeSyncedAt   DateTime?
+  createdAt          DateTime      @default(now())
 
   @@index([caseId])
   @@map("case_narrative_embedding")

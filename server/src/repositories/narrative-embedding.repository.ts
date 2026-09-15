@@ -25,6 +25,8 @@ export interface CreateNarrativeEmbeddingInput {
   /** The text snippet that was embedded. Stored for audit / display purposes. */
   textSnippet: string;
   extractedEntities?: ExtractedEntity[];
+  recognizedFields?: any;
+  unrecognizedFields?: any;
 }
 
 // ---------------------------------------------------------------------------
@@ -53,6 +55,8 @@ export async function batchCreateNarrativeEmbeddings(
         ? (r.extractedEntities as unknown as Prisma.InputJsonValue)
         : undefined,
       pineconeSyncedAt: null, // null = "processing" — honest UI state
+      recognizedFields: r.recognizedFields !== undefined ? r.recognizedFields : undefined,
+      unrecognizedFields: r.unrecognizedFields !== undefined ? r.unrecognizedFields : undefined,
     })),
   });
 }

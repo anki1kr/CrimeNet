@@ -47,6 +47,8 @@ export interface ChunkMetadata {
   // ---------------------------------------------------------------------------
   extractedEntities?: Array<{ text: string; label: string }>;
   extractedRelations?: Array<{ subject: string; predicate: string; object: string }>;
+  recognizedFields?: any;
+  unrecognizedFields?: any;
 }
 
 /** A single retrievable text chunk produced by a parser. */
