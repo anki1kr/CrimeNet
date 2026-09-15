@@ -18,8 +18,7 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
     throw AppError.badRequest(400, 'caseId and question are required');
   }
 
-  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  const userId = sessionUser?.['id'] as string;
+  const userId = user.id;
   const role = sessionUser?.['role'] as string;
 
   if (crossCase) {
@@ -63,8 +62,7 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
     throw AppError.badRequest(400, 'caseId and question are required');
   }
 
-  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  const userId = sessionUser?.['id'] as string;
+  const userId = user.id;
   const role = sessionUser?.['role'] as string;
 
   const { randomUUID } = await import('crypto');
@@ -179,10 +177,16 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
     throw AppError.badRequest(400, 'threadId and decision (approve/reject) are required');
   }
 
-  const result = await resumeChatQuery(threadId, decision);
-
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  const userId = sessionUser?.['id'] as string;
+  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as string,
+    policeStationId: sessionUser.policeStationId as string | undefined
+  };
+  const result = await resumeChatQuery(threadId, decision, user);
+
+  const userId = user.id;
 
   await logAuditAction({
     userId,

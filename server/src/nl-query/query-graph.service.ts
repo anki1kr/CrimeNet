@@ -13,34 +13,34 @@ export type WriteProposal =
   | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: string; reasoning: string }
   | { type: 'ImportCsv'; evidenceFileId: string; format: 'CDR' | 'TRANSACTION'; summary: any; reasoning: string };
 
-const WriteProposalSchema = z.union([
+export const WriteProposalSchema = z.union([
   z.object({
     type: z.literal('LinkPersonToEvidence'),
     personId: z.string(),
     evidenceFileId: z.string(),
     relationshipType: z.string(),
-    reasoning: z.string()
+    reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({
     type: z.literal('LinkPersonToPerson'),
     personAId: z.string(),
     personBId: z.string(),
     relationshipType: z.string(),
-    reasoning: z.string()
+    reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({
     type: z.literal('LinkPersonToAsset'),
     personId: z.string(),
     assetId: z.string(),
     assetType: z.string(),
-    reasoning: z.string()
+    reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({
     type: z.literal('ImportCsv'),
     evidenceFileId: z.string(),
     format: z.enum(['CDR', 'TRANSACTION']),
     summary: z.any(),
-    reasoning: z.string()
+    reasoning: z.string().min(1, 'Reasoning is required')
   })
 ]);
 
@@ -310,7 +310,7 @@ const workflow = new StateGraph(QueryGraphAnnotation)
   .addEdge('executeWrite', END)
   .addEdge('cancelWrite', END);
 
-const agenticNlQueryApp = workflow.compile({ checkpointer });
+export const agenticNlQueryApp = workflow.compile({ checkpointer });
 
 // Legacy entrypoint for non-chat requests (just generates a threadId)
 export async function executeAgenticNlQuery(
@@ -354,12 +354,13 @@ export async function submitChatQuery(
 
   await agenticNlQueryApp.invoke(stateUpdate, config);
   
-  const snapshot = await agenticNlQueryApp.getState(config);
+  const snapshot = await agenticNlQueryApp.getState(config); console.log('GET_STATE returned:', snapshot);
   if (snapshot.next && snapshot.next.length > 0) {
     return { threadId, pendingApproval: snapshot.tasks[0]?.interrupts[0]?.value };
   }
   
-  const finalState = snapshot.values as QueryGraphState;
+  console.log('resumeChatQuery snapshot:', snapshot);
+  const currentState = snapshot.values as QueryGraphState;
   
   if (finalState.cypherError) {
     throw new Error(`Failed to execute generated Cypher query. The question may be too complex or ambiguously worded. Previous error: ${finalState.cypherError}`);
@@ -380,10 +381,19 @@ export async function submitChatQuery(
   };
 }
 
-export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject') {
+export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject', user: { id: string, role: string, policeStationId?: string }) {
   const config = { configurable: { thread_id: threadId } };
   const snapshot = await agenticNlQueryApp.getState(config);
   
+  const currentState = snapshot.values as QueryGraphState;
+  if (user.role === 'INSPECTOR') {
+    const prisma = (await import('../lib/db.js')).default;
+    const caseRec = await prisma.case.findUnique({ where: { id: currentState.caseId } });
+    if (!caseRec || caseRec.policeStationId !== user.policeStationId) {
+      throw new Error('Forbidden: You can only approve proposals for cases in your own police station.');
+    }
+  }
+
   if (!snapshot.next || snapshot.next.length === 0) {
     throw new Error('Thread is not waiting for approval');
   }
