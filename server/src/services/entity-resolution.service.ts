@@ -3,6 +3,7 @@ import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
 import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
 import { redactNonRelevantPii } from '../security/pii-redaction.service.js';
 import { classifyConfidence, type ConfidenceThresholds } from '../entity-resolution/resolution-confidence.js';
+import { metaphone } from 'metaphone';
 
 /**
  * Threshold boundaries for text-based (Levenshtein fuzzy + Metaphone phonetic) name matching.
@@ -20,25 +21,54 @@ const TEXT_MATCH_THRESHOLDS: ConfidenceThresholds = { high: 0.90, medium: 0.80 }
 /** Sentinel score assigned to phonetic-only matches (no fuzzy match reached MEDIUM). */
 const PHONETIC_SENTINEL_SCORE = 0.75;
 
-export async function resolveExtractedPersons(personNames: string[]) {
+export async function resolveExtractedPersons(personNames: string[], caseId: string, evidenceFileId?: string) {
   // Deduplicate incoming names
   const uniqueNames = Array.from(new Set(personNames.map((n) => n.trim()))).filter(Boolean);
   if (uniqueNames.length === 0) return;
 
-  // Fetch all existing persons to compare against.
-  // In a massive DB this would be chunked/filtered, but for now we pull candidates.
-  // We'll only pull those with a fullName to compare.
-  const existingPersons = await prisma.person.findMany({
+  // 1. Fetch all existing persons to compare against.
+  // Instead of an O(n^2) scan, we apply an in-memory metaphone prefix block.
+  // TODO: Add a `metaphonePrefix` column to the schema and filter this via SQL once the table grows.
+  const allExistingPersons = await prisma.person.findMany({
     where: { fullName: { not: null } },
     select: { id: true, fullName: true, aliases: true },
   });
 
+  const existingPersonsWithMetaphone = allExistingPersons.map(p => ({
+    ...p,
+    metaphonePrefix: metaphone(p.fullName!).substring(0, 2)
+  }));
+
   for (const name of uniqueNames) {
+    // Check if an UNIDENTIFIED Person with this exact name already has a PENDING candidate.
+    // NOTE: EntityResolutionCandidate does not currently store caseId, so we check globally
+    // for this exact name. A natural follow-up is to add a corroboration count column
+    // to EntityResolutionCandidate (or a related model) and increment it here.
+    const existingPending = await prisma.entityResolutionCandidate.findFirst({
+      where: {
+        status: 'PENDING',
+        sourcePerson: {
+          fullName: name,
+          status: 'UNIDENTIFIED'
+        }
+      }
+    });
+
+    if (existingPending) {
+      // We already have a pending candidate for this exact raw name.
+      // TODO: Increment corroboration count here once schema supports it.
+      continue;
+    }
+
     let bestMatch = null;
     let bestScore = 0;
     let matchedMethod: 'FUZZY' | 'PHONETIC' | null = null;
+    const nameMetaphonePrefix = metaphone(name).substring(0, 2);
 
-    for (const p of existingPersons) {
+    // Blocking prefilter: only run full fuzzy/phonetic on candidates sharing the first 2 metaphone chars
+    const candidatePool = existingPersonsWithMetaphone.filter(p => p.metaphonePrefix === nameMetaphonePrefix);
+
+    for (const p of candidatePool) {
       if (!p.fullName) continue;
 
       // 1. Fuzzy Match

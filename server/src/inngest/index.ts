@@ -77,7 +77,7 @@ export const processSource = inngest.createFunction(
           }
         }
       }
-      await resolveExtractedPersons(allPersonNames);
+      await resolveExtractedPersons(allPersonNames, caseId, evidenceFileId);
     });
 
     // -------------------------------------------------------------------------
