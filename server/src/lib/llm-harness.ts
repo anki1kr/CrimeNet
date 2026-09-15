@@ -27,6 +27,33 @@ export function getHarnessLlm(overrides?: { temperature?: number }) {
   });
 }
 
+// ── Circuit Breaker State ──
+let consecutiveFailures = 0;
+let lastFailureTime = 0;
+const FAILURE_THRESHOLD = 3;
+const COOLDOWN_MS = 60 * 1000; // 1 minute
+
+/**
+ * Checks if the LLM is currently available based on recent failure history.
+ * If failures exceed the threshold, returns false until the cooldown expires.
+ */
+export function isLlmAvailable(): boolean {
+  if (consecutiveFailures < FAILURE_THRESHOLD) return true;
+  if (Date.now() - lastFailureTime > COOLDOWN_MS) {
+    return true; // Allow a test request after cooldown
+  }
+  return false;
+}
+
+function recordSuccess() {
+  consecutiveFailures = 0;
+}
+
+function recordFailure() {
+  consecutiveFailures++;
+  lastFailureTime = Date.now();
+}
+
 /**
  * Runs a prompt through the hardened LLM and enforces a structured JSON output.
  * 
@@ -52,8 +79,11 @@ export async function runStructuredLlm<T>({
 
   try {
     const chain = promptTemplate.pipe(llm);
-    return (await chain.invoke(input)) as T;
+    const result = (await chain.invoke(input)) as T;
+    recordSuccess();
+    return result;
   } catch (error: any) {
+    recordFailure();
     console.error(`[llm-harness] Error in ${context}:`, error);
     throw error;
   }
@@ -82,8 +112,11 @@ export async function runTextLlm({
 
   try {
     const chain = promptTemplate.pipe(llm).pipe(parser);
-    return await chain.invoke(input);
+    const result = await chain.invoke(input);
+    recordSuccess();
+    return result;
   } catch (error: any) {
+    recordFailure();
     console.error(`[llm-harness] Error in ${context}:`, error);
     throw error;
   }
