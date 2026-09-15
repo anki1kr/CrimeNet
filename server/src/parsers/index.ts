@@ -8,7 +8,8 @@
  */
 
 // --- Public API ---
-export { rawChunk, supportedMimeTypes, registerParser } from './registry.ts';
+export { rawChunk, supportedMimeTypes, registerParser } from './registry.js';
+export { parseStructuredCsv } from './csv/csv.parser.js';
 export type {
   ParsedChunk,
   ChunkMetadata,
@@ -16,10 +17,11 @@ export type {
   FileParser,
   PageText,
   RawDocument,
-} from './types.ts';
+} from './types.js';
 
 // --- Parser registrations (order does not matter) ---
 // Each import triggers the parser's self-registration into the global registry.
-import './pdf/chunk-pages.ts';
-import './image/chunk-image.ts';
-import './doc/chunk-doc.ts';
+import './pdf/chunk-pages.js';
+import './image/chunk-image.js';
+import './doc/chunk-doc.js';
+import './csv/csv.parser.js';

@@ -302,6 +302,8 @@ model Phone {
   id        String   @id @default(cuid())
   number    String   @unique
   carrier   String?
+  imsi      String?
+  imei      String?
   createdAt DateTime @default(now())
 
   callsAsCaller   CallRecord[] @relation("CallerPhone")

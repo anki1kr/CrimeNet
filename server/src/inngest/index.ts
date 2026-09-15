@@ -41,6 +41,41 @@ export const processSource = inngest.createFunction(
       fileName,
     } = event.data;
 
+    const prisma = (await import('../lib/db.js')).default;
+    const evidenceFile = await prisma.evidenceFile.findUnique({
+      where: { id: evidenceFileId },
+      select: { sourceType: true }
+    });
+
+    if (evidenceFile?.sourceType === 'CDR') {
+      const { importCdrFile } = await import('../services/cdr-import.service.js');
+      const { downloadFile } = await import('../lib/r2.js');
+      
+      const buffer = await step.run('download-cdr', () => downloadFile(r2ObjectKey));
+      
+      const summary = await step.run('import-cdr', () => 
+        importCdrFile(buffer, caseId, evidenceFileId)
+      );
+
+      // We still anchor the evidence file to the ledger
+      const ledgerTxId = await step.run('anchor-ledger', async () => {
+        const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');
+        const fileRecord = await prisma.evidenceFile.findUnique({
+          where: { id: evidenceFileId },
+          select: { sha256Hash: true }
+        });
+        if (!fileRecord?.sha256Hash) return null;
+        return await anchorEvidenceFile(evidenceFileId, fileRecord.sha256Hash);
+      });
+
+      return {
+        evidenceFileId,
+        caseId,
+        summary,
+        ledgerTxId
+      };
+    }
+
     // -------------------------------------------------------------------------
     // Step 1: Download from R2 and chunk
     // -------------------------------------------------------------------------
