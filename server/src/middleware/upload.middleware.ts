@@ -14,6 +14,7 @@ const ACCEPTED_MIME_TYPES = new Set([
     'image/png',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
     'application/msword', // .doc (legacy — parser will give a helpful error)
+    'text/csv', // Added for CSV processing
 ]);
 
 // ---------------------------------------------------------------------------

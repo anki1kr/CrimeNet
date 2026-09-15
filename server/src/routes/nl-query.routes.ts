@@ -15,9 +15,12 @@ nlQueryRouter.post(
   asyncHandler(handleNlQuery),
 );
 
+import { uploadSingleFile } from '../middleware/upload.middleware.js';
+
 nlQueryRouter.post(
   '/chat',
   requirePermission('graphWrite', 'write'),
+  uploadSingleFile,
   asyncHandler(handleChatQuery),
 );
 

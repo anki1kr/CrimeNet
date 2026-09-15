@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useAgentChat, type ChatMessage } from '../hooks/use-agent-chat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
-import { AlertCircle, CheckCircle, XCircle, Send } from 'lucide-react';
+import { AlertCircle, CheckCircle, XCircle, Send, Paperclip, X } from 'lucide-react';
 import { hasAccess } from '@/lib/permissions';
 import { useSession } from '@/features/auth/lib/auth-client';
 
@@ -17,6 +17,8 @@ interface AgentChatPanelProps {
 export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
   const { messages, sendMessage, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId);
   const [input, setInput] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { data: session } = useSession();
   const userRole = (session?.user as any)?.role;
@@ -24,10 +26,19 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isAwaitingApproval || isLoading) return;
-    sendMessage(input);
+    if ((!input.trim() && !file) || isAwaitingApproval || isLoading) return;
+    sendMessage(input, file);
     setInput('');
+    setFile(null);
   };
+  
+  let fileTypeLabel = 'file';
+  if (file) {
+     if (file.type.startsWith('image/')) fileTypeLabel = 'image';
+     else if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
+         fileTypeLabel = file.name.toLowerCase().includes('transaction') ? 'transaction-style CSV' : 'CDR-style CSV';
+     }
+  }
 
   return (
     <div className="flex flex-col h-full border rounded-lg overflow-hidden bg-background">
@@ -68,6 +79,9 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
                       )}
                       {msg.proposal?.type === 'LinkPersonToAsset' && (
                         <>Link Person ({msg.proposal.personId}) to Asset ({msg.proposal.assetId}) as OWNS</>
+                      )}
+                      {msg.proposal?.type === 'ImportCsv' && (
+                        <>Import {msg.proposal.format} CSV Data from attached file</>
                       )}
                     </div>
                     <div>
@@ -118,19 +132,48 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
         </div>
       </ScrollArea>
 
-      <div className="p-3 border-t bg-muted/10">
+            <div className="p-3 border-t bg-muted/10 flex flex-col gap-2">
+        {file && (
+          <div className="flex items-center gap-2 bg-secondary text-secondary-foreground text-xs p-2 rounded-md max-w-fit">
+            <Paperclip className="h-3 w-3" />
+            <span>attached: {file.name} ({fileTypeLabel})</span>
+            <button type="button" onClick={() => setFile(null)} className="hover:bg-muted p-1 rounded-full">
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
         <form onSubmit={handleSend} className="flex gap-2">
+          <input 
+            type="file" 
+            className="hidden" 
+            ref={fileInputRef} 
+            onChange={(e) => {
+              if (e.target.files && e.target.files[0]) {
+                setFile(e.target.files[0]);
+              }
+            }}
+            accept="image/*,.csv"
+          />
+          <Button 
+            type="button" 
+            variant="outline"
+            size="icon" 
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isAwaitingApproval || isLoading}
+          >
+            <Paperclip className="h-4 w-4" />
+          </Button>
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={isAwaitingApproval ? "Awaiting your approval above..." : "Ask a question..."}
+            placeholder={isAwaitingApproval ? "Awaiting your approval above..." : "Ask a question or describe the attached file..."}
             disabled={isAwaitingApproval || isLoading}
             className="flex-1"
           />
           <Button 
             type="submit" 
             size="icon" 
-            disabled={!input.trim() || isAwaitingApproval || isLoading}
+            disabled={(!input.trim() && !file) || isAwaitingApproval || isLoading}
           >
             <Send className="h-4 w-4" />
           </Button>

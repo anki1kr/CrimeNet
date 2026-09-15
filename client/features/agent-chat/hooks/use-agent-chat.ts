@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { v4 as uuidv4 } from 'uuid'; // need to check if uuid is available, or use crypto.randomUUID
 
 export interface WriteProposal {
   type: string;
@@ -12,6 +11,8 @@ export interface WriteProposal {
   assetType?: string;
   relationshipType?: string;
   reasoning: string;
+  format?: string;
+  summary?: any;
 }
 
 export interface ChatMessage {
@@ -29,11 +30,18 @@ export function useAgentChat(caseId: string) {
   const [isAwaitingApproval, setIsAwaitingApproval] = useState(false);
 
   const chatMutation = useMutation({
-    mutationFn: async (question: string) => {
+    mutationFn: async ({ question, file }: { question: string, file?: File | null }) => {
+      const formData = new FormData();
+      formData.append('caseId', caseId);
+      formData.append('question', question);
+      formData.append('threadId', threadId);
+      if (file) {
+        formData.append('file', file);
+      }
+      
       const res = await fetch('/api/nl-query/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ caseId, question, threadId }),
+        body: formData,
       });
       if (!res.ok) throw new Error('Failed to send message');
       return res.json();
@@ -100,10 +108,23 @@ export function useAgentChat(caseId: string) {
     },
   });
 
-  const sendMessage = useCallback((content: string) => {
+  const sendMessage = useCallback((content: string, file?: File | null) => {
     if (isAwaitingApproval) return;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content }]);
-    chatMutation.mutate(content);
+    
+    let displayContent = content;
+    if (file) {
+      const isImg = file.type.startsWith('image/');
+      let typeLabel = 'unknown';
+      if (isImg) typeLabel = 'image';
+      else if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
+         // simple heuristic for UI preview label
+         typeLabel = file.name.toLowerCase().includes('transaction') ? 'transaction-style CSV' : 'CDR-style CSV';
+      }
+      displayContent = content + '\n\n[attached: ' + file.name + ' (' + typeLabel + ')]';
+    }
+    
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: displayContent }]);
+    chatMutation.mutate({ question: content, file });
   }, [chatMutation, isAwaitingApproval]);
 
   return {

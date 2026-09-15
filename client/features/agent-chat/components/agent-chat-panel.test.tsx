@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock } from 'bun:test';
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';

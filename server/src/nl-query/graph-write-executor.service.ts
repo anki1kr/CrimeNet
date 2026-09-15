@@ -146,6 +146,36 @@ async function executeLinkPersonToAsset(proposal: Extract<WriteProposal, { type:
     }
 }
 
+
+async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'ImportCsv' }>, approvedByUserId: string, caseId: string) {
+    const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
+    if (!e) throw new Error(`Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
+    
+    const buffer = await downloadFromR2(e.r2ObjectKey);
+    let result;
+    
+    if (proposal.format === 'CDR') {
+        result = await importCdrFile(buffer, caseId, proposal.evidenceFileId, undefined, false);
+    } else {
+        result = await importTransactionFile(buffer, caseId, proposal.evidenceFileId, undefined, false);
+    }
+
+    await prisma.evidenceFile.update({
+        where: { id: proposal.evidenceFileId },
+        data: { status: 'PARSED' }
+    });
+    
+    await logAuditAction({
+        userId: approvedByUserId,
+        action: 'GRAPH_WRITE' as any,
+        resourceType: 'case',
+        resourceId: caseId,
+        metadata: { proposal, result },
+    });
+    
+    return result;
+}
+
 export async function executeGraphWriteProposal(proposal: WriteProposal, approvedByUserId: string, caseId: string) {
     await validatePostgresCaseLinks(proposal, caseId);
     

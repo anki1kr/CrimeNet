@@ -9,34 +9,44 @@ import prisma from '../lib/db.js';
 
 export type WriteProposal = 
   | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
-  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'FAMILY'; reasoning: string }
-  | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: 'Phone' | 'BankAccount' | 'Vehicle'; reasoning: string };
+  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: string; reasoning: string }
+  | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: string; reasoning: string }
+  | { type: 'ImportCsv'; evidenceFileId: string; format: 'CDR' | 'TRANSACTION'; summary: any; reasoning: string };
+
+const WriteProposalSchema = z.union([
+  z.object({
+    type: z.literal('LinkPersonToEvidence'),
+    personId: z.string(),
+    evidenceFileId: z.string(),
+    relationshipType: z.string(),
+    reasoning: z.string()
+  }),
+  z.object({
+    type: z.literal('LinkPersonToPerson'),
+    personAId: z.string(),
+    personBId: z.string(),
+    relationshipType: z.string(),
+    reasoning: z.string()
+  }),
+  z.object({
+    type: z.literal('LinkPersonToAsset'),
+    personId: z.string(),
+    assetId: z.string(),
+    assetType: z.string(),
+    reasoning: z.string()
+  }),
+  z.object({
+    type: z.literal('ImportCsv'),
+    evidenceFileId: z.string(),
+    format: z.enum(['CDR', 'TRANSACTION']),
+    summary: z.any(),
+    reasoning: z.string()
+  })
+]);
 
 const IntentSchema = z.object({
   intent: z.enum(['read', 'write']).describe("Whether the user's question is asking to read/search data ('read'), or proposing to add/link/write data ('write')."),
-  proposal: z.union([
-    z.object({
-      type: z.literal('LinkPersonToEvidence'),
-      personId: z.string(),
-      evidenceFileId: z.string(),
-      relationshipType: z.enum(['MENTIONED_IN', 'ASSOCIATED_WITH']),
-      reasoning: z.string()
-    }),
-    z.object({
-      type: z.literal('LinkPersonToPerson'),
-      personAId: z.string(),
-      personBId: z.string(),
-      relationshipType: z.enum(['ASSOCIATED_WITH', 'FAMILY']),
-      reasoning: z.string()
-    }),
-    z.object({
-      type: z.literal('LinkPersonToAsset'),
-      personId: z.string(),
-      assetId: z.string(),
-      assetType: z.enum(['Phone', 'BankAccount', 'Vehicle']),
-      reasoning: z.string()
-    })
-  ]).nullable().describe("If intent is 'write', the exact structured proposal.")
+  proposal: WriteProposalSchema.nullable().describe("If intent is 'write', the exact structured proposal.")
 });
 
 export const QueryGraphAnnotation = Annotation.Root({
@@ -56,6 +66,7 @@ export const QueryGraphAnnotation = Annotation.Root({
   intent: Annotation<'read' | 'write' | null>(),
   proposal: Annotation<WriteProposal | null>(),
   proposalStatus: Annotation<'pending' | 'approved' | 'rejected' | null>(),
+  attachment: Annotation<{ evidenceFileId: string; r2ObjectKey: string; mimeType: string } | null>(),
 });
 
 export type QueryGraphState = typeof QueryGraphAnnotation.State;
@@ -320,12 +331,14 @@ export async function submitChatQuery(
   caseId: string, 
   userId: string, 
   question: string,
-  threadId: string
+  threadId: string,
+  initialState: Partial<QueryGraphState> = {}
 ) {
   const config = { configurable: { thread_id: threadId } };
   
   const stateUpdate = {
     caseId, userId, question,
+    ...initialState,
     cypherAttempts: 0,
     cypherError: null,
     cypher: null,
