@@ -35,6 +35,7 @@ export type Resource =
   | 'case'
   | 'person'
   | 'graph'
+  | 'graphWrite'
   | 'map'
   | 'faceMatch'
   | 'entityResolution'
@@ -76,6 +77,7 @@ export const RBAC_POLICY: Record<Role, ResourceCapabilities> = {
     case: ['all'],
     person: ['all'],
     graph: ['all'],
+    graphWrite: ['all'],
     map: ['all'],
     faceMatch: ['scoped'],
     entityResolution: ['scoped'],
@@ -85,6 +87,7 @@ export const RBAC_POLICY: Record<Role, ResourceCapabilities> = {
     case: ['all'],
     person: ['all'],
     graph: ['all'],
+    graphWrite: ['all'],
     map: ['all'],
     faceMatch: ['all'],
     entityResolution: ['all'],

@@ -1,51 +1,43 @@
-/**
- * Agentic NL Query Pipeline (LangGraph Orchestrator).
- *
- * This orchestrator ties together memory, corrective RAG, and Cypher generation 
- * into a bounded, self-correcting state machine (graph).
- *
- * It replaces linear single-shot querying with loop engineering:
- * 
- *                  +----------------+
- *                  |   START        |
- *                  +-------+--------+
- *                          |
- *                          v
- *                  +----------------+
- *                  |   loadMemory   | (Fetches short-term & long-term mem0 context)
- *                  +-------+--------+
- *                          |
- *                          v
- *                  +----------------+
- *                  |    retrieve    | (HyDE + Corrective RAG grading & retry)
- *                  +-------+--------+
- *                          |
- *                          v
- *                  +----------------+<-----------------------+
- *                  | generateCypher |                        |
- *                  +-------+--------+                        | (If cypherError and 
- *                          |                                 |  cypherAttempts < 2)
- *                          v                                 |
- *                  +----------------+                        |
- *                  | executeCypher  |------------------------+
- *                  +-------+--------+
- *                          | (Success, or attempts exhausted)
- *                          v
- *                  +----------------+
- *                  |      END       |
- *                  +----------------+
- *
- * If cypher execution fails against Neo4j, the error is fed BACK into generateCypher 
- * so the LLM can self-correct instead of repeating the mistake. This dramatically 
- * improves reliability against complex graph schemas.
- */
-
-import { StateGraph, END, START, Annotation } from '@langchain/langgraph';
+import { StateGraph, END, START, Annotation, MemorySaver, interrupt, Command } from '@langchain/langgraph';
 import type { SemanticSearchResult } from '../vector-search/narrative-vector.service.js';
 import { getRecentMessages, getRelevantLongTermMemories, addMessage } from './memory.service.js';
 import { retrieveWithCorrection } from './corrective-rag.service.js';
 import { GRAPH_SCHEMA, executeNeo4jCypher, type NlQueryResponse } from './cypher-generator.service.js';
-import { runTextLlm } from '../lib/llm-harness.js';
+import { runTextLlm, runStructuredLlm } from '../lib/llm-harness.js';
+import { z } from 'zod';
+import prisma from '../lib/db.js';
+
+export type WriteProposal = 
+  | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
+  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'FAMILY'; reasoning: string }
+  | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: 'Phone' | 'BankAccount' | 'Vehicle'; reasoning: string };
+
+const IntentSchema = z.object({
+  intent: z.enum(['read', 'write']).describe("Whether the user's question is asking to read/search data ('read'), or proposing to add/link/write data ('write')."),
+  proposal: z.union([
+    z.object({
+      type: z.literal('LinkPersonToEvidence'),
+      personId: z.string(),
+      evidenceFileId: z.string(),
+      relationshipType: z.enum(['MENTIONED_IN', 'ASSOCIATED_WITH']),
+      reasoning: z.string()
+    }),
+    z.object({
+      type: z.literal('LinkPersonToPerson'),
+      personAId: z.string(),
+      personBId: z.string(),
+      relationshipType: z.enum(['ASSOCIATED_WITH', 'FAMILY']),
+      reasoning: z.string()
+    }),
+    z.object({
+      type: z.literal('LinkPersonToAsset'),
+      personId: z.string(),
+      assetId: z.string(),
+      assetType: z.enum(['Phone', 'BankAccount', 'Vehicle']),
+      reasoning: z.string()
+    })
+  ]).nullable().describe("If intent is 'write', the exact structured proposal.")
+});
 
 export const QueryGraphAnnotation = Annotation.Root({
   caseId: Annotation<string>(),
@@ -61,11 +53,13 @@ export const QueryGraphAnnotation = Annotation.Root({
   cypherError: Annotation<string | null>(),
   cypherAttempts: Annotation<number>(),
   results: Annotation<Record<string, unknown>[]>(),
+  intent: Annotation<'read' | 'write' | null>(),
+  proposal: Annotation<WriteProposal | null>(),
+  proposalStatus: Annotation<'pending' | 'approved' | 'rejected' | null>(),
 });
 
 export type QueryGraphState = typeof QueryGraphAnnotation.State;
 
-// Extend existing NlQueryResponse to include new metadata fields for the orchestrator
 export interface AgenticNlQueryResponse extends NlQueryResponse {
   ragGrade: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null;
   ragContextUsed: boolean;
@@ -108,8 +102,29 @@ async function loadMemory(state: QueryGraphState) {
     getRecentMessages(state.caseId, state.userId),
     getRelevantLongTermMemories(state.caseId, state.userId, state.question, 5)
   ]);
-  
   return { recentMessages, longTermMemories };
+}
+
+async function analyzeIntent(state: QueryGraphState) {
+  const recentMessagesText = state.recentMessages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
+  const prompt = `You are an AI assistant helping a crime investigator.
+  
+Given the following conversation and the user's latest question, determine if the user is asking to SEARCH/READ information, or if they are asking to ADD/LINK/WRITE new information to the graph database.
+
+Recent conversation:
+${recentMessagesText}
+
+Latest Question: ${state.question}
+`;
+
+  const result = await runStructuredLlm({
+    prompt,
+    schema: IntentSchema,
+    input: {},
+    context: 'analyze-intent'
+  });
+  
+  return { intent: result.intent, proposal: result.proposal };
 }
 
 async function retrieve(state: QueryGraphState) {
@@ -154,23 +169,83 @@ async function generateCypher(state: QueryGraphState) {
 
   cypher = cypher.replace(/^```(cypher)?/im, '').replace(/```$/m, '').trim();
 
-  return { cypher, cypherError: null }; // clear previous error since we generated a new query
+  return { cypher, cypherError: null };
 }
 
 async function executeCypher(state: QueryGraphState) {
   if (!state.cypher) {
     return { cypherError: 'No Cypher query generated', cypherAttempts: state.cypherAttempts + 1 };
   }
-
   try {
     const results = await executeNeo4jCypher(state.cypher);
     return { results, cypherError: null, cypherAttempts: state.cypherAttempts + 1 };
   } catch (error: any) {
-    return { 
-      cypherError: error.message || String(error), 
-      cypherAttempts: state.cypherAttempts + 1 
-    };
+    return { cypherError: error.message || String(error), cypherAttempts: state.cypherAttempts + 1 };
   }
+}
+
+async function validateProposal(state: QueryGraphState) {
+  const proposal = state.proposal;
+  if (!proposal) throw new Error('No write proposal provided for intent "write".');
+  
+  try {
+    if (proposal.type === 'LinkPersonToEvidence') {
+      const person = await prisma.person.findUnique({ where: { id: proposal.personId }});
+      if (!person) throw new Error(`Person ID ${proposal.personId} does not exist.`);
+      const ev = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }});
+      if (!ev) throw new Error(`EvidenceFile ID ${proposal.evidenceFileId} does not exist.`);
+    } else if (proposal.type === 'LinkPersonToPerson') {
+      const pA = await prisma.person.findUnique({ where: { id: proposal.personAId }});
+      if (!pA) throw new Error(`Person A ID ${proposal.personAId} does not exist.`);
+      const pB = await prisma.person.findUnique({ where: { id: proposal.personBId }});
+      if (!pB) throw new Error(`Person B ID ${proposal.personBId} does not exist.`);
+    } else if (proposal.type === 'LinkPersonToAsset') {
+      const p = await prisma.person.findUnique({ where: { id: proposal.personId }});
+      if (!p) throw new Error(`Person ID ${proposal.personId} does not exist.`);
+    }
+  } catch (error: any) {
+    throw new Error(`Validation failed for write proposal: ${error.message}`);
+  }
+  return {};
+}
+
+async function proposeWrite(state: QueryGraphState) {
+  const decision = interrupt({
+    proposalType: state.proposal!.type,
+    proposal: state.proposal,
+    reasoning: state.proposal!.reasoning,
+    affectedCaseId: state.caseId
+  });
+  
+  if (decision === 'approve') {
+    return { proposalStatus: 'approved' as const };
+  } else {
+    return { proposalStatus: 'rejected' as const };
+  }
+}
+
+async function executeWrite(state: QueryGraphState) {
+  // TODO(next commit): wire to the real write executor from cypher-write-executor.service.ts
+  console.log('[query-graph] Write proposal APPROVED:', state.proposal);
+  return { results: [{ message: 'Write proposal approved. (Execution placeholder - not yet implemented)' }] };
+}
+
+async function cancelWrite(state: QueryGraphState) {
+  console.log('[query-graph] Write proposal REJECTED:', state.proposal);
+  return { results: [{ message: 'Write proposal rejected. No changes were made.' }] };
+}
+
+function routeIntent(state: QueryGraphState) {
+  if (state.intent === 'write') {
+    return 'validateProposal';
+  }
+  return 'retrieve';
+}
+
+function routeProposal(state: QueryGraphState) {
+  if (state.proposalStatus === 'approved') return 'executeWrite';
+  if (state.proposalStatus === 'rejected') return 'cancelWrite';
+  return END;
 }
 
 function shouldRetryCypher(state: QueryGraphState) {
@@ -180,32 +255,69 @@ function shouldRetryCypher(state: QueryGraphState) {
   return END;
 }
 
-// Compile the graph
+// TODO: This uses MemorySaver for now. Needs a durable Postgres-backed checkpointer
+// (e.g. @langchain/langgraph-checkpoint-postgres) before real production deployment
+// since MemorySaver loses pending approvals on restart.
+const checkpointer = new MemorySaver();
+
 const workflow = new StateGraph(QueryGraphAnnotation)
   .addNode('loadMemory', loadMemory)
+  .addNode('analyzeIntent', analyzeIntent)
   .addNode('retrieve', retrieve)
   .addNode('generateCypher', generateCypher)
   .addNode('executeCypher', executeCypher)
+  .addNode('validateProposal', validateProposal)
+  .addNode('proposeWrite', proposeWrite)
+  .addNode('executeWrite', executeWrite)
+  .addNode('cancelWrite', cancelWrite)
   .addEdge(START, 'loadMemory')
-  .addEdge('loadMemory', 'retrieve')
+  .addEdge('loadMemory', 'analyzeIntent')
+  .addConditionalEdges('analyzeIntent', routeIntent, {
+    'retrieve': 'retrieve',
+    'validateProposal': 'validateProposal'
+  })
   .addEdge('retrieve', 'generateCypher')
   .addEdge('generateCypher', 'executeCypher')
   .addConditionalEdges('executeCypher', shouldRetryCypher, {
     'generateCypher': 'generateCypher',
     [END]: END,
-  });
+  })
+  .addEdge('validateProposal', 'proposeWrite')
+  .addConditionalEdges('proposeWrite', routeProposal, {
+    'executeWrite': 'executeWrite',
+    'cancelWrite': 'cancelWrite',
+    [END]: END
+  })
+  .addEdge('executeWrite', END)
+  .addEdge('cancelWrite', END);
 
-const agenticNlQueryApp = workflow.compile();
+const agenticNlQueryApp = workflow.compile({ checkpointer });
 
+// Legacy entrypoint for non-chat requests (just generates a threadId)
 export async function executeAgenticNlQuery(
   caseId: string, 
   userId: string, 
   question: string
 ): Promise<AgenticNlQueryResponse> {
-  const initialState: QueryGraphState = {
-    caseId,
-    userId,
-    question,
+  const { randomUUID } = await import('crypto');
+  const threadId = randomUUID();
+  const res = await submitChatQuery(caseId, userId, question, threadId);
+  if ('pendingApproval' in res) {
+    throw new Error('Graph suspended for approval, which is not supported in the legacy endpoint.');
+  }
+  return res as AgenticNlQueryResponse;
+}
+
+export async function submitChatQuery(
+  caseId: string, 
+  userId: string, 
+  question: string,
+  threadId: string
+) {
+  const config = { configurable: { thread_id: threadId } };
+  
+  const stateUpdate = {
+    caseId, userId, question,
     cypherAttempts: 0,
     cypherError: null,
     cypher: null,
@@ -213,28 +325,52 @@ export async function executeAgenticNlQuery(
     ragGrade: null,
     ragContext: [],
     hypotheticalDocument: null,
-    longTermMemories: [],
-    recentMessages: [],
-    results: [],
+    intent: null,
+    proposal: null,
+    proposalStatus: null,
+    results: []
   };
 
-  const finalState = await agenticNlQueryApp.invoke(initialState);
-
+  await agenticNlQueryApp.invoke(stateUpdate, config);
+  
+  const snapshot = await agenticNlQueryApp.getState(config);
+  if (snapshot.next && snapshot.next.length > 0) {
+    return { threadId, pendingApproval: snapshot.tasks[0]?.interrupts[0]?.value };
+  }
+  
+  const finalState = snapshot.values as QueryGraphState;
+  
   if (finalState.cypherError) {
     throw new Error(`Failed to execute generated Cypher query. The question may be too complex or ambiguously worded. Previous error: ${finalState.cypherError}`);
   }
 
-  // Populate mem0 memory for the next turn
   await addMessage(caseId, userId, 'user', question);
   await addMessage(caseId, userId, 'assistant', `Returned ${finalState.results.length} result(s).`);
 
   return {
-    cypher: finalState.cypher as string,
+    threadId,
+    cypher: finalState.cypher as string | undefined,
     results: finalState.results,
-    ragContext: finalState.ragContext.map(r => r.text),
+    ragContext: finalState.ragContext?.map(r => r.text) || [],
     ragGrade: finalState.ragGrade,
     ragContextUsed: finalState.ragContextUsed,
     cypherAttempts: finalState.cypherAttempts,
     hypotheticalDocument: finalState.hypotheticalDocument,
   };
+}
+
+export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject') {
+  const config = { configurable: { thread_id: threadId } };
+  const snapshot = await agenticNlQueryApp.getState(config);
+  
+  if (!snapshot.next || snapshot.next.length === 0) {
+    throw new Error('Thread is not waiting for approval');
+  }
+
+  await agenticNlQueryApp.invoke(new Command({ resume: decision }), config);
+  
+  const newSnapshot = await agenticNlQueryApp.getState(config);
+  const finalState = newSnapshot.values as QueryGraphState;
+  
+  return { results: finalState.results };
 }
