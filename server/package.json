@@ -53,6 +53,7 @@
   "scripts": {
     "dev": "bun --watch ./src/app.ts",
     "build": "bun build ./src/app.ts --outdir ./dist --target bun",
-    "start": "bun run build && bun ./dist/app.js"
+    "start": "bun run build && bun ./dist/app.js",
+    "test": "bun test"
   }
 }

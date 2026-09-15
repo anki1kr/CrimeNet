@@ -65,34 +65,34 @@ export interface NlQueryResponse {
 
 export function validateCypherString(cypher: string): void {
   const forbiddenPatterns = [
-    /\\bCREATE\\b/i,
-    /\\bMERGE\\b/i,
-    /\\bDELETE\\b/i,
-    /\\bDETACH\\b/i,
-    /\\bSET\\b/i,
-    /\\bREMOVE\\b/i,
-    /\\bDROP\\b/i,
-    /\\bLOAD\\s+CSV\\b/i,
-    /\\bCALL\\s+apoc\\./i,
-    /\\bCALL\\s+dbms\\./i,
-    /\\bCALL\\s+db\\./i
+    /\bCREATE\b/i,
+    /\bMERGE\b/i,
+    /\bDELETE\b/i,
+    /\bDETACH\b/i,
+    /\bSET\b/i,
+    /\bREMOVE\b/i,
+    /\bDROP\b/i,
+    /\bLOAD\s+CSV\b/i,
+    /\bCALL\s+apoc\./i,
+    /\bCALL\s+dbms\./i,
+    /\bCALL\s+db\./i
   ];
   
   for (const pattern of forbiddenPatterns) {
     if (pattern.test(cypher)) {
-      console.error(\`[cypher-generator] Rejected Cypher due to forbidden pattern \${pattern}. Query: \${cypher}\`);
+      console.error(`[cypher-generator] Rejected Cypher due to forbidden pattern ${pattern}. Query: ${cypher}`);
       throw new Error("Generated Cypher contains forbidden clauses.");
     }
   }
 
   // Schema grounding validation
-  const schemaElementsRegex = /:\\s*([A-Za-z0-9_]+)/g;
+  const schemaElementsRegex = /:\s*([A-Za-z0-9_]+)/g;
   let match;
   while ((match = schemaElementsRegex.exec(cypher)) !== null) {
     const element = match[1];
     if (!ALLOWED_SCHEMA_ELEMENTS.has(element)) {
-      console.error(\`[cypher-generator] Rejected Cypher due to unknown schema element: \${element}. Query: \${cypher}\`);
-      throw new Error(\`Generated Cypher references an unknown schema element: \${element}\`);
+      console.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}. Query: ${cypher}`);
+      throw new Error(`Generated Cypher references an unknown schema element: ${element}`);
     }
   }
 }
@@ -137,7 +137,7 @@ export async function executeNeo4jCypher(cypher: string): Promise<Record<string,
 export async function executeNlQuery(caseId: string, question: string): Promise<NlQueryResponse> {
   // 1. Gather RAG context from Pinecone
   const ragResults = await searchCaseNarrative(caseId, question, 5);
-  const ragContextText = ragResults.map((r, i) => \`[Doc \${i + 1}] \${r.text}\`).join('\\n\\n');
+  const ragContextText = ragResults.map((r, i) => `[Doc ${i + 1}] ${r.text}`).join('\n\n');
 
   // 2. Generate Cypher query via LangChain
   const llm = new ChatOpenAI({
