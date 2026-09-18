@@ -18,6 +18,14 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
     throw AppError.badRequest(400, 'caseId and question are required');
   }
 
+  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
+  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as string,
+    policeStationId: sessionUser.policeStationId as string | undefined
+  };
+
   const userId = user.id;
   const role = sessionUser?.['role'] as string;
 
@@ -61,6 +69,14 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   if (!caseId || !question) {
     throw AppError.badRequest(400, 'caseId and question are required');
   }
+
+  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
+  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as string,
+    policeStationId: sessionUser.policeStationId as string | undefined
+  };
 
   const userId = user.id;
   const role = sessionUser?.['role'] as string;
