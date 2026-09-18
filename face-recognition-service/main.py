@@ -20,6 +20,30 @@ MAX_IMAGE_DIM = 8000 # 8000px cap to prevent decompression bombs
 
 # Filters out low-confidence face detections before they reach the embedding/matching pipeline downstream.
 MIN_DET_SCORE = float(os.environ.get("MIN_FACE_DET_SCORE", "0.5"))
+MID_QUALITY_DET_SCORE_THRESHOLD = float(os.environ.get("MID_QUALITY_DET_SCORE_THRESHOLD", "0.75"))
+
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Try to load GFPGAN for face restoration of borderline-quality faces.
+# Research context: GFPGAN improves downstream recognition accuracy on genuinely low-quality 
+# (e.g. CCTV-grade) inputs. However, restoration models optimized for perceptual quality can 
+# hallucinate identity-inconsistent detail. Thus, we only restore when quality is borderline, 
+# and validate the restored embedding's det_score is actually better before using it.
+try:
+    from gfpgan import GFPGANer
+    app.state.restorer = GFPGANer(
+        model_path='https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth',
+        upscale=2,
+        arch='clean',
+        channel_multiplier=2,
+        bg_upsampler=None
+    )
+    logger.info("GFPGAN restoration model loaded successfully.")
+except Exception as e:
+    logger.warning(f"Restoration disabled, all faces processed as-is with quality gating only. GFPGAN load failed: {e}")
+    app.state.restorer = None
 
 async def verify_internal_key(x_internal_service_key: str = Header(...)):
     if x_internal_service_key != INTERNAL_SERVICE_KEY:
@@ -50,13 +74,54 @@ def detect_and_embed(file: UploadFile = File(...), key: str = Depends(verify_int
     
     results = []
     for face in faces:
-        if float(face.det_score) < MIN_DET_SCORE:
+        det_score = float(face.det_score)
+        if det_score < MIN_DET_SCORE:
             continue
             
+        original_embedding = face.normed_embedding.tolist()
+        bbox = face.bbox.tolist()
+        restored_flag = False
+
+        # Borderline quality handling (validate, don't blindly trust restoration)
+        if det_score < MID_QUALITY_DET_SCORE_THRESHOLD and app.state.restorer is not None:
+            x1, y1, x2, y2 = [int(v) for v in bbox]
+            
+            # Add 20% padding for the crop
+            pad_x = int((x2 - x1) * 0.2)
+            pad_y = int((y2 - y1) * 0.2)
+            
+            cx1 = max(0, x1 - pad_x)
+            cy1 = max(0, y1 - pad_y)
+            cx2 = min(w, x2 + pad_x)
+            cy2 = min(h, y2 + pad_y)
+            
+            crop = img[cy1:cy2, cx1:cx2]
+            
+            if crop.size > 0:
+                # 1. Run through restoration model
+                try:
+                    _, _, restored_crop = app.state.restorer.enhance(crop, has_aligned=False, only_center_face=True, paste_back=True)
+                    if restored_crop is not None:
+                        # 2. Extract embedding on BOTH original crop and restored crop for a fair comparison
+                        orig_crop_faces = app.state.face_app.get(crop)
+                        restored_faces = app.state.face_app.get(restored_crop)
+                        
+                        if len(orig_crop_faces) > 0 and len(restored_faces) > 0:
+                            best_orig_crop = max(orig_crop_faces, key=lambda f: float(f.det_score))
+                            best_restored = max(restored_faces, key=lambda f: float(f.det_score))
+                            
+                            # Compare: only use the restored embedding if its det_score is meaningfully higher
+                            if float(best_restored.det_score) > float(best_orig_crop.det_score) + 0.05:
+                                original_embedding = best_restored.normed_embedding.tolist()
+                                restored_flag = True
+                except Exception as e:
+                    logger.error(f"Restoration failed for face crop: {e}")
+
         results.append({
-            "bbox": face.bbox.tolist(),
-            "det_score": float(face.det_score),
-            "embedding": face.normed_embedding.tolist()  # 512-d vector
+            "bbox": bbox,
+            "det_score": det_score,
+            "embedding": original_embedding,
+            "restored": restored_flag
         })
 
     return {"faces": results}
