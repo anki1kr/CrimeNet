@@ -124,7 +124,6 @@ describe('query-graph write proposal', () => {
 
         const res = await submitChatQuery('case-1', 'user-1', 'Link them', 'thread-reject');
         
-        console.log('TEST DEBUG res.pendingApproval:', (res as any).pendingApproval);
         expect('pendingApproval' in res).toBeTrue();
         expect((res as any).pendingApproval.proposalType).toBe('LinkPersonToPerson');
 
