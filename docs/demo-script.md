@@ -44,7 +44,7 @@ This script walks judges through a full demonstration of the CrimeNet platform, 
 - Navigate to the **Map** (`/map`).
 - The UI will render hexagonal H3 bands representing crime density. The synthetic data script intentionally clustered coordinates to demonstrate density banding rather than scattered individual pins.
 
-## 6. Immutable Ledger & Blockchain Export
+## 6. Immutable Ledger & cryptographic hash-chain Export
 **Goal:** Demonstrate cryptographically secure evidence handling.
 - Navigate back to the Case dashboard (`/cases/{caseId}`).
 - Click **Export Case Data**. This triggers the `POST /api/cases/:id/export` route via the newly generated strongly-typed `openapi-fetch` client.
@@ -72,3 +72,4 @@ Before beginning the demo for judges, verify these core subsystems are active:
 - [ ] Visiting `/graph` successfully pulls Neo4j relationships.
 - [ ] Submitting a test NL-Query returns a response (validating OpenAI/Pinecone connectivity).
 - [ ] Generating an Export successfully writes to the Mock Ledger.
+

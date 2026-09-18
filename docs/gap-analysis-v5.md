@@ -12,4 +12,4 @@
 | F — Security & Governance | Partially built | require-auth.middleware.ts, error-handler.middleware.ts, and Better Auth in lib/auth.ts are wired up, but zero-trust gateway, PII redaction, insider-threat detection, and field-level encryption are missing. |
 | G — Face Recognition | Built | A full pipeline is implemented (face-recognition-service, face-processing.service.ts, face-match.service.ts, face-identity-resolution.service.ts) using a Pinecone face index and FaceEmbedding table writes (see docs/identity-resolution-model.md for the resolution logic). |
 | H — Geospatial | Not started | CrimeZoneScore table exists in schema, but there is no H3 indexing or zone-risk service. |
-| I — Blockchain | Built | A ledger-service/ directory exists with evidence-anchoring natively wired into the Inngest pipeline (see inngest/index.ts's anchor-ledger step). |
+| I - Hash-Chain | Built | A ledger-service/ directory exists with verifiable evidence-anchoring and warrant-logging natively wired into the Inngest pipeline (see inngest/index.ts's anchor-ledger step). |

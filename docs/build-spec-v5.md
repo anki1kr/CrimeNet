@@ -2,7 +2,7 @@
 
 > Companion document to `schema.dbml` (Postgres + Prisma, Cloudflare R2 for files,
 > **Pinecone** for vector search **[v4]**). This version formally integrates
-> **Blockchain** and **Cybersecurity** as core architectural layers — not bolt-ons —
+> **cryptographic hash-chain** and **Cybersecurity** as core architectural layers — not bolt-ons —
 > since that is the official SIH26189 theme (Ministry of Home Affairs). Everything
 > from v1 is preserved; v2/v3/v4 sections are marked **[v2]**/**[v3]**/**[v4]**.
 >
@@ -47,9 +47,9 @@ Notebook, Palantir Gotham, Cognyte NEXYTE — our closest direct competitor) tha
 5. Runs graph analytics (centrality, community detection, link prediction,
    anomaly detection) and geospatial crime-zone risk scoring.
 6. Surfaces all of it in an investigator dashboard with explainability,
-   RBAC, and an immutable, blockchain-anchored audit trail. **[v2]**
+   RBAC, and an immutable, cryptographic hash-chain-anchored audit trail. **[v2]**
 7. **[v2]** Anchors evidence integrity and cross-agency data-sharing on a permissioned
-   blockchain, and enforces a zero-trust security perimeter around every data source and
+   cryptographic hash-chain, and enforces a zero-trust security perimeter around every data source and
    every investigator action.
 
 It’s a **retrospective analysis system over accumulated case data**, not a
@@ -85,7 +85,7 @@ of it lives on a ledger the app doesn’t control alone.
         Entity Resolution (fuzzy + phonetic dedupe/alias merge,
                     confidence-scored candidate matching)
                                     ▼
-   Evidence Hash ──► Ledger Service ──► Permissioned Blockchain (Hyperledger Fabric)
+   Evidence Hash ──► Ledger Service ──► Permissioned cryptographic hash-chain (Hyperledger Fabric)
    (chain of custody, tamper-evident anchor)     ⇄     Smart Contract Access Gate
                                     │                  (warrant-gated release for the
                                     ▼                   most sensitive record types)
@@ -125,7 +125,7 @@ detection) are computations over the whole graph structure that an LLM can’t
 reliably perform — that’s the actual “intelligence,” and it stays explainable
 in a way “the LLM said so” is not.
 
-**[v2] Why blockchain sits where it does:** it is deliberately placed *after* entity
+**[v2] Why cryptographic hash-chain sits where it does:** it is deliberately placed *after* entity
 resolution and *before* the graph write, not wrapped around the whole pipeline. The
 ledger’s job is narrow — anchor the integrity of *evidence* and *access decisions*, not
 store or process criminal intelligence itself. Raw case data never touches the chain;
@@ -251,7 +251,7 @@ Google OAuth client secret used by the auth layer (§6) **[v3]**, and **[v4]** t
 self-hosted, or a cloud KMS) — never stored alongside application code or in plain
 environment variables.
 
-**F.7 — Secure Multi-Party Computation (future-scope).** Where the blockchain
+**F.7 — Secure Multi-Party Computation (future-scope).** Where the cryptographic hash-chain
 consortium model (Module I.4) isn’t enough — e.g., computing a joint risk score across
 bank + telecom + police data *without any party ever decrypting the others’ raw values*
 — SMPC is the natural next step. Flagged as future-scope rather than MVP: it solves a
@@ -338,14 +338,14 @@ an exemption from that rule; if anything, a stricter one.
   every role (geographic risk awareness isn’t case-sensitive the way
   individual case content is).
 
-### Module I — Blockchain & Trust Layer **[v2 — new]**
+### Module I — cryptographic hash-chain & Trust Layer **[v2 — new]**
 
-**I.1 — Why a *permissioned* blockchain, not a public one.** There’s no need for public
+**I.1 — Why a *permissioned* cryptographic hash-chain, not a public one.** There’s no need for public
 consensus, mining, or gas fees here — the participants (police, banks, telecom
 providers, intelligence agencies) are known, vetted organizations, not anonymous
 strangers. A permissioned ledger (**Hyperledger Fabric**) fits: each agency runs its own
 peer node under its own MSP (membership service provider) identity, joined to a shared
-channel, with no public token economy to manage. This is the honest reason blockchain
+channel, with no public token economy to manage. This is the honest reason cryptographic hash-chain
 belongs in this project — not because it’s trendy, but because “multiple
 semi-trusting organizations need a shared source of truth” is exactly the problem Fabric
 was designed for.
@@ -368,8 +368,8 @@ and intelligence agencies as **separate Fabric organizations on a shared channel
 (`PoliceOrg`, `BankOrg`, `TelecomOrg`, `IntelOrg`). Instead of one agency handing raw
 records to another, each agency submits a hash/proof that a record exists (e.g., “this
 phone number appears in one of our CDRs”) so the system can confirm a cross-source link
-without any agency ever seeing another’s raw dataset. This is the load-bearing blockchain
-feature for the “Blockchain & Cybersecurity” theme — it’s solving actual data-sharing
+without any agency ever seeing another’s raw dataset. This is the load-bearing cryptographic hash-chain
+feature for the “cryptographic hash-chain & Cybersecurity” theme — it’s solving actual data-sharing
 distrust between real institutions, not just logging hashes for show.
 
 **I.5 — Smart-contract-gated access.** The most sensitive record types (bulk financial
@@ -392,7 +392,7 @@ independently deployable service exposing `POST /anchor-hash`, `POST /verify-has
 TypeScript end-to-end; ledger interaction is offloaded to one typed, containerized
 service — consistent with the rest of the system’s architecture, not a special case.
 
-**[v2] Important design boundary — blockchain immutability vs. data-protection
+**[v2] Important design boundary — cryptographic hash-chain immutability vs. data-protection
 obligations.** Immutable ledgers and “right to correction/erasure” requirements are in
 tension. This is resolved by never putting raw personal data on-chain — only hashes and
 access-control transactions. If a record is later found to be wrong, the *database*
@@ -420,7 +420,7 @@ custody is supposed to preserve, not a liability.
 | Anomaly detection (criminal + security) | Statistical/rule-based in TS (rolling z-score, IQR, burst counts) | Same technique reused for graph anomalies (Module D) and insider-threat detection (Module F.4) — no separate ML training/versioning lifecycle needed |
 | Graph visualization | reagraph (WebGL) default; Sigma.js + Graphology fallback for very large graphs | |
 | Map & geospatial | `@vis.gl/react-google-maps` + deck.gl (`GoogleMapsOverlay`, `H3HexagonLayer`) + `h3-js` | |
-| **[v2] Blockchain ledger** | **Hyperledger Fabric** (permissioned) | Multi-org channel: `PoliceOrg`, `BankOrg`, `TelecomOrg`, `IntelOrg`; local test network via `network/docker-compose-fabric.yaml` |
+| **[v2] cryptographic hash-chain ledger** | **Hyperledger Fabric** (permissioned) | Multi-org channel: `PoliceOrg`, `BankOrg`, `TelecomOrg`, `IntelOrg`; local test network via `network/docker-compose-fabric.yaml` |
 | **[v2] Chaincode (smart contracts)** | `fabric-contract-api` + `fabric-shim` (Node.js/TypeScript chaincode) | `EvidenceLedgerContract`: `AnchorEvidenceHash`, `VerifyEvidenceHash`, `LogAuditAnchor`, `GrantWarrantAccess` |
 | **[v2] Ledger client** | `ledger-service` — isolated Node.js microservice, `@hyperledger/fabric-gateway` SDK | Same isolation pattern as `ner-service`/`face-recognition-service` (Module I.7) |
 | **[v2] Key management** | HashiCorp Vault (self-hosted) or cloud KMS | Manages Fabric MSP private keys, field-level PII encryption keys, Better Auth/Google OAuth secrets, and **[v4]** the Pinecone API key (Module F.6) |
@@ -853,7 +853,7 @@ generated OpenAPI client.
    — `face-embeddings` at 512-d cosine, `case-narratives` at 1536-d cosine) right after
    foundations, since Modules G (step 6 below) and the NL-query RAG layer (step 10) both
    depend on the indexes existing before their first upsert.
-3. **[v2] Blockchain network & ledger service**: bring up a Fabric test network
+3. **[v2] cryptographic hash-chain network & ledger service**: bring up a Fabric test network
    (`network/docker-compose-fabric.yaml` — a single-host, multi-org dev topology is
    enough for a demo), deploy the `EvidenceLedgerContract` chaincode, and stand up
    `ledger-service` wrapping the Fabric Gateway SDK with working
@@ -934,7 +934,7 @@ the schema and the evidence-integrity story:
   confirmation, full audit logging on every query and confirm/reject.
 - No bulk export, no open-ended scanning — face matching is constrained to
   persons already in the case system, tied to an active investigation.
-- **[v2]** Blockchain immutability and data-correction obligations are in tension by
+- **[v2]** cryptographic hash-chain immutability and data-correction obligations are in tension by
   default — resolved here by anchoring only hashes and access-control transactions,
   never raw personal data (see Module I, closing note). Corrections happen in the
   database; the chain preserves the historical record of what was known when, which is
@@ -958,7 +958,7 @@ the schema and the evidence-integrity story:
   with the same encryption-in-transit and access-audit requirements as everything else
   in Module F.
 - This is a strategy/build document, not a legal or compliance
-  certification — have the face-recognition module, the blockchain consortium design,
+  certification — have the face-recognition module, the cryptographic hash-chain consortium design,
   the auth/onboarding flow **[v3]**, **[v4]** the Pinecone data-residency question, and
   the privacy safeguards reviewed by a mentor or legal-tech advisor before any real
   deployment.
@@ -1046,3 +1046,4 @@ https://www.cognyte.com/nexyte/ => this is our only competator
 // use cloudflre to store pdf  not the db => search why we should not store pdf to db ?? read it here => https://share.gemini.google/gWJrXaAIeoWr
 gpt chat => https://chatgpt.com/share/6a9078ab-ebec-83ee-b155-854347ab3903?ogimg=plain
 gemini chat => https://share.gemini.google/CUuQoxzBNbSy
+

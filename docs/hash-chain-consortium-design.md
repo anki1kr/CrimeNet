@@ -1,4 +1,4 @@
-# CrimeNet Blockchain Consortium Design
+# CrimeNet Hash-Chain Consortium Design
 
 ## Overview
 A four-org Hyperledger Fabric network designed to provide immutable audit trails and cryptographically enforced access control (warrants) across jurisdictions.
@@ -25,3 +25,4 @@ The `evidence-ledger` chaincode exposes the following transactions:
 
 ## Dev Trade-off Implementation
 > **Explicit Scope Trade-off**: Provisioning a stable 4-org Fabric dev network with `cryptogen` and `configtxgen` is extremely heavy and prone to CI/CD flakiness during hackathons. We are falling back to a functional **Node.js Mock Ledger Service** backed by append-only Postgres tables (`LedgerAnchor` and `WarrantAccess`). This preserves the exact application architecture (REST boundary via `ledger-client.service.ts`, separate microservice simulating block generation) and proves the end-to-end functionality (hash anchoring, tamper detection, and warrant gating) without the heavy Docker/Fabric overhead.
+

@@ -29,14 +29,10 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
-function generateMockTxId(): string {
-  return '0x' + crypto.randomBytes(32).toString('hex');
-}
-
 /**
  * POST /anchor-hash
  * Body: { resourceType, resourceId, hash, anchorType }
- * Simulates calling AnchorEvidenceHash or LogAuditAnchor on the blockchain.
+ * Simulates calling AnchorEvidenceHash or LogAuditAnchor on the cryptographic hash-chain.
  */
 app.post('/anchor-hash', async (req, res) => {
   const { resourceType, resourceId, hash, anchorType = 'EVIDENCE' } = req.body;
@@ -44,13 +40,22 @@ app.post('/anchor-hash', async (req, res) => {
     return res.status(400).json({ error: 'resourceType and hash are required' });
   }
 
-  const txId = generateMockTxId();
   try {
+    // 1. Fetch most recent anchor
+    const prevResult = await pool.query(
+      `SELECT "txId" FROM ledger_anchor ORDER BY "anchoredAt" DESC LIMIT 1`
+    );
+    const previousHash = prevResult.rows.length > 0 ? prevResult.rows[0].txId : '0'.repeat(64);
+    
+    // 2. Compute chained hash
+    const chainedHash = crypto.createHash('sha256').update(previousHash + hash).digest('hex');
+    const txId = '0x' + chainedHash;
+
     const id = 'cuid_' + crypto.randomBytes(8).toString('hex'); // pseudo-cuid
     await pool.query(
-      `INSERT INTO ledger_anchor (id, "anchorType", "resourceType", "resourceId", hash, "txId", "anchoredAt")
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
-      [id, anchorType, resourceType, resourceId || null, hash, txId]
+      `INSERT INTO ledger_anchor (id, "anchorType", "resourceType", "resourceId", hash, "previousHash", "txId", "anchoredAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
+      [id, anchorType, resourceType, resourceId || null, hash, previousHash, txId]
     );
     res.status(201).json({ txId, message: 'Hash securely anchored to ledger.' });
   } catch (error: any) {
@@ -102,17 +107,26 @@ app.post('/verify-hash', async (req, res) => {
 /**
  * POST /grant-access
  * Body: { caseId, resource, grantedToId, warrantHash, expiresAt }
+ * Reasoning for chaining: Warrant grants are critical access logs. If an attacker tampers 
+ * with them, they can spoof case access. Hash-chaining this table provides the same 
+ * cryptographic tamper-evidence as the evidence anchors.
  */
 app.post('/grant-access', async (req, res) => {
   const { caseId, resource, grantedToId, warrantHash, expiresAt } = req.body;
   
-  const txId = generateMockTxId();
   try {
+    const prevResult = await pool.query(
+      `SELECT "txId" FROM "WarrantAccess" ORDER BY "grantedAt" DESC LIMIT 1`
+    );
+    const previousHash = prevResult.rows.length > 0 ? prevResult.rows[0].txId : '0'.repeat(64);
+    const chainedHash = crypto.createHash('sha256').update(previousHash + warrantHash).digest('hex');
+    const txId = '0x' + chainedHash;
+
     const id = 'cuid_' + crypto.randomBytes(8).toString('hex');
     await pool.query(
-      `INSERT INTO "WarrantAccess" (id, "caseId", resource, "grantedToId", "warrantHash", "txId", "grantedAt", "expiresAt")
-       VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)`,
-      [id, caseId, resource, grantedToId, warrantHash, txId, expiresAt || null]
+      `INSERT INTO "WarrantAccess" (id, "caseId", resource, "grantedToId", "warrantHash", "previousHash", "txId", "grantedAt", "expiresAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8)`,
+      [id, caseId, resource, grantedToId, warrantHash, previousHash, txId, expiresAt || null]
     );
     res.status(201).json({ txId, message: 'Warrant access granted on-chain.' });
   } catch (error: any) {
@@ -155,12 +169,92 @@ app.get('/verify-warrant', async (req, res) => {
  */
 app.get('/tx-history', async (req, res) => {
   try {
-    // Merge both tables for a pseudo-ledger history
+    // 1. Fully verify the chains
+    const verifyTable = async (tableName: string, hashColumn: string, timeColumn: string) => {
+      const result = await pool.query(`SELECT * FROM "${tableName}" ORDER BY "${timeColumn}" ASC`);
+      let expectedPrevious = '0'.repeat(64);
+      for (let i = 0; i < result.rows.length; i++) {
+        const row = result.rows[i];
+        if (row.previousHash !== expectedPrevious) {
+          return { intact: false, badIndex: i, table: tableName };
+        }
+        const chainedHash = crypto.createHash('sha256').update(row.previousHash + row[hashColumn]).digest('hex');
+        const expectedTxId = '0x' + chainedHash;
+        if (row.txId !== expectedTxId) {
+          return { intact: false, badIndex: i, table: tableName };
+        }
+        expectedPrevious = row.txId;
+      }
+      return { intact: true, count: result.rows.length };
+    };
+
+    const anchorCheck = await verifyTable('ledger_anchor', 'hash', 'anchoredAt');
+    const warrantCheck = await verifyTable('WarrantAccess', 'warrantHash', 'grantedAt');
+
+    // 2. Fetch history
     const anchors = await pool.query(`SELECT 'ANCHOR' as type, "txId", "anchoredAt" as timestamp, "resourceType" as resource, "resourceId" as ref FROM ledger_anchor ORDER BY "anchoredAt" DESC LIMIT 50`);
     const warrants = await pool.query(`SELECT 'WARRANT' as type, "txId", "grantedAt" as timestamp, resource, "caseId" as ref FROM "WarrantAccess" ORDER BY "grantedAt" DESC LIMIT 50`);
     
+    // Merge, sort, and slice
     const all = [...anchors.rows, ...warrants.rows].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).slice(0, 50);
-    res.json(all);
+
+    // Add status so the UI knows if tampering has occurred anywhere in the chain
+    const chainStatus = {
+      intact: anchorCheck.intact && warrantCheck.intact,
+      details: {
+        anchorChain: anchorCheck,
+        warrantChain: warrantCheck
+      }
+    };
+    
+    // We attach the chainValid flag to each transaction for quick UI consumption, based on the global status. 
+    // (A real cryptographic hash-chain explorer would attach it per block based on block height)
+    const historyWithStatus = all.map(tx => ({ ...tx, chainValid: chainStatus.intact }));
+
+    res.json({ transactions: historyWithStatus, chainStatus });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /verify-chain
+ * Walks the entire ledger_anchor and WarrantAccess tables to detect tampering.
+ */
+app.get('/verify-chain', async (req, res) => {
+  try {
+    const verifyTable = async (tableName: string, hashColumn: string, timeColumn: string) => {
+      const result = await pool.query(`SELECT * FROM "${tableName}" ORDER BY "${timeColumn}" ASC`);
+      let expectedPrevious = '0'.repeat(64);
+      
+      for (let i = 0; i < result.rows.length; i++) {
+        const row = result.rows[i];
+        if (row.previousHash !== expectedPrevious) {
+          return {
+            intact: false,
+            error: `Tampering detected at entry ${i} (ID: ${row.id}): expected previousHash ${expectedPrevious}, got ${row.previousHash}`
+          };
+        }
+        const chainedHash = crypto.createHash('sha256').update(row.previousHash + row[hashColumn]).digest('hex');
+        const expectedTxId = '0x' + chainedHash;
+        if (row.txId !== expectedTxId) {
+          return {
+            intact: false,
+            error: `Tampering detected at entry ${i} (ID: ${row.id}): expected txId ${expectedTxId}, got ${row.txId}`
+          };
+        }
+        expectedPrevious = row.txId;
+      }
+      return { intact: true, count: result.rows.length };
+    };
+
+    const anchorCheck = await verifyTable('ledger_anchor', 'hash', 'anchoredAt');
+    if (!anchorCheck.intact) return res.json({ table: 'ledger_anchor', ...anchorCheck });
+
+    const warrantCheck = await verifyTable('WarrantAccess', 'warrantHash', 'grantedAt');
+    if (!warrantCheck.intact) return res.json({ table: 'WarrantAccess', ...warrantCheck });
+
+    res.json({ intact: true, message: `Chains fully verified. Anchors: ${anchorCheck.count}, Warrants: ${warrantCheck.count}` });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

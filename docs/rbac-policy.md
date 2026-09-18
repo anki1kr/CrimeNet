@@ -16,5 +16,6 @@ Permissions are granted across two scopes:
 ## Enforcement Lifecycle
 1. **API Layer**: `requirePermission('resource', 'action')` intercepts the request. It extracts `req.params.caseId`, `req.body.caseId`, or `req.query.caseId` to determine the resource boundary.
 2. **Station Binding**: If the user has `scoped` access, the middleware validates that the `caseId` correlates directly to the user's `policeStationId`.
-3. **Escalation**: Highly sensitive operations (like `FACE_MATCH_QUERY` or `ENTITY_RESOLUTION`) require a valid blockchain-backed Warrant. The `requireWarrantAccess()` middleware dynamically steps in to ensure a cryptographically signed warrant exists on the ledger for the requested case before proceeding.
+3. **Escalation**: Highly sensitive operations (like `FACE_MATCH_QUERY` or `ENTITY_RESOLUTION`) require a valid hash-chain-backed Warrant. The `requireWarrantAccess()` middleware dynamically steps in to ensure a cryptographically signed warrant exists on the ledger for the requested case before proceeding.
 4. **Audit**: Every action passing the RBAC gate is asynchronously recorded to the immutable `auditLog`.
+

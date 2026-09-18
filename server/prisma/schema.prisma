@@ -702,7 +702,8 @@ model LedgerAnchor {
   resourceType String // e.g. "EvidenceFile", "AuditLog", "Graph"
   resourceId   String? // null for e.g. a full-graph snapshot anchor
   hash         String // sha256
-  txId         String // Fabric transaction id
+  previousHash String // The chained hash of the prior row
+  txId         String // The chainedHash (replaces Mock txId)
   anchoredAt   DateTime         @default(now())
 
   @@index([resourceType, resourceId])
@@ -725,7 +726,8 @@ model WarrantAccess {
   grantedToId String
   grantedTo   User            @relation(fields: [grantedToId], references: [id])
   warrantHash String
-  txId        String // GrantWarrantAccess chaincode tx id
+  previousHash String // The chained hash of the prior row
+  txId        String // The chainedHash (replaces Mock txId)
   grantedAt   DateTime        @default(now())
   expiresAt   DateTime?
 
