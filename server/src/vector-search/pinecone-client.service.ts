@@ -36,3 +36,9 @@ export async function queryFaceVector(
     includeMetadata: true,
   });
 }
+
+export async function fetchFaceVector(id: string) {
+  const index = getFaceIndex();
+  const result = await index.fetch([id] as any);
+  return result.records[id]?.values;
+}

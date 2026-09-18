@@ -1,5 +1,9 @@
-import { queryFaceVector } from './pinecone-client.service.js';
+import { queryFaceVector, fetchFaceVector as fetchFaceVectorPinecone } from './pinecone-client.service.js';
 import type { Role } from '../auth/rbac.policy.js';
+
+export async function fetchFaceVector(id: string) {
+  return fetchFaceVectorPinecone(id);
+}
 
 /**
  * Perform RBAC-scoped vector query against the face index.
