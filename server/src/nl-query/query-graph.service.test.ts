@@ -50,6 +50,11 @@ mock.module('./memory.service.js', () => ({
     addMessage: mock(() => Promise.resolve())
 }));
 
+// Mock graph-write-executor
+mock.module('./graph-write-executor.service.js', () => ({
+    executeGraphWriteProposal: mock(() => Promise.resolve({ success: true }))
+}));
+
 import { submitChatQuery, resumeChatQuery } from './query-graph.service.js';
 
 describe('query-graph write proposal', () => {
@@ -115,7 +120,7 @@ describe('query-graph write proposal', () => {
         expect('pendingApproval' in res).toBeTrue();
         expect((res as any).pendingApproval.proposalType).toBe('LinkPersonToPerson');
 
-        const resumeRes = await resumeChatQuery('thread-reject', 'reject');
+        const resumeRes = await resumeChatQuery('thread-reject', 'reject', { id: 'user-1', role: 'ADMIN' });
         
         expect(resumeRes.results[0].message).toContain('Write proposal rejected');
     });
@@ -139,8 +144,8 @@ describe('query-graph write proposal', () => {
         
         expect('pendingApproval' in res).toBeTrue();
 
-        const resumeRes = await resumeChatQuery('thread-approve', 'approve');
+        const resumeRes = await resumeChatQuery('thread-approve', 'approve', { id: 'user-1', role: 'ADMIN' });
         
-        expect(resumeRes.results[0].message).toContain('Write proposal approved');
+        expect(resumeRes.results[0].message).toContain('Write proposal executed successfully');
     });
 });

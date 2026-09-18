@@ -360,7 +360,7 @@ export async function submitChatQuery(
   }
   
   console.log('resumeChatQuery snapshot:', snapshot);
-  const currentState = snapshot.values as QueryGraphState;
+  const finalState = snapshot.values as QueryGraphState;
   
   if (finalState.cypherError) {
     throw new Error(`Failed to execute generated Cypher query. The question may be too complex or ambiguously worded. Previous error: ${finalState.cypherError}`);
