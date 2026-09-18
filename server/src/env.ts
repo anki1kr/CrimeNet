@@ -89,6 +89,11 @@ const envSchema = z.object({
   RAG_RERANK_ENABLED: z.coerce.boolean().default(true),
   RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
   RAG_RERANK_TOP_N: z.coerce.number().int().default(5),
+
+  // ── Hybrid Search ────────────────────────────────────────────────
+  PINECONE_HYBRID_INDEX_NAME: z.string().optional(),
+  RAG_HYBRID_SEARCH_ENABLED: z.coerce.boolean().default(false),
+  RAG_HYBRID_ALPHA: z.coerce.number().default(0.5),
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.

@@ -4,7 +4,7 @@
  * Wraps similarity search against the Pinecone index populated during ingestion.
  * Used for both direct semantic search and as RAG context for NLQ.
  */
-import { getVectorStore, pinecone } from '../lib/pinecone.js';
+import { getVectorStore, getHybridVectorStore, pinecone } from '../lib/pinecone.js';
 import { env } from '../env.js';
 
 export interface SemanticSearchResult {
@@ -26,7 +26,10 @@ export async function searchCaseNarrative(
   query: string,
   k: number = 5,
 ): Promise<SemanticSearchResult[]> {
-  const store = await getVectorStore(`case:${caseId}`);
+  const namespace = `case:${caseId}`;
+  const store = env.RAG_HYBRID_SEARCH_ENABLED 
+    ? await getHybridVectorStore(namespace)
+    : await getVectorStore(namespace);
   
   const fetchCount = env.RAG_RERANK_ENABLED ? Math.max(k * 4, 20) : k;
   let results = await store.similaritySearchWithScore(query, fetchCount);
@@ -42,11 +45,11 @@ export async function searchCaseNarrative(
         returnDocuments: false,
       });
 
-      const rerankedResults = [];
+      const rerankedResults: [any, number][] = [];
       for (const ranked of rerankResponse.data) {
         const original = results[ranked.index];
         if (original) {
-          rerankedResults.push([original[0], ranked.score] as const);
+          rerankedResults.push([original[0], ranked.score]);
         }
       }
       

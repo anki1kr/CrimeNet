@@ -40,7 +40,7 @@ describe('Narrative Vector Service', () => {
     const results = await searchCaseNarrative('case-1', 'query', 2);
     
     expect(results.length).toBe(2);
-    expect(results[0].text).toBe('doc1');
+    expect(results[0]?.text).toBe('doc1');
     expect(mockPineconeInference.rerank).not.toHaveBeenCalled();
     expect(mockSimilaritySearchWithScore).toHaveBeenCalledWith('query', 2);
   });
@@ -56,7 +56,7 @@ describe('Narrative Vector Service', () => {
       data: [
         { index: 1, score: 0.95 },
         { index: 0, score: 0.85 }
-      ]
+      ] as any
     });
 
     const results = await searchCaseNarrative('case-1', 'query', 2);
@@ -65,8 +65,8 @@ describe('Narrative Vector Service', () => {
     expect(mockPineconeInference.rerank).toHaveBeenCalled();
     
     expect(results.length).toBe(2);
-    expect(results[0].text).toBe('doc2'); // reranked first
-    expect(results[1].text).toBe('doc1');
+    expect(results[0]?.text).toBe('doc2'); // reranked first
+    expect(results[1]?.text).toBe('doc1');
   });
 
   it('falls back to top-k similarity search gracefully if reranking fails', async () => {
@@ -83,7 +83,7 @@ describe('Narrative Vector Service', () => {
     
     // Should fallback to original top 2
     expect(results.length).toBe(2);
-    expect(results[0].text).toBe('doc1');
-    expect(results[1].text).toBe('doc2');
+    expect(results[0]?.text).toBe('doc1');
+    expect(results[1]?.text).toBe('doc2');
   });
 });

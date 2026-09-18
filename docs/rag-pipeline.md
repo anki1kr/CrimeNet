@@ -68,3 +68,19 @@ The new agentic pipeline is gated behind the `RAG_PIPELINE_MODE` environment var
 - `RAG_PIPELINE_MODE=legacy`: Executes the original single-shot chain.
 
 **Legacy remains the safe default.** If the agentic path misbehaves or experiences upstream latency, this environment variable functions as an instant rollback mechanism. To revert to the single-shot chain, set `RAG_PIPELINE_MODE=legacy` and redeploy — no code change needed.
+
+## Opt-in Hybrid Search (Dense + Sparse)
+
+By default, retrieval relies entirely on dense embeddings (`text-embedding-3-small`). However, CrimeNet queries often contain exact keyword lookups (like phone numbers, specific names, or vehicle plates) where dense vectors sometimes fall short.
+
+To resolve this, the system supports an **opt-in Hybrid Search** mode combining dense vectors with sparse vectors (via Pinecone's hosted `pinecone-sparse-english-v0` model), fused natively by the Pinecone engine using a configurable alpha weight (`RAG_HYBRID_ALPHA`).
+
+**Why is it off by default?**
+Hybrid search requires a Pinecone index configured with the `dotproduct` metric. The default CrimeNet index uses `cosine` and Pinecone does not support changing an index's metric in-place. Enabling hybrid search requires creating a brand-new index and performing a complete data migration.
+
+**How to migrate and enable:**
+1. Create a new Pinecone index using the `dotproduct` metric.
+2. Set `PINECONE_HYBRID_INDEX_NAME=<new-index-name>` in your `.env`.
+3. Run the operator migration script to re-embed and upsert all existing case narratives:
+   `bun run scripts/reindex-hybrid.ts`
+4. Once the migration completes successfully, set `RAG_HYBRID_SEARCH_ENABLED=true` in your `.env` and restart the server.

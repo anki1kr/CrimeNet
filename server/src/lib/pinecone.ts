@@ -55,6 +55,105 @@ export async function getVectorStore(namespace: string): Promise<PineconeStore> 
   });
 }
 
+/**
+ * Returns a custom store wrapper that natively executes hybrid search
+ * (dense + sparse) against a separate dotproduct-metric Pinecone index.
+ */
+export async function getHybridVectorStore(namespace: string) {
+  if (!env.PINECONE_HYBRID_INDEX_NAME) {
+    throw new Error('PINECONE_HYBRID_INDEX_NAME is not set, cannot use hybrid search');
+  }
+  const pineconeIndex = pinecone.Index(env.PINECONE_HYBRID_INDEX_NAME);
+
+  return {
+    similaritySearchWithScore: async (query: string, k: number): Promise<[Document, number][]> => {
+      // 1. Generate dense vector
+      const [denseVector] = await embeddings.embedDocuments([query]);
+
+      // 2. Generate sparse vector
+      const sparseResult = await pinecone.inference.embed({
+        model: 'pinecone-sparse-english-v0',
+        inputs: [query],
+        parameters: { inputType: 'query', truncate: 'END' }
+      });
+      
+      const sparseData = sparseResult.data[0];
+      if (sparseData.vectorType !== 'sparse' || !sparseData.sparseValues || !sparseData.sparseIndices) {
+        throw new Error('Unexpected sparse vector shape from Pinecone Inference API');
+      }
+
+      // 3. Apply alpha for weighting
+      const alpha = env.RAG_HYBRID_ALPHA;
+      const scaledDense = denseVector.map((v: number) => v * alpha);
+      const scaledSparse = {
+        indices: sparseData.sparseIndices,
+        values: sparseData.sparseValues.map(v => v * (1 - alpha))
+      };
+
+      // 4. Query Pinecone
+      const queryResponse = await pineconeIndex.namespace(namespace).query({
+        vector: scaledDense,
+        sparseVector: scaledSparse,
+        topK: k,
+        includeMetadata: true
+      });
+
+      return (queryResponse.matches || []).map(match => {
+        const metadata = match.metadata || {};
+        const text = (metadata.text as string) || '';
+        
+        // Remove text from metadata to match LangChain Document interface if needed
+        const { text: _text, ...restMetadata } = metadata;
+
+        return [{ pageContent: text, metadata: restMetadata }, match.score ?? 0];
+      });
+    },
+
+    addDocuments: async (documents: Document[], options: { ids?: string[] }) => {
+      if (!options.ids || documents.length !== options.ids.length) {
+        throw new Error('Ids are required and must match the length of documents array');
+      }
+      
+      const texts = documents.map(d => d.pageContent);
+      
+      // 1. Generate dense vectors
+      const denseVectors = await embeddings.embedDocuments(texts);
+      
+      // 2. Generate sparse vectors
+      const sparseResult = await pinecone.inference.embed({
+        model: 'pinecone-sparse-english-v0',
+        inputs: texts,
+        parameters: { inputType: 'passage', truncate: 'END' }
+      });
+
+      const records = documents.map((doc, i) => {
+        const sparseData = sparseResult.data[i];
+        if (sparseData.vectorType !== 'sparse' || !sparseData.sparseValues || !sparseData.sparseIndices) {
+          throw new Error('Unexpected sparse vector shape for document');
+        }
+
+        return {
+          id: options.ids![i],
+          values: denseVectors[i],
+          sparseValues: {
+            indices: sparseData.sparseIndices,
+            values: sparseData.sparseValues
+          },
+          // Langchain convention: store pageContent in metadata.text
+          metadata: { ...doc.metadata, text: doc.pageContent }
+        };
+      });
+
+      // Upsert in batches of 100
+      const batchSize = 100;
+      for (let i = 0; i < records.length; i += batchSize) {
+        const batch = records.slice(i, i + batchSize);
+        await pineconeIndex.namespace(namespace).upsert(batch);
+      }
+    }
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Upsert helper
 // ---------------------------------------------------------------------------
