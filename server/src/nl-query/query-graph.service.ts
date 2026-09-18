@@ -9,8 +9,8 @@ import prisma from '../lib/db.js';
 
 export type WriteProposal = 
   | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
-  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: string; reasoning: string }
-  | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: string; reasoning: string }
+  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'CO_OCCURRED_WITH'; reasoning: string }
+  | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: 'Phone' | 'BankAccount' | 'Vehicle'; reasoning: string }
   | { type: 'ImportCsv'; evidenceFileId: string; format: 'CDR' | 'TRANSACTION'; summary: any; reasoning: string };
 
 export const WriteProposalSchema = z.union([
@@ -18,21 +18,21 @@ export const WriteProposalSchema = z.union([
     type: z.literal('LinkPersonToEvidence'),
     personId: z.string(),
     evidenceFileId: z.string(),
-    relationshipType: z.string(),
+    relationshipType: z.enum(['MENTIONED_IN', 'ASSOCIATED_WITH']),
     reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({
     type: z.literal('LinkPersonToPerson'),
     personAId: z.string(),
     personBId: z.string(),
-    relationshipType: z.string(),
+    relationshipType: z.enum(['ASSOCIATED_WITH', 'CO_OCCURRED_WITH']),
     reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({
     type: z.literal('LinkPersonToAsset'),
     personId: z.string(),
     assetId: z.string(),
-    assetType: z.string(),
+    assetType: z.enum(['Phone', 'BankAccount', 'Vehicle']),
     reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({

@@ -2,6 +2,9 @@ import neo4jDriver from '../graph/neo4j.client.js';
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import type { WriteProposal } from './query-graph.service.js';
+import { downloadFromR2 } from '../lib/r2.js';
+import { importCdrFile } from '../services/cdr-import.service.js';
+import { importTransactionFile } from '../services/transaction-import.service.js';
 
 async function validatePostgresCaseLinks(proposal: WriteProposal, caseId: string) {
     if (proposal.type === 'LinkPersonToEvidence') {
@@ -21,6 +24,12 @@ async function validatePostgresCaseLinks(proposal: WriteProposal, caseId: string
 }
 
 async function executeLinkPersonToEvidence(proposal: Extract<WriteProposal, { type: 'LinkPersonToEvidence' }>, approvedByUserId: string, caseId: string) {
+    // Defense-in-depth: Ensure relationshipType is a valid Cypher identifier to prevent injection
+    // even if Zod validation is bypassed or extended unsafely.
+    if (!/^[A-Z_]+$/.test(proposal.relationshipType)) {
+        throw new Error('Invalid relationship type format');
+    }
+
     const session = neo4jDriver.session();
     try {
         const result = await session.executeWrite(async (tx) => {
@@ -54,7 +63,7 @@ async function executeLinkPersonToEvidence(proposal: Extract<WriteProposal, { ty
 
         await logAuditAction({
             userId: approvedByUserId,
-            action: 'GRAPH_WRITE' as any,
+            action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
             metadata: { proposal, result: { relationshipType: proposal.relationshipType } },
@@ -67,6 +76,12 @@ async function executeLinkPersonToEvidence(proposal: Extract<WriteProposal, { ty
 }
 
 async function executeLinkPersonToPerson(proposal: Extract<WriteProposal, { type: 'LinkPersonToPerson' }>, approvedByUserId: string, caseId: string) {
+    // Defense-in-depth: Ensure relationshipType is a valid Cypher identifier to prevent injection
+    // even if Zod validation is bypassed or extended unsafely.
+    if (!/^[A-Z_]+$/.test(proposal.relationshipType)) {
+        throw new Error('Invalid relationship type format');
+    }
+
     const session = neo4jDriver.session();
     try {
         const result = await session.executeWrite(async (tx) => {
@@ -94,7 +109,7 @@ async function executeLinkPersonToPerson(proposal: Extract<WriteProposal, { type
 
         await logAuditAction({
             userId: approvedByUserId,
-            action: 'GRAPH_WRITE' as any,
+            action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
             metadata: { proposal, result: { relationshipType: proposal.relationshipType } },
@@ -107,6 +122,12 @@ async function executeLinkPersonToPerson(proposal: Extract<WriteProposal, { type
 }
 
 async function executeLinkPersonToAsset(proposal: Extract<WriteProposal, { type: 'LinkPersonToAsset' }>, approvedByUserId: string, caseId: string) {
+    // Defense-in-depth: Ensure assetType is a valid Cypher identifier to prevent injection
+    // even if Zod validation is bypassed or extended unsafely.
+    if (!/^[a-zA-Z0-9_]+$/.test(proposal.assetType)) {
+        throw new Error('Invalid asset type format');
+    }
+
     const session = neo4jDriver.session();
     try {
         const result = await session.executeWrite(async (tx) => {
@@ -134,7 +155,7 @@ async function executeLinkPersonToAsset(proposal: Extract<WriteProposal, { type:
 
         await logAuditAction({
             userId: approvedByUserId,
-            action: 'GRAPH_WRITE' as any,
+            action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
             metadata: { proposal, result: { relationshipType: 'OWNS' } },
@@ -155,9 +176,9 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
     let result;
     
     if (proposal.format === 'CDR') {
-        result = await importCdrFile(buffer, caseId, proposal.evidenceFileId, undefined, false);
+        result = await importCdrFile(buffer, caseId, proposal.evidenceFileId, undefined);
     } else {
-        result = await importTransactionFile(buffer, caseId, proposal.evidenceFileId, undefined, false);
+        result = await importTransactionFile(buffer, caseId, proposal.evidenceFileId, undefined);
     }
 
     await prisma.evidenceFile.update({
@@ -167,7 +188,7 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
     
     await logAuditAction({
         userId: approvedByUserId,
-        action: 'GRAPH_WRITE' as any,
+        action: 'GRAPH_WRITE',
         resourceType: 'case',
         resourceId: caseId,
         metadata: { proposal, result },

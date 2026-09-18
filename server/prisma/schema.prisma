@@ -749,6 +749,7 @@ enum AuditAction {
   NL_QUERY
   LOGIN
   WARRANT_ESCALATION
+  GRAPH_WRITE
 }
 
 // Loosely coupled by design (see file header) — resourceType/resourceId is

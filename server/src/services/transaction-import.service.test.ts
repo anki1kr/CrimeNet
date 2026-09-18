@@ -40,7 +40,7 @@ mock.module('../lib/db.js', () => ({
           }
         }
       };
-      return cb(tx);
+      return await cb(tx);
     }
   }
 }));

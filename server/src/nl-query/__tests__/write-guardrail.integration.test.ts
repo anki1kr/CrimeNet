@@ -134,7 +134,7 @@ describe('Write Guardrail Integration Tests', () => {
             type: 'LinkPersonToPerson',
             personAId: 'p1',
             personBId: 'p2',
-            relationshipType: 'KNOWS',
+            relationshipType: 'ASSOCIATED_WITH',
             reasoning: ''
         };
 

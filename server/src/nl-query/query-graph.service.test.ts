@@ -124,6 +124,7 @@ describe('query-graph write proposal', () => {
 
         const res = await submitChatQuery('case-1', 'user-1', 'Link them', 'thread-reject');
         
+        console.log('TEST DEBUG res.pendingApproval:', (res as any).pendingApproval);
         expect('pendingApproval' in res).toBeTrue();
         expect((res as any).pendingApproval.proposalType).toBe('LinkPersonToPerson');
 
@@ -154,5 +155,17 @@ describe('query-graph write proposal', () => {
         const resumeRes = await resumeChatQuery('thread-approve', 'approve', { id: 'user-1', role: 'ADMIN' });
         
         expect(resumeRes.results[0].message).toContain('Write proposal executed successfully');
+    });
+
+    it('rejects a proposal with a malformed relationshipType before reaching graph-write-executor', async () => {
+        const { WriteProposalSchema } = await import('./query-graph.service.js');
+        const result = WriteProposalSchema.safeParse({
+            type: 'LinkPersonToEvidence',
+            personId: 'p-1',
+            evidenceFileId: 'e-1',
+            relationshipType: 'HACK`CREATE',
+            reasoning: 'test'
+        });
+        expect(result.success).toBe(false);
     });
 });
