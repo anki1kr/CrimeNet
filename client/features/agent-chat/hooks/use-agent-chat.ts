@@ -22,6 +22,10 @@ export interface ChatMessage {
   isPendingApproval?: boolean;
   proposal?: WriteProposal;
   proposalType?: string;
+  resolvedNames?: Record<string, string>;
+  ragContextUsed?: boolean;
+  ragContext?: string[];
+  ragGrade?: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null;
 }
 
 export function useAgentChat(caseId: string) {
@@ -57,6 +61,7 @@ export function useAgentChat(caseId: string) {
             isPendingApproval: true,
             proposal: data.data.pendingApproval.proposal,
             proposalType: data.data.pendingApproval.proposalType,
+            resolvedNames: data.data.pendingApproval.resolvedNames,
           },
         ]);
         setIsAwaitingApproval(true);
@@ -68,6 +73,9 @@ export function useAgentChat(caseId: string) {
             id: crypto.randomUUID(),
             role: 'agent',
             content: `Found ${resultCount} result(s). ${data.data.cypher ? `\n\n\`\`\`cypher\n${data.data.cypher}\n\`\`\`` : ''}`,
+            ragContextUsed: data.data.ragContextUsed,
+            ragContext: data.data.ragContext,
+            ragGrade: data.data.ragGrade,
           },
         ]);
       }

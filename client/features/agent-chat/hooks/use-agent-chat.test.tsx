@@ -11,7 +11,6 @@ let mutationFnStore: any = {};
 
 mock.module('@tanstack/react-query', () => ({
   useMutation: (opts: any) => {
-    // If it looks like the resume mutation
     if (opts.mutationFn.toString().includes('resume')) {
         mutationFnStore.resume = opts.mutationFn;
     } else {
@@ -58,5 +57,27 @@ describe('useAgentChat Hook Logic', () => {
         expect(url).toMatch(/\/api\/nl-query\/chat\/[a-f0-9-]+\/resume/);
         expect(options.method).toBe('POST');
         expect(JSON.parse(options.body)).toEqual({ decision: 'approve' });
+    });
+    
+    it('sends correct payload to chat endpoint on send', async () => {
+        renderToString(<HookWrapper />);
+        
+        expect(mutationFnStore.chat).toBeDefined();
+
+        const fakeFile = new File([''], 'test.csv', { type: 'text/csv' });
+        await mutationFnStore.chat({ question: 'hello', file: fakeFile });
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        const args = mockFetch.mock.calls[0];
+        
+        const url = args[0] as string;
+        const options = args[1] as any;
+        
+        expect(url).toBe('/api/nl-query/chat');
+        expect(options.method).toBe('POST');
+        expect(options.body).toBeInstanceOf(FormData);
+        expect(options.body.get('question')).toBe('hello');
+        expect(options.body.get('file')).toBeInstanceOf(File);
+        expect(options.body.get('caseId')).toBe('case-1');
     });
 });

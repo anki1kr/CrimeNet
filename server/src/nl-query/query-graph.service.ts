@@ -241,11 +241,47 @@ async function validateProposal(state: QueryGraphState) {
 }
 
 async function proposeWrite(state: QueryGraphState) {
+  const proposal = state.proposal!;
+  let resolvedNames: Record<string, string> = {};
+
+  const fetchPersonName = async (id: string) => {
+    const p = await prisma.person.findUnique({ where: { id }, select: { fullName: true, aliases: true } });
+    if (!p) return 'Unknown Person';
+    if (p.fullName) return p.fullName;
+    if (p.aliases.length > 0) return p.aliases[0];
+    return 'Unknown Person';
+  };
+
+  if (proposal.type === 'LinkPersonToEvidence') {
+    resolvedNames[proposal.personId] = (await fetchPersonName(proposal.personId)) || 'Unknown Person';
+    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { r2ObjectKey: true } });
+    resolvedNames[proposal.evidenceFileId] = ef?.r2ObjectKey ? ef.r2ObjectKey.split('/').pop() || ef.r2ObjectKey : 'Unknown File';
+  } else if (proposal.type === 'LinkPersonToPerson') {
+    resolvedNames[proposal.personAId] = (await fetchPersonName(proposal.personAId)) || 'Unknown Person A';
+    resolvedNames[proposal.personBId] = (await fetchPersonName(proposal.personBId)) || 'Unknown Person B';
+  } else if (proposal.type === 'LinkPersonToAsset') {
+    resolvedNames[proposal.personId] = (await fetchPersonName(proposal.personId)) || 'Unknown Person';
+    if (proposal.assetType === 'Phone') {
+      const ph = await prisma.phone.findUnique({ where: { id: proposal.assetId }, select: { number: true } });
+      resolvedNames[proposal.assetId] = ph?.number || 'Unknown Phone';
+    } else if (proposal.assetType === 'BankAccount') {
+      const ba = await prisma.bankAccount.findUnique({ where: { id: proposal.assetId }, select: { accountNumber: true } });
+      resolvedNames[proposal.assetId] = ba?.accountNumber || 'Unknown Account';
+    } else if (proposal.assetType === 'Vehicle') {
+      const v = await prisma.vehicle.findUnique({ where: { id: proposal.assetId }, select: { plateNumber: true } });
+      resolvedNames[proposal.assetId] = v?.plateNumber || 'Unknown Vehicle';
+    }
+  } else if (proposal.type === 'ImportCsv') {
+    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { r2ObjectKey: true } });
+    resolvedNames[proposal.evidenceFileId] = ef?.r2ObjectKey ? ef.r2ObjectKey.split('/').pop() || ef.r2ObjectKey : 'Unknown File';
+  }
+
   const decision = interrupt({
-    proposalType: state.proposal!.type,
-    proposal: state.proposal,
-    reasoning: state.proposal!.reasoning,
-    affectedCaseId: state.caseId
+    proposalType: proposal.type,
+    proposal: proposal,
+    reasoning: proposal.reasoning,
+    affectedCaseId: state.caseId,
+    resolvedNames
   });
   
   if (decision === 'approve') {
@@ -413,7 +449,8 @@ export async function submitChatQuery(
     cypherAttempts: finalState.cypherAttempts,
     hypotheticalDocument: finalState.hypotheticalDocument,
     clarificationNeeded: finalState.clarificationNeeded,
-  };
+    mode: 'llm',
+  } as AgenticNlQueryResponse;
 }
 
 export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject', user: { id: string, role: string, policeStationId?: string }) {

@@ -72,16 +72,16 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
                     <p>The agent proposes a graph mutation:</p>
                     <div className="bg-white/50 p-2 rounded text-xs font-mono border">
                       {msg.proposal?.type === 'LinkPersonToEvidence' && (
-                        <>Link Person ({msg.proposal.personId}) to Evidence ({msg.proposal.evidenceFileId}) as {msg.proposal.relationshipType}</>
+                        <>Link <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.personId!] || 'Person'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.personId})</span> to <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.evidenceFileId!] || 'Evidence'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.evidenceFileId})</span> as {msg.proposal.relationshipType}</>
                       )}
                       {msg.proposal?.type === 'LinkPersonToPerson' && (
-                        <>Link Person A ({msg.proposal.personAId}) to Person B ({msg.proposal.personBId}) as {msg.proposal.relationshipType}</>
+                        <>Link <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.personAId!] || 'Person A'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.personAId})</span> to <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.personBId!] || 'Person B'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.personBId})</span> as {msg.proposal.relationshipType}</>
                       )}
                       {msg.proposal?.type === 'LinkPersonToAsset' && (
-                        <>Link Person ({msg.proposal.personId}) to Asset ({msg.proposal.assetId}) as OWNS</>
+                        <>Link <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.personId!] || 'Person'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.personId})</span> to <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.assetId!] || 'Asset'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.assetId})</span> as OWNS</>
                       )}
                       {msg.proposal?.type === 'ImportCsv' && (
-                        <>Import {msg.proposal.format} CSV Data from attached file</>
+                        <>Import {msg.proposal.format} CSV Data to <span className="font-semibold">{msg.resolvedNames?.[msg.proposal.evidenceFileId!] || 'Evidence'}</span> <span className="text-[10px] text-muted-foreground">({msg.proposal.evidenceFileId})</span></>
                       )}
                     </div>
                     <div>
@@ -109,14 +109,36 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
                   </CardFooter>
                 </Card>
               ) : (
-                <div 
-                  className={`max-w-[85%] p-3 rounded-lg text-sm ${
-                    msg.role === 'user' 
-                      ? 'bg-primary text-primary-foreground rounded-tr-none' 
-                      : 'bg-muted rounded-tl-none whitespace-pre-wrap'
-                  }`}
-                >
-                  {msg.content}
+                <div className="flex flex-col gap-1 max-w-[85%]">
+                  <div 
+                    className={`p-3 rounded-lg text-sm ${
+                      msg.role === 'user' 
+                        ? 'bg-primary text-primary-foreground rounded-tr-none' 
+                        : 'bg-muted rounded-tl-none whitespace-pre-wrap'
+                    }`}
+                  >
+                    {msg.content}
+                  </div>
+                  {msg.role === 'agent' && msg.ragContextUsed === true && msg.ragContext && msg.ragContext.length > 0 && (
+                    <details className="mt-1 text-xs border rounded bg-white overflow-hidden">
+                      <summary className="cursor-pointer p-2 font-medium text-muted-foreground hover:bg-muted/50 transition-colors">
+                        Sources ({msg.ragContext.length})
+                      </summary>
+                      <div className="p-2 pt-0 space-y-2 border-t bg-muted/10">
+                        {msg.ragContext.map((ctx, i) => (
+                          <div key={i} className="text-muted-foreground p-2 bg-white border rounded">
+                            {ctx}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  {msg.role === 'agent' && msg.ragContextUsed === false && (
+                    <div className="mt-1 text-xs border border-orange-200 bg-orange-50/50 text-orange-700 rounded p-2 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>No supporting case narrative found for this answer</span>
+                    </div>
+                  )}
                 </div>
               )}
               
