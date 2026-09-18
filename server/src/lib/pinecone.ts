@@ -20,8 +20,8 @@ import { env } from '../env.js';
 export const pinecone = new PineconeClient();
 
 /**
- * OpenAI embeddings using `text-embedding-3-large`.
- * Produces 3072-dim vectors — make sure your Pinecone index dimension matches.
+ * OpenAI embeddings using `text-embedding-3-small`.
+ * Produces 1536-dim vectors — make sure your Pinecone index dimension matches.
  */
 export const embeddings = new OpenAIEmbeddings({
   model: 'text-embedding-3-small',

@@ -58,7 +58,7 @@ export async function executeFallbackQuery(caseId: string, question: string): Pr
     // We fetch all case persons to do a quick fuzzy match in memory since it's a fallback
     const casePersons = await prisma.person.findMany({
       where: {
-        cases: {
+        caseLinks: {
           some: { caseId }
         }
       }
@@ -77,10 +77,10 @@ export async function executeFallbackQuery(caseId: string, question: string): Pr
     }
 
     if (bestMatch && bestScore > 0.6) {
-      // Execute a parameterized Cypher template using the resolved Person ID
-      const cypher = `MATCH (p:Person {id: "${bestMatch.id}"})-[r]-(neighbor) RETURN type(r) AS relType, neighbor LIMIT 50`;
+      // Execute a safely parameterized Cypher template using the resolved Person ID
+      const cypher = `MATCH (p:Person {id: $personId})-[r]-(neighbor) RETURN type(r) AS relType, neighbor LIMIT 50`;
       
-      const results = await executeNeo4jCypher(cypher);
+      const results = await executeNeo4jCypher(cypher, { personId: bestMatch.id });
       
       return {
         cypher,

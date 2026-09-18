@@ -34,7 +34,10 @@ jobs:
       - name: Generate Prisma client
         run: bunx prisma generate
         
-      - name: Build server (typecheck via build)
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Build server
         run: bun run build
         
       - name: Run unit tests
