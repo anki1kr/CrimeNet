@@ -37,8 +37,8 @@ describe('Fallback Query Service', () => {
 
   it('handles 1-hop connection query', async () => {
     const res = await executeFallbackQuery('case-1', 'who is connected to rahul sharma');
-    expect(res.cypher).toContain('MATCH (p:Person {id: "p2"})-[r]-(neighbor)');
-    expect(res.ragContext[0]).toContain('LLM Unavailable');
+    expect(res.cypher).toContain('MATCH (p:Person {id: $personId})-[r]-(neighbor)');
+    expect(res.ragContext[0]).toContain('rahul sharma');
   });
 
   it('throws an error for unrecognized queries', async () => {

@@ -86,6 +86,9 @@ const envSchema = z.object({
   // ── mem0 (conversational memory for nl-query) ───────────────────
   MEM0_API_KEY: z.string().min(1, 'MEM0_API_KEY is required'),
   MEM0_HOST: z.string().url().optional(),
+  RAG_RERANK_ENABLED: z.coerce.boolean().default(true),
+  RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
+  RAG_RERANK_TOP_N: z.coerce.number().int().default(5),
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.

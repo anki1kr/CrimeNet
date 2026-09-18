@@ -4,7 +4,8 @@
  * Wraps similarity search against the Pinecone index populated during ingestion.
  * Used for both direct semantic search and as RAG context for NLQ.
  */
-import { getVectorStore } from '../lib/pinecone.js';
+import { getVectorStore, pinecone } from '../lib/pinecone.js';
+import { env } from '../env.js';
 
 export interface SemanticSearchResult {
   text: string;
@@ -27,9 +28,36 @@ export async function searchCaseNarrative(
 ): Promise<SemanticSearchResult[]> {
   const store = await getVectorStore(`case:${caseId}`);
   
-  // similaritySearchWithScore returns [Document, number][]
-  const results = await store.similaritySearchWithScore(query, k);
+  const fetchCount = env.RAG_RERANK_ENABLED ? Math.max(k * 4, 20) : k;
+  let results = await store.similaritySearchWithScore(query, fetchCount);
   
+  if (env.RAG_RERANK_ENABLED && results.length > 0) {
+    try {
+      const documents = results.map(([doc, _]) => doc.pageContent);
+      const rerankResponse = await pinecone.inference.rerank({
+        model: env.RAG_RERANK_MODEL,
+        query,
+        documents,
+        topN: env.RAG_RERANK_TOP_N,
+        returnDocuments: false,
+      });
+
+      const rerankedResults = [];
+      for (const ranked of rerankResponse.data) {
+        const original = results[ranked.index];
+        if (original) {
+          rerankedResults.push([original[0], ranked.score] as const);
+        }
+      }
+      
+      results = rerankedResults;
+    } catch (error) {
+      console.warn(`[narrative-vector] Reranking failed for query "${query}":`, error);
+      // Fallback to top-k of original results
+      results = results.slice(0, k);
+    }
+  }
+
   return results.map(([doc, score]) => ({
     text: doc.pageContent,
     metadata: doc.metadata,

@@ -50,6 +50,7 @@ export async function retrieveWithHyde(
   k?: number
 ): Promise<{ hypotheticalDocument: string; results: SemanticSearchResult[] }> {
   const hypotheticalDocument = await generateHypotheticalDocument(question);
+  // Note: HyDE's retrieval is automatically reranked via the underlying searchCaseNarrative call
   const results = await searchCaseNarrative(caseId, hypotheticalDocument, k);
   
   return {
