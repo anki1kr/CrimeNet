@@ -9,7 +9,7 @@ const LEDGER_URL = 'http://127.0.0.1:3002';
 export async function anchorHashOnLedger(resourceType: string, resourceId: string, hash: string, anchorType = 'EVIDENCE'): Promise<string> {
   const res = await fetch(`${LEDGER_URL}/anchor-hash`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
     body: JSON.stringify({ resourceType, resourceId, hash, anchorType }),
   });
   
@@ -24,7 +24,7 @@ export async function anchorHashOnLedger(resourceType: string, resourceId: strin
 export async function verifyHashOnLedger(resourceType: string, resourceId: string, hash: string): Promise<boolean> {
   const res = await fetch(`${LEDGER_URL}/verify-hash`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
     body: JSON.stringify({ resourceType, resourceId, hash }),
   });
   
@@ -40,7 +40,7 @@ export async function verifyHashOnLedger(resourceType: string, resourceId: strin
 export async function grantWarrantOnLedger(caseId: string, resource: string, grantedToId: string, warrantHash: string, expiresAt?: Date): Promise<string> {
   const res = await fetch(`${LEDGER_URL}/grant-access`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
     body: JSON.stringify({ caseId, resource, grantedToId, warrantHash, expiresAt: expiresAt?.toISOString() }),
   });
   
@@ -54,7 +54,9 @@ export async function grantWarrantOnLedger(caseId: string, resource: string, gra
 
 export async function verifyWarrantOnLedger(caseId: string, resource: string, userId: string): Promise<boolean> {
   const params = new URLSearchParams({ caseId, resource, userId });
-  const res = await fetch(`${LEDGER_URL}/verify-warrant?${params.toString()}`);
+  const res = await fetch(`${LEDGER_URL}/verify-warrant?${params.toString()}`, {
+    headers: { 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
+  });
   
   if (!res.ok) {
     throw new Error(`Ledger verify warrant failed: ${await res.text()}`);

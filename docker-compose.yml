@@ -66,16 +66,15 @@ services:
       retries: 5
   
   ledger-service:
-    image: oven/bun:1
+    build:
+      context: ./ledger-service
     container_name: crimenet-ledger
-    working_dir: /app
-    volumes:
-      - ./ledger-service:/app
-    command: bun run index.ts
     ports:
       - "3002:3002"
     environment:
       - DATABASE_URL=postgresql://postgres:password@postgres:5432/crimenet
+      - INTERNAL_SERVICE_KEY=dev-internal-service-key-123
+      - ALLOWED_ORIGIN=http://server:4000
     depends_on:
       postgres:
         condition: service_healthy

@@ -14,7 +14,9 @@ const LEDGER_URL = 'http://127.0.0.1:3002';
 ledgerRouter.get(
   '/tx-history',
   asyncHandler(async (req, res) => {
-    const response = await fetch(`${LEDGER_URL}/tx-history`);
+    const response = await fetch(`${LEDGER_URL}/tx-history`, {
+      headers: { 'x-internal-service-key': env.INTERNAL_SERVICE_KEY }
+    });
     if (!response.ok) {
       throw new Error('Failed to fetch ledger tx history');
     }
@@ -29,7 +31,7 @@ ledgerRouter.post(
     const { resourceType, resourceId, hash } = req.body;
     const response = await fetch(`${LEDGER_URL}/verify-hash`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
       body: JSON.stringify({ resourceType, resourceId, hash }),
     });
     const data = await response.json();

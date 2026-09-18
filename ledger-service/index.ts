@@ -5,12 +5,25 @@ import dotenv from 'dotenv';
 import path from 'path';
 import crypto from 'crypto';
 
-// Load the main server's .env to grab the DATABASE_URL
-dotenv.config({ path: path.join(__dirname, '../server/.env') });
+// Load local .env
+dotenv.config();
+
+const INTERNAL_SERVICE_KEY = process.env.INTERNAL_SERVICE_KEY;
+if (!INTERNAL_SERVICE_KEY) {
+  throw new Error("INTERNAL_SERVICE_KEY environment variable is required");
+}
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:4000' }));
 app.use(express.json());
+
+app.use((req, res, next) => {
+  const key = req.headers['x-internal-service-key'];
+  if (key !== INTERNAL_SERVICE_KEY) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid internal service key' });
+  }
+  next();
+});
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
