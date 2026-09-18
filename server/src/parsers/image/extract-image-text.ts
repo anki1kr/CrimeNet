@@ -118,6 +118,8 @@ async function runVisionAnalysis(
 // Public API
 // ---------------------------------------------------------------------------
 
+import { env } from '../../env.js';
+
 /**
  * Extract text and face-detection metadata from an image buffer.
  *
@@ -128,9 +130,31 @@ export async function extractImageText(
   buffer: Buffer,
   mimeType: 'image/jpeg' | 'image/png',
 ): Promise<ImageExtractionResult> {
+  let ocrBuffer = buffer;
+
+  if (env.DOCUMENT_ENHANCEMENT_SERVICE_URL) {
+    try {
+      const formData = new FormData();
+      formData.append('file', new Blob([buffer as any], { type: mimeType }), 'image.img');
+      const res = await fetch(`${env.DOCUMENT_ENHANCEMENT_SERVICE_URL}/enhance-image`, {
+        method: 'POST',
+        headers: { 'INTERNAL_SERVICE_KEY': env.INTERNAL_SERVICE_KEY },
+        body: formData
+      });
+      if (res.ok) {
+        ocrBuffer = Buffer.from(await res.arrayBuffer());
+      } else {
+        console.warn(`Image enhancement failed: ${res.status} ${res.statusText}`);
+      }
+    } catch (err) {
+      console.warn(`Image enhancement error: ${err}`);
+    }
+  }
+
   // Run both passes concurrently — they are independent.
+  // Use ocrBuffer for OCR, but the original buffer for Vision so we don't drop color/details.
   const [ocrText, vision] = await Promise.all([
-    runOcr(buffer),
+    runOcr(ocrBuffer),
     runVisionAnalysis(buffer, mimeType),
   ]);
 

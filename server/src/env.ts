@@ -38,7 +38,10 @@ const envSchema = z.object({
   // ── Face Recognition Service ──
   FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),
 
-  // ── NER Service ──
+  // 📸 Document Enhancement Service 📸
+  DOCUMENT_ENHANCEMENT_SERVICE_URL: z.string().url().default('http://localhost:8002'),
+
+  // 🕵️‍♂️ NER Service 🕵️‍♂️
   NER_SERVICE_URL: z.string().url().default('http://localhost:8000'),
 
   // ── Internal Service Auth ──

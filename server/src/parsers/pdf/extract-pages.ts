@@ -9,6 +9,7 @@
 
 import { PDFParse } from 'pdf-parse';
 import type { PageText } from '../types.ts';
+import { env } from '../../env.js';
 
 // ---------------------------------------------------------------------------
 // Internal types that mirror the pdf-parse v2 getText() return shape
@@ -44,8 +45,33 @@ interface PdfTextResult {
 export async function extractPages(buffer: Buffer): Promise<PageText[]> {
   // PDFParse v2 accepts an options object; passing `data` as a Buffer via
   // the `url` property (which accepts a Uint8Array/Buffer in pdfjs-dist).
-  const parser = new PDFParse({ data: buffer });
-  const result = (await parser.getText()) as PdfTextResult;
+  let parser = new PDFParse({ data: buffer });
+  let result = (await parser.getText()) as PdfTextResult;
+
+  let hasBlank = result.pages.some(p => p.text.trim().length === 0);
+
+  if (hasBlank && env.DOCUMENT_ENHANCEMENT_SERVICE_URL) {
+    console.warn('PDF has blank pages (likely scanned), attempting full PDF OCR fallback via ocrmypdf...');
+    try {
+      const formData = new FormData();
+      formData.append('file', new Blob([buffer as any], { type: 'application/pdf' }), 'doc.pdf');
+      const res = await fetch(`${env.DOCUMENT_ENHANCEMENT_SERVICE_URL}/ocr-pdf`, {
+        method: 'POST',
+        headers: { 'INTERNAL_SERVICE_KEY': env.INTERNAL_SERVICE_KEY },
+        body: formData
+      });
+      if (res.ok) {
+        const ocrBuffer = Buffer.from(await res.arrayBuffer());
+        parser = new PDFParse({ data: ocrBuffer });
+        result = (await parser.getText()) as PdfTextResult;
+        console.warn('OCR fallback succeeded.');
+      } else {
+        console.warn(`OCR fallback failed: ${res.status} ${res.statusText}`);
+      }
+    } catch (err) {
+      console.warn(`OCR fallback error: ${err}`);
+    }
+  }
 
   const totalPages = result.total;
   const pages: PageText[] = [];
