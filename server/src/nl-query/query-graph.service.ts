@@ -2,7 +2,7 @@ import { StateGraph, END, START, Annotation, MemorySaver, interrupt, Command } f
 import type { SemanticSearchResult } from '../vector-search/narrative-vector.service.js';
 import { getRecentMessages, getRelevantLongTermMemories, addMessage } from './memory.service.js';
 import { retrieveWithCorrection } from './corrective-rag.service.js';
-import { GRAPH_SCHEMA, executeNeo4jCypher, type NlQueryResponse } from './cypher-generator.service.js';
+import { GRAPH_SCHEMA, executeNeo4jCypher, resolveMentionsInCase, type NlQueryResponse } from './cypher-generator.service.js';
 import { runTextLlm, runStructuredLlm } from '../lib/llm-harness.js';
 import { z } from 'zod';
 import prisma from '../lib/db.js';
@@ -59,6 +59,8 @@ export const QueryGraphAnnotation = Annotation.Root({
   ragGrade: Annotation<'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null>(),
   ragContextUsed: Annotation<boolean>(),
   hypotheticalDocument: Annotation<string | null>(),
+  clarificationNeeded: Annotation<string | null>(),
+  cypherParams: Annotation<Record<string, unknown> | null>(),
   cypher: Annotation<string | null>(),
   cypherError: Annotation<string | null>(),
   cypherAttempts: Annotation<number>(),
@@ -103,6 +105,7 @@ RULES:
 3. Limit the results to 50 using LIMIT 50.
 4. Ensure the query is read-only (MATCH and RETURN only). Never generate write clauses (CREATE, MERGE, SET, DELETE).
 5. If there is a PREVIOUS ERROR provided above, ensure you fix the mistake in your new query.
+6. You MUST include $caseId in your MATCH clauses to restrict edges/nodes to the target case. E.g., MATCH (p:Person)-[r]->(other) WHERE r.caseId = $caseId. Your query will be rejected if it lacks $caseId. Target Case ID: {caseId}
 
 Investigator's Question:
 {question}
@@ -149,6 +152,22 @@ async function retrieve(state: QueryGraphState) {
 }
 
 async function generateCypher(state: QueryGraphState) {
+  const { resolved, clarificationNeeded } = await resolveMentionsInCase(state.question, state.caseId);
+  if (clarificationNeeded) {
+    return { clarificationNeeded, cypher: '', cypherError: null, cypherParams: { caseId: state.caseId } };
+  }
+
+  const cypherParams: Record<string, any> = { caseId: state.caseId };
+  let paramInstructions = '';
+  if (resolved.length > 0) {
+    paramInstructions = '\nUse the following Neo4j query parameters for entity resolution (DO NOT use CONTAINS for these names):\n';
+    resolved.forEach((res, idx) => {
+      const pName = `personId_${idx}`;
+      cypherParams[pName] = res.personId;
+      paramInstructions += `- For "${res.mention}", use $${pName} (e.g. MATCH (p:Person {id: $${pName}}))\n`;
+    });
+  }
+
   const ragContextText = state.ragContextUsed 
     ? state.ragContext.map((r, i) => `[Doc ${i + 1}] ${r.text}`).join('\n\n')
     : 'No relevant unstructured text found (or context was deemed incorrect and discarded).';
@@ -169,18 +188,19 @@ async function generateCypher(state: QueryGraphState) {
     prompt: AGENTIC_CYPHER_PROMPT,
     input: {
       schema: GRAPH_SCHEMA,
-      context: ragContextText,
+      context: ragContextText + paramInstructions,
       longTermMemories: longTermMemoriesText,
       recentMessages: recentMessagesText,
       cypherError: cypherErrorText,
       question: state.question,
+      caseId: state.caseId,
     },
     context: 'cypher-generation',
   });
 
   cypher = cypher.replace(/^```(cypher)?/im, '').replace(/```$/m, '').trim();
 
-  return { cypher, cypherError: null };
+  return { cypher, cypherError: null, cypherParams };
 }
 
 async function executeCypher(state: QueryGraphState) {
@@ -188,7 +208,7 @@ async function executeCypher(state: QueryGraphState) {
     return { cypherError: 'No Cypher query generated', cypherAttempts: state.cypherAttempts + 1 };
   }
   try {
-    const results = await executeNeo4jCypher(state.cypher);
+    const results = await executeNeo4jCypher(state.cypher, state.cypherParams ?? { caseId: state.caseId });
     return { results, cypherError: null, cypherAttempts: state.cypherAttempts + 1 };
   } catch (error: any) {
     return { cypherError: error.message || String(error), cypherAttempts: state.cypherAttempts + 1 };
@@ -277,6 +297,11 @@ function shouldRetryCypher(state: QueryGraphState) {
 // TODO: This uses MemorySaver for now. Needs a durable Postgres-backed checkpointer
 // (e.g. @langchain/langgraph-checkpoint-postgres) before real production deployment
 // since MemorySaver loses pending approvals on restart.
+function routeGenerateCypher(state: QueryGraphState) {
+  if (state.clarificationNeeded) return END;
+  return 'executeCypher';
+}
+
 const checkpointer = new MemorySaver();
 
 const workflow = new StateGraph(QueryGraphAnnotation)
@@ -296,7 +321,10 @@ const workflow = new StateGraph(QueryGraphAnnotation)
     'validateProposal': 'validateProposal'
   })
   .addEdge('retrieve', 'generateCypher')
-  .addEdge('generateCypher', 'executeCypher')
+  .addConditionalEdges('generateCypher', routeGenerateCypher, {
+    'executeCypher': 'executeCypher',
+    [END]: END
+  })
   .addConditionalEdges('executeCypher', shouldRetryCypher, {
     'generateCypher': 'generateCypher',
     [END]: END,
@@ -346,6 +374,8 @@ export async function submitChatQuery(
     ragGrade: null,
     ragContext: [],
     hypotheticalDocument: null,
+    clarificationNeeded: null,
+    cypherParams: null,
     intent: null,
     proposal: null,
     proposalStatus: null,
@@ -367,7 +397,11 @@ export async function submitChatQuery(
   }
 
   await addMessage(caseId, userId, 'user', question);
-  await addMessage(caseId, userId, 'assistant', `Returned ${finalState.results.length} result(s).`);
+  if (finalState.clarificationNeeded) {
+    await addMessage(caseId, userId, 'assistant', finalState.clarificationNeeded);
+  } else {
+    await addMessage(caseId, userId, 'assistant', `Returned ${finalState.results.length} result(s).`);
+  }
 
   return {
     threadId,
@@ -378,6 +412,7 @@ export async function submitChatQuery(
     ragContextUsed: finalState.ragContextUsed,
     cypherAttempts: finalState.cypherAttempts,
     hypotheticalDocument: finalState.hypotheticalDocument,
+    clarificationNeeded: finalState.clarificationNeeded,
   };
 }
 

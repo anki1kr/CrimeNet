@@ -28,9 +28,11 @@ mock.module('../lib/llm-harness.js', () => ({
 }));
 
 // Mock neo4j cypher executor
+export const mockExecuteNeo4jCypher = mock(() => Promise.resolve([{ id: 1 }]));
 mock.module('./cypher-generator.service.js', () => ({
     GRAPH_SCHEMA: 'nodes edges',
-    executeNeo4jCypher: mock(() => Promise.resolve([{ id: 1 }]))
+    executeNeo4jCypher: mockExecuteNeo4jCypher,
+    resolveMentionsInCase: mock(() => Promise.resolve({ resolved: [] }))
 }));
 
 // Mock corrective-rag
@@ -63,6 +65,7 @@ describe('query-graph write proposal', () => {
         mockRunTextLlm.mockClear();
         mockPrisma.person.findUnique.mockClear();
         mockPrisma.evidenceFile.findUnique.mockClear();
+        mockExecuteNeo4jCypher.mockClear();
     });
 
     it('processes a read question normally without triggering write-proposal node', async () => {
@@ -72,6 +75,10 @@ describe('query-graph write proposal', () => {
         
         expect('pendingApproval' in res).toBeFalse();
         expect(res.results).toEqual([{ id: 1 }]);
+        expect(mockExecuteNeo4jCypher).toHaveBeenCalledWith(
+            'MATCH (n) RETURN n',
+            expect.objectContaining({ caseId: 'case-1' })
+        );
     });
 
     it('rejects a proposal referencing a non-existent Person ID before reaching interrupt', async () => {
