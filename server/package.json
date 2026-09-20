@@ -57,6 +57,7 @@
     "build": "bun build ./src/app.ts --outdir ./dist --target bun",
     "start": "bun run build && bun ./dist/app.js",
     "test": "bun test --isolate",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:size": "bun scripts/check-file-size.ts"
   }
 }

@@ -34,6 +34,9 @@ jobs:
       - name: Generate Prisma client
         run: bunx prisma generate
         
+      - name: Check file sizes
+        run: bun run check:size
+
       - name: Typecheck
         run: bun run typecheck
 
