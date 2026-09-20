@@ -1,21 +1,11 @@
-/**
- * Evidence routes — all endpoints under `/api/evidence`.
- *
- * Pattern rules (read PATTERNS.md for the full guide):
- *  - `asyncHandler` is applied HERE, not in controllers.
- *  - Controllers are plain `async` functions — no Express boilerplate.
- *  - Middleware (requireAuth, uploadSingleFile) is applied per-route.
- *  - Validation schemas live in `src/validations/evidence.validation.ts`.
- *
- * To add a new endpoint:
- *  1. Export a plain async handler from `evidence.controller.ts`.
- *  2. Add the route below with `asyncHandler(handler)`.
+﻿/**
+ * Evidence routes — all endpoints under /api/evidence.
+ * P04: evidence:upload permission + case-level access check.
  */
-
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
-import { requirePermission } from '../auth/rbac.middleware.js';
+import { requirePermission, requireWarrant } from '../auth/rbac.middleware.js';
 import { uploadSingleFile } from '../middleware/upload.middleware.js';
 import { uploadEvidence } from '../controllers/evidence.controller.js';
 import rateLimit from 'express-rate-limit';
@@ -28,18 +18,22 @@ const uploadLimiter = rateLimit({
   message: 'Too many evidence uploads from this IP, please try again later.',
 });
 
-// All evidence endpoints require authentication
 evidenceRouter.use(requireAuth);
 
 /**
  * POST /api/evidence/upload
- * Requires `case: write` permission.
- * Uploads a file, hashes it, and fires an Inngest background job.
+ * evidence:upload permission; caseId from body drives case-access check.
+ * Warrant is also checked (faceMatch/entityResolution/bulkFinancial warrant gate
+ * is now on those specific routes — evidence upload uses its own resource gate).
  */
 evidenceRouter.post(
   '/upload',
   uploadLimiter,
-  requirePermission('case', 'write'),
+  requirePermission('evidence', 'upload', {
+    caseResolver: (req) => Promise.resolve(
+      typeof req.body?.caseId === 'string' ? req.body.caseId : undefined
+    ),
+  }),
   uploadSingleFile,
   asyncHandler(uploadEvidence),
 );

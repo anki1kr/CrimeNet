@@ -1,95 +1,99 @@
 /**
- * RBAC middleware — `requirePermission(resource, action)` factory.
+ * RBAC middleware — action-aware `requirePermission(resource, action)` factory.
  *
- * Usage in route files (not controllers — asyncHandler is in the route):
- *
- *   ```ts
- *   import { requirePermission } from '../auth/rbac.middleware.js';
- *
- *   router.get(
- *     '/cases',
- *     requireAuth,
- *     requirePermission('case', 'read'),
- *     asyncHandler(listCases),
- *   );
- *   ```
- *
- * requireAuth must run before requirePermission so req.session is populated.
- * requirePermission reads `req.session.user.role` — the field set by
- * Better Auth via additionalFields (auth.ts) and stamped by the invite-only
- * hook at first sign-in.
+ * P04 changes:
+ * - Checks the specific (resource, action) pair — not just resource presence.
+ * - Optional `caseResolver` option derives caseId from the TARGET resource
+ *   (not from req.body.caseId, which is untrusted when a resource id is present).
+ * - Warrant gate moved to requireWarrant() helper; no longer embedded here.
  */
 
 import type { NextFunction, Request, Response } from 'express';
-import { RBAC_POLICY, Role } from './rbac.policy.js';
-import type { Resource } from './rbac.policy.js';
+import { hasPermission, Role } from './policy/index.js';
+import type { Resource, Action } from './policy/types.js';
 import { AppError } from '../types/app-error.js';
-import { requireWarrantAccess } from '../ledger/warrant-verification.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { requireCaseAccess } from './case-access.service.js';
+import type { CaseUser } from './case-access.service.js';
+
+export type CaseResolver = (req: Request) => Promise<string | null | undefined>;
+
+export interface RequirePermissionOptions {
+  /** If provided, the resolved caseId will be access-checked against the caller. */
+  caseResolver?: CaseResolver;
+}
+
+function extractUser(req: Request): { userId: string; role: Role } {
+  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
+  const userRole = sessionUser?.['role'] as string | undefined | null;
+  const userId   = sessionUser?.['id']   as string | undefined;
+
+  if (!userRole || !userId) {
+    throw AppError.forbidden(403, 'Your account has no role assigned. Contact your admin.');
+  }
+  if (!Object.values(Role).includes(userRole as Role)) {
+    throw AppError.forbidden(403, `Unknown role "${userRole}".`);
+  }
+  return { userId, role: userRole as Role };
+}
 
 /**
- * Returns an Express middleware that enforces the RBAC_POLICY for the given
- * resource. The `action` parameter currently disambiguates read vs. write in
- * error messages; per-action rows can be added to RBAC_POLICY if needed.
- *
- * @param resource - The resource type being accessed (e.g. "case", "faceMatch")
- * @param action   - "read" or "write" (informational for now; used in error messages)
+ * Middleware factory. Checks (resource, action) permission.
+ * If opts.caseResolver is provided, additionally calls resolveCaseAccess().
  */
-export function requirePermission(resource: Resource, action: 'read' | 'write') {
-  return asyncHandler(async (
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ) => {
-    // `role` is an additionalField on the Better Auth User table (auth.ts §user.additionalFields).
-    // Better Auth's inferred base Session.user type doesn't include additionalFields,
-    // so we read it via a record cast — the value is guaranteed to be there for
-    // any user that passed through the invite-only hook.
-    const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-    const userRole = sessionUser?.['role'] as string | undefined | null;
-    const userId = sessionUser?.['id'] as string | undefined;
+export function requirePermission(
+  resource: Resource,
+  action: Action,
+  opts: RequirePermissionOptions = {},
+) {
+  const mw = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const { userId, role } = extractUser(req);
 
-    if (!userRole || !userId) {
-      // Session exists (requireAuth passed) but role is unset — should only
-      // happen for users that pre-date the additionalFields migration.
+    if (!hasPermission(role, resource, action)) {
       throw AppError.forbidden(
         403,
-        'Your account has no role assigned. Contact your admin.',
+        `Role "${role}" does not have "${action}" access to "${resource}".`,
       );
     }
 
-    // Validate the stored role string is one of our known Role values.
-    if (!Object.values(Role).includes(userRole as Role)) {
-      throw AppError.forbidden(403, `Unknown role "${userRole}".`);
-    }
-
-    const role = userRole as Role;
-    const caps = RBAC_POLICY[role];
-    const scopes = caps[resource];
-
-    if (!scopes || scopes.length === 0) {
-      throw AppError.forbidden(
-        403,
-        `Role "${role}" does not have ${action} access to "${resource}".`,
-      );
-    }
-
-    // SMART CONTRACT ESCALATION GATE
-    // Enforce ledger-based warrant checks for highly sensitive resources
-    const WARRANTS_REQUIRED = ['faceMatch', 'entityResolution', 'bulkFinancial'];
-    if (WARRANTS_REQUIRED.includes(resource)) {
-      // Find caseId in params, body, or query
-      const caseId = req.params.caseId || req.body?.caseId || req.query.caseId;
-      if (!caseId) {
-        throw AppError.badRequest(400, `A valid caseId is required in the request to verify blockchain warrants for ${resource}.`);
+    // Case-level access check when a resolver is provided
+    if (opts.caseResolver) {
+      const caseId = await opts.caseResolver(req);
+      if (caseId) {
+        const sessionUser = req.session?.user as Record<string, unknown>;
+        const caseUser: CaseUser = {
+          id: userId,
+          role,
+          policeStationId: sessionUser?.['policeStationId'] as string | undefined,
+        };
+        await requireCaseAccess(caseUser, caseId, action);
       }
-      
-      await requireWarrantAccess(caseId, resource, userId);
     }
 
-    // Access granted — station-scoping (where applicable) is handled
-    // separately by station-scope.middleware.ts.
+    next();
+  });
+  
+  // Tag for route registry testing
+  (mw as any).__permission = `${resource}:${action}`;
+  return mw;
+}
+
+/**
+ * Warrant gate — enforces ledger-based warrant for sensitive operations.
+ * Apply this to specific routes instead of embedding it in requirePermission.
+ */
+export function requireWarrant(resource: string) {
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+    const { userId } = extractUser(req);
+    const caseId =
+      req.params.caseId ||
+      (req.method !== 'GET' ? req.body?.caseId : undefined) ||
+      (typeof req.query.caseId === 'string' ? req.query.caseId : undefined);
+    if (!caseId) {
+      throw AppError.badRequest(400, `A valid caseId is required to verify warrants for ${resource}.`);
+    }
+    const { requireWarrantAccess } = await import('../ledger/warrant-verification.service.js');
+    await requireWarrantAccess(caseId, resource, userId);
     next();
   });
 }
-

@@ -3,14 +3,26 @@ import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
 mock.module('../../env.js', () => ({
   env: {
     DOCUMENT_ENHANCEMENT_SERVICE_URL: 'http://test-enhancement',
-    INTERNAL_SERVICE_KEY: 'test-key'
+    INTERNAL_SERVICE_KEY: 'test-key',
+    MEM0_API_KEY: 'test-key'
   }
+}));
+
+mock.module('mem0ai', () => ({
+  default: class MemoryClient { constructor() {} },
+  MemoryClient: class MemoryClient { constructor() {} },
 }));
 
 import { extractPages } from './extract-pages.js';
 import { env } from '../../env.js';
 
 const originalFetch = global.fetch;
+global.fetch = mock(async (url: string, opts?: any) => {
+  if (url.includes('mem0.ai')) {
+    return { ok: true, status: 200, json: async () => ({}) } as any;
+  }
+  return originalFetch(url as any, opts);
+});
 
 let parseCallCount = 0;
 

@@ -7,10 +7,10 @@ mock.module('../../env.js', () => ({
   }
 }));
 
-import { extractImageText } from './extract-image-text.js';
-import { env } from '../../env.js';
-
-const originalFetch = global.fetch;
+mock.module('mem0ai', () => ({
+  default: class MemoryClient { constructor() {} },
+  MemoryClient: class MemoryClient { constructor() {} },
+}));
 
 mock.module('tesseract.js', () => ({
   createWorker: async () => ({
@@ -32,6 +32,11 @@ mock.module('openai', () => {
   return { default: MockOpenAI, OpenAI: MockOpenAI };
 });
 
+import { extractImageText } from './extract-image-text.js';
+import { env } from '../../env.js';
+
+const originalFetch = global.fetch;
+
 describe('extractImageText', () => {
   beforeEach(() => {
     env.DOCUMENT_ENHANCEMENT_SERVICE_URL = 'http://test-enhancement';
@@ -45,6 +50,9 @@ describe('extractImageText', () => {
   it('calls enhancement service and uses enhanced buffer for OCR', async () => {
     let enhancementCalled = false;
     global.fetch = mock(async (url: string, opts?: any) => {
+      if (url.includes('mem0.ai')) {
+        return { ok: true, status: 200, json: async () => ({}) } as any;
+      }
       if (url.includes('/enhance-image')) {
         enhancementCalled = true;
         return {
@@ -53,7 +61,10 @@ describe('extractImageText', () => {
       }
       if (url.includes('api.openai.com')) {
         return {
-          ok: true, headers: new Headers(), text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }), json: async () => ({
+          ok: true,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }),
+          json: async () => ({
             choices: [{ message: { content: '{"description":"A test image","containsFace":true,"faceCount":1}' } }]
           })
         } as any;
@@ -70,6 +81,9 @@ describe('extractImageText', () => {
   it('falls back gracefully if enhancement service fails', async () => {
     let enhancementCalled = false;
     global.fetch = mock(async (url: string, opts?: any) => {
+      if (url.includes('mem0.ai')) {
+        return { ok: true, status: 200, json: async () => ({}) } as any;
+      }
       if (url.includes('/enhance-image')) {
         enhancementCalled = true;
         return {
@@ -80,7 +94,10 @@ describe('extractImageText', () => {
       }
       if (url.includes('api.openai.com')) {
         return {
-          ok: true, headers: new Headers(), text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }), json: async () => ({
+          ok: true,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }),
+          json: async () => ({
             choices: [{ message: { content: '{"description":"A test image","containsFace":true,"faceCount":1}' } }]
           })
         } as any;

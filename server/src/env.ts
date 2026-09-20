@@ -110,6 +110,10 @@ export const envSchema = z.object({
 
   DB_POOL_MAX: z.coerce.number().int().default(10),
   DB_SSL: stringbool().default(false),
+
+  // ── Authorization ─────────────────────────────────────────────────────────────
+  // When true, ADMIN role can read/write case content. Default false (separation of duties).
+  ADMIN_CASE_ACCESS: stringbool().default(false),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

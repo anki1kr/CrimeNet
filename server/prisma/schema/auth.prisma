@@ -55,8 +55,18 @@
 // ============================================================================
 enum Role {
   INSPECTOR
+  SUPERVISOR
+  ANALYST
+  FORENSIC_EXPERT
   ADMIN
   AUDIT_LOGGER
+}
+
+// Assignment role within a specific case
+enum CaseAssignmentRole {
+  OWNER
+  CO_INVESTIGATOR
+  VIEWER
 }
 
 enum InviteStatus {
@@ -93,6 +103,10 @@ model User {
   caseExports           CaseExport[]
   warrantsGranted       WarrantAccess[]
   userActivityBaselines UserActivityBaseline[]
+  caseAssignments       CaseAssignment[]
+  breakGlassGrants      BreakGlassGrant[]
+  grantedAssignments    CaseAssignment[]            @relation("GrantedBy")
+  notifiedBreakGlass    BreakGlassGrant[]           @relation("NotifiedSupervisor")
 
   @@map("user")
 }
@@ -162,4 +176,48 @@ model InvitedUser {
 
   @@index([status])
   @@map("invited_user")
+}
+
+// ============================================================================
+// CASE ACCESS — per-user assignment to a specific case, with expiry/revoke.
+// INSPECTORs see only cases they are assigned to (OWNER or CO_INVESTIGATOR).
+// SUPERVISORs see all cases in their station scope unless RESTRICTED.
+// ANALYSTs/FORENSIC_EXPERTs see only cases where they hold any assignment.
+// ============================================================================
+model CaseAssignment {
+  id          String             @id @default(cuid())
+  caseId      String
+  case        Case               @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        CaseAssignmentRole
+  grantedById String
+  grantedBy   User               @relation("GrantedBy", fields: [grantedById], references: [id])
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@unique([caseId, userId])
+  @@index([userId])
+  @@index([caseId])
+  @@map("case_assignment")
+}
+
+// Break-glass: emergency access bypass for up to 4 hours.
+// Always triggers an audit log entry and alerts the notified supervisor.
+model BreakGlassGrant {
+  id                   String   @id @default(cuid())
+  caseId               String
+  case                 Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason               String
+  expiresAt            DateTime // max 4 hours from createdAt — enforced in service
+  notifiedSupervisorId String?
+  notifiedSupervisor   User?    @relation("NotifiedSupervisor", fields: [notifiedSupervisorId], references: [id])
+  createdAt            DateTime @default(now())
+
+  @@index([userId])
+  @@index([caseId])
+  @@map("break_glass_grant")
 }

@@ -20,21 +20,14 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
 
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
   if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
-  const user = {
-    id: sessionUser.id as string,
-    role: sessionUser.role as string,
-    policeStationId: sessionUser.policeStationId as string | undefined
-  };
+  const userId = sessionUser.id as string;
+  const role = sessionUser.role as string;
+  const policeStationId = sessionUser.policeStationId as string | undefined;
 
-  const userId = user.id;
-  const role = sessionUser?.['role'] as string;
-
-  if (crossCase) {
-    const { hasAccess } = await import('../auth/rbac.policy.js');
-    if (!role || !hasAccess(role as any, 'crossCaseSearch')) {
-      throw AppError.forbidden(403, 'You do not have permission to execute cross-case searches.');
-    }
-  }
+  // Case access check — requirePermission in the route only checks role-level permission,
+  // not case-level assignment. We verify assignment here using the caseId from the body.
+  const { requireCaseAccess } = await import('../auth/case-access.service.js');
+  await requireCaseAccess({ id: userId, role: role as any, policeStationId }, caseId, 'read');
 
   let result;
   if (env.RAG_PIPELINE_MODE === 'agentic') {
@@ -204,18 +197,40 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
   const user = {
     id: sessionUser.id as string,
     role: sessionUser.role as string,
-    policeStationId: sessionUser.policeStationId as string | undefined
+    policeStationId: sessionUser.policeStationId as string | undefined,
   };
-  const result = await resumeChatQuery(threadId as string, decision, user);
 
-  const userId = user.id;
+  // Thread ownership check: only the user who submitted the chat query may resume it.
+  // This prevents a different user from approving another user's proposal.
+  const { agenticNlQueryApp } = await import('../nl-query/graph/workflow.js');
+  const config = { configurable: { thread_id: threadId } };
+  const snapshot = await agenticNlQueryApp.getState(config);
+  const threadState = snapshot.values as any;
+
+  if (!threadState || !snapshot.next || snapshot.next.length === 0) {
+    throw AppError.badRequest(400, 'Thread is not waiting for approval or does not exist.');
+  }
+
+  const threadUserId: string | undefined = threadState.userId;
+  if (threadUserId && threadUserId !== user.id) {
+    throw AppError.forbidden(403, 'You can only resume threads you submitted.');
+  }
+
+  // Re-check case access at resume time (case may have been re-classified or assignment revoked)
+  const caseId: string | undefined = threadState.caseId;
+  if (caseId) {
+    const { requireCaseAccess } = await import('../auth/case-access.service.js');
+    await requireCaseAccess({ id: user.id, role: user.role as any, policeStationId: user.policeStationId }, caseId, 'approveWrite');
+  }
+
+  const result = await resumeChatQuery(threadId, decision, user);
 
   await logAuditAction({
-    userId,
-    action: 'NL_QUERY',
+    userId: user.id,
+    action: 'GRAPH_WRITE',
     resourceType: 'case',
-    resourceId: 'unknown',
-    metadata: { threadId: threadId as string, decision, action: 'resume' },
+    resourceId: caseId ?? 'unknown',
+    metadata: { threadId, decision, action: 'resume' },
     ipAddress: req.ip,
   });
 

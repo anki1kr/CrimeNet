@@ -9,21 +9,33 @@ enum CaseStatus {
   ARCHIVED
 }
 
+// Classification controls who can see a case beyond station-scope rules.
+// ROUTINE: normal station-scope rules apply.
+// SENSITIVE: logged extra-carefully; SUPERVISORs still have scope access.
+// RESTRICTED: explicit CaseAssignment required even for SUPERVISORs.
+enum CaseClassification {
+  ROUTINE
+  SENSITIVE
+  RESTRICTED
+}
+
 model Case {
-  id              String        @id @default(cuid())
+  id              String             @id @default(cuid())
   firNumber       String
   firYear         Int
   policeStationId String
-  policeStation   PoliceStation @relation(fields: [policeStationId], references: [id])
+  policeStation   PoliceStation      @relation(fields: [policeStationId], references: [id])
   offenseType     String
   narrative       String
-  status          CaseStatus    @default(OPEN)
+  status          CaseStatus         @default(OPEN)
+  classification  CaseClassification @default(ROUTINE)
+  legalHold       Boolean            @default(false)
   latitude        Float?
   longitude       Float?
   occurredAt      DateTime
   registeredAt    DateTime
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   evidenceFiles       EvidenceFile[]
   personLinks         PersonCase[]
@@ -33,6 +45,8 @@ model Case {
   narrativeEmbeddings CaseNarrativeEmbedding[]
   caseExports         CaseExport[]
   warrantAccesses     WarrantAccess[]
+  assignments         CaseAssignment[]
+  breakGlassGrants    BreakGlassGrant[]
 
   @@unique([policeStationId, firNumber, firYear])
   @@index([policeStationId])

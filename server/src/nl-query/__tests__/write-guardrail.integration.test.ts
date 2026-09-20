@@ -28,7 +28,13 @@ mock.module('../env.js', () => mockEnv);
 
 const mockPrisma = {
     case: {
-        findUnique: mock(() => Promise.resolve({ policeStationId: 'station-A' }))
+        findUnique: mock(() => Promise.resolve({ policeStationId: 'station-A', classification: 'ROUTINE' }))
+    },
+    caseAssignment: {
+        findFirst: mock(() => null)
+    },
+    breakGlassGrant: {
+        findFirst: mock(() => null)
     }
 };
 mock.module('../../lib/db.js', () => ({ default: mockPrisma }));
@@ -81,13 +87,17 @@ describe('Write Guardrail Integration Tests', () => {
     });
 
     it('2. Calling resume twice with approve (double-approval) fails on second call', async () => {
-        mockGetState.mockResolvedValueOnce({ next: ['someNode'], values: { caseId: 'case-1' } } as any);
-        mockGetState.mockResolvedValueOnce({ next: [], values: { caseId: 'case-1', results: [] } } as any);
+        // First handleResumeQuery
+        mockGetState.mockResolvedValueOnce({ next: ['someNode'], values: { caseId: 'case-1', userId: 'u1' } } as any);
+        mockGetState.mockResolvedValueOnce({ next: ['someNode'], values: { caseId: 'case-1', userId: 'u1' } } as any);
+        mockGetState.mockResolvedValueOnce({ next: [], values: { caseId: 'case-1', results: [], userId: 'u1' } } as any);
+        
+        mockPrisma.case.findUnique.mockResolvedValue({ policeStationId: 'station-A', classification: 'ROUTINE' } as any);
 
         const req = {
             params: { threadId: 'thread-1' },
             body: { decision: 'approve' },
-            session: { user: { id: 'u1', role: 'ADMIN', policeStationId: 'station-A' } },
+            session: { user: { id: 'u1', role: 'SUPERVISOR', policeStationId: 'station-A' } },
             ip: '127.0.0.1'
         } as any;
         const res = { status: mock().mockReturnThis(), json: mock() } as any;
@@ -95,7 +105,7 @@ describe('Write Guardrail Integration Tests', () => {
         await handleResumeQuery(req, res);
         expect(mockInvoke).toHaveBeenCalledTimes(1);
 
-        mockGetState.mockResolvedValueOnce({ next: [], values: { caseId: 'case-1' } } as any);
+        mockGetState.mockResolvedValueOnce({ next: [], values: { caseId: 'case-1', userId: 'u1' } } as any);
         
         try {
             await handleResumeQuery(req, res);
@@ -108,8 +118,8 @@ describe('Write Guardrail Integration Tests', () => {
     });
 
     it('3. Cross-case approval rejected at RBAC/station-scope layer', async () => {
-        mockGetState.mockResolvedValueOnce({ next: ['someNode'], values: { caseId: 'case-1' } } as any);
-        mockPrisma.case.findUnique.mockResolvedValueOnce({ policeStationId: 'station-A' } as any);
+        mockGetState.mockResolvedValueOnce({ next: ['someNode'], values: { caseId: 'case-1', userId: 'u2' } } as any);
+        mockPrisma.case.findUnique.mockResolvedValueOnce({ policeStationId: 'station-A', classification: 'ROUTINE' } as any);
 
         const req = {
             params: { threadId: 'thread-1' },
@@ -123,7 +133,7 @@ describe('Write Guardrail Integration Tests', () => {
             await handleResumeQuery(req, res);
             expect(true).toBe(false);
         } catch (e: any) {
-            expect(e.message).toContain('Forbidden: You can only approve proposals for cases in your own police station.');
+            expect(e.message).toContain('No active case assignment found');
         }
 
         expect(mockInvoke).not.toHaveBeenCalled();

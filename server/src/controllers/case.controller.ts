@@ -1,22 +1,29 @@
-import { parsePagination } from '../validations/pagination.validation.js';
+﻿import { parsePagination } from '../validations/pagination.validation.js';
 import type { Request, Response } from 'express';
 import { caseRepository } from '../repositories/case.repository.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
-import { withStationScope } from '../auth/station-scope.middleware.js';
-import type { Role } from '../auth/rbac.policy.js';
+import { buildCaseScope } from '../auth/case-access.service.js';
+import type { Role } from '../auth/policy/types.js';
+import { z } from 'zod';
+
+function getSessionUser(req: Request) {
+  const s = req.session?.user as Record<string, unknown> | undefined;
+  return {
+    id: s?.['id'] as string,
+    role: s?.['role'] as Role,
+    policeStationId: s?.['policeStationId'] as string | undefined,
+  };
+}
 
 export async function createCase(req: Request, res: Response): Promise<void> {
   const body = createCaseBodySchema.parse(req.body);
-  
-  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-  const role = sessionUser?.['role'] as Role | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
+  const user = getSessionUser(req);
 
-  // Enforce station scope on creation: INSPECTOR can only create for their own station
-  if (role === 'INSPECTOR' && body.policeStationId !== policeStationId) {
-    throw AppError.forbidden(403, "You can only create cases for your own police station.");
+  // INSPECTOR can only create for their own station
+  if (user.role === 'INSPECTOR' && body.policeStationId !== user.policeStationId) {
+    throw AppError.forbidden(403, 'You can only create cases for your own police station.');
   }
 
   const newCase = await caseRepository.create(body);
@@ -24,80 +31,56 @@ export async function createCase(req: Request, res: Response): Promise<void> {
 }
 
 export async function getCases(req: Request, res: Response): Promise<void> {
-  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-  const role = sessionUser?.['role'] as Role | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
-
+  const user = getSessionUser(req);
   const { page, pageSize } = parsePagination(req.query);
-
-  const where = withStationScope(role!, policeStationId ?? null, {});
-  
-  const result = await caseRepository.findPaginated(where, page, pageSize);
+  const scopeWhere = await buildCaseScope(user);
+  const result = await caseRepository.findPaginated(scopeWhere as any, page, pageSize);
   AppResponse.ok(res, 'Cases fetched successfully.', result);
 }
 
 export async function getCase(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
-  
-  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-  const role = sessionUser?.['role'] as Role | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
-
+  // Case access is already checked by requirePermission caseResolver in the route.
   const c = await caseRepository.findById(id);
-  if (!c) {
-    throw AppError.notFound(404, `Case with id ${id} not found.`);
-  }
-
-  if (role === 'INSPECTOR' && c.policeStationId !== policeStationId) {
-    throw AppError.forbidden(403, "You do not have access to this case.");
-  }
-
+  if (!c) throw AppError.notFound(404, `Case ${id} not found.`);
   AppResponse.ok(res, 'Case fetched successfully.', c);
 }
 
 export async function updateCase(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const body = updateCaseBodySchema.parse(req.body);
-  
-  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-  const role = sessionUser?.['role'] as Role | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
+  const user = getSessionUser(req);
 
   const existingCase = await caseRepository.findById(id);
-  if (!existingCase) {
-    throw AppError.notFound(404, `Case with id ${id} not found.`);
-  }
+  if (!existingCase) throw AppError.notFound(404, `Case ${id} not found.`);
 
-  if (role === 'INSPECTOR' && existingCase.policeStationId !== policeStationId) {
-    throw AppError.forbidden(403, "You do not have access to this case.");
-  }
-  
-  if (role === 'INSPECTOR' && body.policeStationId && body.policeStationId !== policeStationId) {
-      throw AppError.forbidden(403, "You cannot reassign a case to another police station.");
+  if (user.role === 'INSPECTOR' && body.policeStationId && body.policeStationId !== user.policeStationId) {
+    throw AppError.forbidden(403, 'You cannot reassign a case to another police station.');
   }
 
   const updatedCase = await caseRepository.update(id, body);
   AppResponse.ok(res, 'Case updated successfully.', updatedCase);
 }
 
-export async function deleteCase(req: Request, res: Response): Promise<void> {
-  const id = req.params.id as string;
+const archiveBodySchema = z.object({
+  reason: z.string().min(1, 'A reason for archiving is required').max(2000),
+});
 
-  const sessionUser = req.session?.user as Record<string, unknown> | undefined;
-  const role = sessionUser?.['role'] as Role | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
+export async function archiveCase(req: Request, res: Response): Promise<void> {
+  const id = req.params.id as string;
+  const { reason } = archiveBodySchema.parse(req.body);
 
   const existingCase = await caseRepository.findById(id);
-  if (!existingCase) {
-    throw AppError.notFound(404, `Case with id ${id} not found.`);
+  if (!existingCase) throw AppError.notFound(404, `Case ${id} not found.`);
+
+  if ((existingCase as any).legalHold) {
+    throw AppError.badRequest(400, 'Case is under legal hold and cannot be archived.');
   }
 
-  if (role === 'INSPECTOR' && existingCase.policeStationId !== policeStationId) {
-    throw AppError.forbidden(403, "You do not have access to this case.");
+  if ((existingCase as any).status === 'ARCHIVED') {
+    throw AppError.badRequest(400, 'Case is already archived.');
   }
 
-  await caseRepository.delete(id);
-  AppResponse.noContent(res, 'Case deleted successfully.');
+  await caseRepository.update(id, { status: 'ARCHIVED' } as any);
+  AppResponse.ok(res, 'Case archived.', { id, reason });
 }
-
-

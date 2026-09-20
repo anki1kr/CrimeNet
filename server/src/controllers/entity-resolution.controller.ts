@@ -3,16 +3,38 @@ import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
 import { syncPersonNode } from '../graph/writer/person.writer.js';
+import { buildCaseScope } from '../auth/case-access.service.js';
+import type { Role } from '../auth/policy/types.js';
+
+function getSessionUser(req: Request) {
+  const s = req.session?.user as Record<string, unknown> | undefined;
+  return {
+    id: s?.['id'] as string,
+    role: s?.['role'] as Role,
+    policeStationId: s?.['policeStationId'] as string | undefined,
+  };
+}
 
 /**
- * List all pending resolution candidates.
+ * List pending resolution candidates scoped to cases the caller can access.
+ * Fixes: previously returned all candidates system-wide (P04 bug #3).
  */
 export async function listCandidates(req: Request, res: Response): Promise<void> {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-  const where = status ? { status: status as any } : undefined;
+  const user = getSessionUser(req);
 
+  // Build case scope for the caller — only their accessible cases
+  const caseScope = await buildCaseScope(user);
+
+  // Scope candidates via sourcePerson->PersonCase->Case or candidatePerson->PersonCase->Case
   const candidates = await prisma.entityResolutionCandidate.findMany({
-    where,
+    where: {
+      ...(status ? { status: status as any } : {}),
+      OR: [
+        { sourcePerson: { caseLinks: { some: { case: caseScope as any } } } },
+        { candidatePerson: { caseLinks: { some: { case: caseScope as any } } } },
+      ],
+    },
     include: {
       sourcePerson: true,
       candidatePerson: true,

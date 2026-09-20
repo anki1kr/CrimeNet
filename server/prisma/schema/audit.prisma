@@ -14,6 +14,7 @@ enum AuditAction {
   LOGIN
   WARRANT_ESCALATION
   GRAPH_WRITE
+  BREAK_GLASS
 }
 
 
