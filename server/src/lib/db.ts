@@ -1,7 +1,7 @@
 import { PrismaClient } from "../generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-import 'dotenv/config'
+import { env } from "../env.js";
 
 const globalForPrisma = globalThis as unknown as {
     prisma: PrismaClient | undefined;
@@ -9,7 +9,9 @@ const globalForPrisma = globalThis as unknown as {
 
 function createPrismaClient(): PrismaClient {
     const pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
+        connectionString: env.DATABASE_URL,
+        max: env.DB_POOL_MAX,
+        ssl: env.DB_SSL ? { rejectUnauthorized: false } : undefined,
     });
 
     const adapter = new PrismaPg(pool);

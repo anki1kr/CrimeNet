@@ -57,10 +57,10 @@ describe('Anomaly Detection', () => {
 
             const result = await detectTransactionAnomalies('case-1', 3.0);
             expect(result.length).toBeGreaterThan(0);
-            expect(result[0].transactionId).toBe('tx-8'); // the 10000 one
+            expect(result[0]!.transactionId).toBe('tx-8'); // the 10000 one
             
             // Due to huge variance, it might be both z_score and iqr, but it must be at least flagged
-            expect(['z_score', 'iqr', 'both']).toContain(result[0].method);
+            expect(['z_score', 'iqr', 'both']).toContain(result[0]!.method);
         });
     });
 
@@ -81,8 +81,8 @@ describe('Anomaly Detection', () => {
 
             const result = await detectCallBursts('case-1', 1, 5); // 1 hour window, 5 threshold
             expect(result.length).toBe(1);
-            expect(result[0].callCount).toBe(5);
-            expect(result[0].phoneId).toBe('p1');
+            expect(result[0]!.callCount).toBe(5);
+            expect(result[0]!.phoneId).toBe('p1');
         });
         
         it('returns empty array if no calls', async () => {

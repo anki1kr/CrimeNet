@@ -63,18 +63,18 @@ export async function resolveMentionsInCase(question: string, caseId: string): P
     
     if (bestCandidates.length > 0) {
       bestCandidates.sort((a, b) => b.score - a.score);
-      const topScore = bestCandidates[0].score;
-      const plausibleCandidates = bestCandidates.filter(c => Math.abs(c.score - topScore) < 0.05);
+      const topScore = bestCandidates[0]!.score;
+      const plausibleCandidates = bestCandidates.filter(c => Math.abs(c!.score - topScore) < 0.05);
       
       if (plausibleCandidates.length > 1) {
-        const names = plausibleCandidates.map(c => `${c.person.fullName || 'Unknown'} (ID: ${c.person.id})`).join(', ');
+        const names = plausibleCandidates.map(c => `${c!.person.fullName || 'Unknown'} (ID: ${c!.person.id})`).join(', ');
         return { 
           resolved: [], 
           clarificationNeeded: `I found ${plausibleCandidates.length} people matching '${name}' in this case: ${names}. Which one did you mean?` 
         };
       }
       
-      resolved.push({ mention: name, personId: plausibleCandidates[0].person.id });
+      resolved.push({ mention: name, personId: plausibleCandidates[0]!.person.id });
     }
   }
   
@@ -156,7 +156,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   let match;
   while ((match = schemaElementsRegex.exec(cypher)) !== null) {
     const element = match[1];
-    if (!ALLOWED_SCHEMA_ELEMENTS.has(element)) {
+    if (element && !ALLOWED_SCHEMA_ELEMENTS.has(element)) {
       console.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}. Query: ${cypher}`);
       throw new Error(`Generated Cypher references an unknown schema element: ${element}`);
     }

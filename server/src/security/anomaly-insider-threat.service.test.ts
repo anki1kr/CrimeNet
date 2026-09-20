@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { type AuditAction } from '@prisma/client';
+import type { AuditAction } from '../generated/prisma/client.js';
 
 let baselines: Record<string, any> = {};
 let logs: any[] = [];

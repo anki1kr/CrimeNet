@@ -248,7 +248,7 @@ async function proposeWrite(state: QueryGraphState) {
     const p = await prisma.person.findUnique({ where: { id }, select: { fullName: true, aliases: true } });
     if (!p) return 'Unknown Person';
     if (p.fullName) return p.fullName;
-    if (p.aliases.length > 0) return p.aliases[0];
+    if (p.aliases && p.aliases.length > 0) return p.aliases[0];
     return 'Unknown Person';
   };
 

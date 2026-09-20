@@ -35,7 +35,8 @@ export async function importCdrFile(
   buffer: Buffer,
   caseId: string,
   evidenceFileId: string,
-  mapping: CdrColumnMapping = DEFAULT_CDR_MAPPING
+  mapping: CdrColumnMapping = DEFAULT_CDR_MAPPING,
+  options?: { dryRun?: boolean }
 ): Promise<CdrImportSummary> {
   const rows = await parseStructuredCsv(buffer);
   const summary: CdrImportSummary = {
@@ -55,7 +56,7 @@ export async function importCdrFile(
 
     // 1. Discover existing people's phones in the case
     const casePersons = await tx.person.findMany({
-      where: { cases: { some: { caseId } } },
+      where: { caseLinks: { some: { caseId } } },
       include: {
         ownershipClaims: {
           include: { phone: true }
@@ -187,28 +188,32 @@ export async function importCdrFile(
     }
 
     // Now batch insert call records
-    if (callRecordsToCreate.length > 0) {
-      // Prisma createMany returns { count: number } but not the IDs.
-      // But we need the IDs for Neo4j edges!
-      // So we have to insert them sequentially or use a mechanism to get IDs back.
-      // We'll create them sequentially within the transaction for simplicity and correctness of getting IDs.
-      for (let i = 0; i < callRecordsToCreate.length; i++) {
-        const createdRecord = await tx.callRecord.create({
-          data: callRecordsToCreate[i]
-        });
-        
-        edgesToSync[i].id = createdRecord.id;
-        summary.callRecordsCreated++;
+    if (options?.dryRun) {
+      summary.callRecordsCreated = callRecordsToCreate.length;
+    } else {
+      if (callRecordsToCreate.length > 0) {
+        // Prisma createMany returns { count: number } but not the IDs.
+        // But we need the IDs for Neo4j edges!
+        // So we have to insert them sequentially or use a mechanism to get IDs back.
+        // We'll create them sequentially within the transaction for simplicity and correctness of getting IDs.
+        for (let i = 0; i < callRecordsToCreate.length; i++) {
+          const createdRecord = await tx.callRecord.create({
+            data: callRecordsToCreate[i]
+          });
+          
+          edgesToSync[i].id = createdRecord.id;
+          summary.callRecordsCreated++;
+        }
       }
-    }
 
-    // Now sync all edges to Neo4j.
-    // Syncing to Neo4j in the middle of a DB transaction could leave Neo4j dirty if the TX rolls back.
-    // But since this is a background job, we can sync them after.
-    // Wait, the instructions say: "Call the existing syncCallEdge()... so Neo4j stays in sync... Wrap steps b-e in a single Prisma transaction...".
-    // I'll run syncCallEdge inside the loop.
-    for (const edge of edgesToSync) {
-      await syncCallEdge(edge);
+      // Now sync all edges to Neo4j.
+      // Syncing to Neo4j in the middle of a DB transaction could leave Neo4j dirty if the TX rolls back.
+      // But since this is a background job, we can sync them after.
+      // Wait, the instructions say: "Call the existing syncCallEdge()... so Neo4j stays in sync... Wrap steps b-e in a single Prisma transaction...".
+      // I'll run syncCallEdge inside the loop.
+      for (const edge of edgesToSync) {
+        await syncCallEdge(edge);
+      }
     }
   }, {
     timeout: 60000 // Extended timeout for bulk insert

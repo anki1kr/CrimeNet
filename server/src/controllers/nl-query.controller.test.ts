@@ -83,9 +83,9 @@ describe('nl-query.controller attachment routing', () => {
     expect(mockMatchFace).toHaveBeenCalled();
     // Should pass the write intent and LinkPersonToEvidence proposal to submitChatQuery
     const submitArgs = mockSubmitChatQuery.mock.calls[0];
-    expect(submitArgs[4].intent).toBe('write');
-    expect(submitArgs[4].proposal.type).toBe('LinkPersonToEvidence');
-    expect(submitArgs[4].proposal.personId).toBe('p-1');
+    expect(submitArgs![4].intent).toBe('write');
+    expect(submitArgs![4].proposal.type).toBe('LinkPersonToEvidence');
+    expect(submitArgs![4].proposal.personId).toBe('p-1');
   });
 
   it('routes CSV attachment to accurate preview-before-commit', async () => {
@@ -101,14 +101,14 @@ describe('nl-query.controller attachment routing', () => {
 
     // Should call importCdrFile with previewOnly = true
     expect(mockImportCdrFile).toHaveBeenCalled();
-    const cdrArgs = mockImportCdrFile.mock.calls[0];
-    expect(cdrArgs[4]).toBe(true); // previewOnly flag is the 5th argument
+    const cdrArgs = mockImportCdrFile.mock.calls[0]!;
+    expect(cdrArgs[4]).toEqual({ dryRun: true }); // previewOnly flag is the 5th argument
 
     // Should pass the ImportCsv proposal to submitChatQuery
     const submitArgs = mockSubmitChatQuery.mock.calls[0];
-    expect(submitArgs[4].intent).toBe('write');
-    expect(submitArgs[4].proposal.type).toBe('ImportCsv');
-    expect(submitArgs[4].proposal.format).toBe('CDR');
+    expect(submitArgs![4].intent).toBe('write');
+    expect(submitArgs![4].proposal.type).toBe('ImportCsv');
+    expect(submitArgs![4].proposal.format).toBe('CDR');
   });
 
   it('rejects access without caseId and question before processing', async () => {

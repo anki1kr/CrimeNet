@@ -1,5 +1,5 @@
 import prisma from '../lib/db.js';
-import { type AuditAction } from '@prisma/client';
+import type { AuditAction } from '../generated/prisma/client.js';
 
 /**
  * Insider Threat Detection via AuditLog Query Volume/Velocity

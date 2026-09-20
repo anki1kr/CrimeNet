@@ -180,11 +180,6 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
     } else {
         result = await importTransactionFile(buffer, caseId, proposal.evidenceFileId, undefined);
     }
-
-    await prisma.evidenceFile.update({
-        where: { id: proposal.evidenceFileId },
-        data: { status: 'PARSED' }
-    });
     
     await logAuditAction({
         userId: approvedByUserId,
@@ -198,7 +193,9 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
 }
 
 export async function executeGraphWriteProposal(proposal: WriteProposal, approvedByUserId: string, caseId: string) {
-    await validatePostgresCaseLinks(proposal, caseId);
+    if (proposal.type !== 'ImportCsv') {
+        await validatePostgresCaseLinks(proposal, caseId);
+    }
     
     if (proposal.type === 'LinkPersonToEvidence') {
         return await executeLinkPersonToEvidence(proposal, approvedByUserId, caseId);
@@ -206,6 +203,8 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
         return await executeLinkPersonToPerson(proposal, approvedByUserId, caseId);
     } else if (proposal.type === 'LinkPersonToAsset') {
         return await executeLinkPersonToAsset(proposal, approvedByUserId, caseId);
+    } else if (proposal.type === 'ImportCsv') {
+        return await executeImportCsv(proposal, approvedByUserId, caseId);
     }
     throw new Error('Unknown proposal type');
 }

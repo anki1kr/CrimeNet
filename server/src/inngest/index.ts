@@ -25,6 +25,7 @@ import {
 } from '../services/process-source.service.js';
 
 import { resolveExtractedPersons } from '../services/entity-resolution.service.js';
+import { downloadFromR2 } from '../lib/r2.js';
 
 export const processSource = inngest.createFunction(
   {
@@ -49,13 +50,11 @@ export const processSource = inngest.createFunction(
 
     if (evidenceFile?.sourceType === 'CDR') {
       const { importCdrFile } = await import('../services/cdr-import.service.js');
-      const { downloadFile } = await import('../lib/r2.js');
       
-      const buffer = await step.run('download-cdr', () => downloadFile(r2ObjectKey));
-      
-      const summary = await step.run('import-cdr', () => 
-        importCdrFile(buffer, caseId, evidenceFileId)
-      );
+      const summary = await step.run('import-cdr', async () => {
+        const buffer = await downloadFromR2(r2ObjectKey);
+        return importCdrFile(buffer, caseId, evidenceFileId);
+      });
 
       const ledgerTxId = await step.run('anchor-ledger', async () => {
         const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');
@@ -75,13 +74,11 @@ export const processSource = inngest.createFunction(
       };
     } else if (evidenceFile?.sourceType === 'BANK_STATEMENT') {
       const { importTransactionFile } = await import('../services/transaction-import.service.js');
-      const { downloadFile } = await import('../lib/r2.js');
       
-      const buffer = await step.run('download-bank-statement', () => downloadFile(r2ObjectKey));
-      
-      const summary = await step.run('import-bank-statement', () => 
-        importTransactionFile(buffer, caseId, evidenceFileId)
-      );
+      const summary = await step.run('import-bank-statement', async () => {
+        const buffer = await downloadFromR2(r2ObjectKey);
+        return importTransactionFile(buffer, caseId, evidenceFileId);
+      });
 
       const ledgerTxId = await step.run('anchor-ledger', async () => {
         const { anchorEvidenceFile } = await import('../ledger/evidence-anchoring.service.js');

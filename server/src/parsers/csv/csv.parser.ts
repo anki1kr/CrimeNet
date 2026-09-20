@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { FileParser, ParsedChunk, ParserOptions } from '../types.js';
+import type { FileParser, ParsedChunk, ParserOptions } from '../types.js';
 import { registerParser } from '../registry.js';
 
 export const csvParser: FileParser = {

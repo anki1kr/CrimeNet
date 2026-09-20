@@ -20,7 +20,7 @@ export async function upsertFaceVector(
   metadata: Record<string, any>
 ) {
   const index = getFaceIndex();
-  await index.upsert([{ id, values: embedding, metadata: metadata as any }] as any);
+  await index.upsert({ records: [{ id, values: embedding, metadata: metadata as any }] });
 }
 
 export async function queryFaceVector(
@@ -39,6 +39,6 @@ export async function queryFaceVector(
 
 export async function fetchFaceVector(id: string) {
   const index = getFaceIndex();
-  const result = await index.fetch([id] as any);
+  const result = await index.fetch({ ids: [id] });
   return result.records[id]?.values;
 }

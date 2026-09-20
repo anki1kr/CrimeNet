@@ -10,7 +10,9 @@
 import { z } from 'zod';
 import 'dotenv/config';
 
-const envSchema = z.object({
+export const stringbool = () => z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']).transform(val => ['true', '1', 'yes', 'on'].includes(val.toLowerCase())).or(z.boolean());
+
+export const envSchema = z.object({
   // ── Database ────────────────────────────────────────────────────────────────
   DATABASE_URL: z.string().url('DATABASE_URL must be a valid connection URL'),
 
@@ -89,14 +91,42 @@ const envSchema = z.object({
   // ── mem0 (conversational memory for nl-query) ───────────────────
   MEM0_API_KEY: z.string().min(1, 'MEM0_API_KEY is required'),
   MEM0_HOST: z.string().url().optional(),
-  RAG_RERANK_ENABLED: z.coerce.boolean().default(true),
+  RAG_RERANK_ENABLED: stringbool().default(true),
   RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
   RAG_RERANK_TOP_N: z.coerce.number().int().default(5),
 
   // ── Hybrid Search ────────────────────────────────────────────────
   PINECONE_HYBRID_INDEX_NAME: z.string().optional(),
-  RAG_HYBRID_SEARCH_ENABLED: z.coerce.boolean().default(false),
+  RAG_HYBRID_SEARCH_ENABLED: stringbool().default(false),
   RAG_HYBRID_ALPHA: z.coerce.number().default(0.5),
+
+  // ── New Services & Configs ──────────────────────────────────
+  LEDGER_SERVICE_URL: z.string().url().default('http://localhost:3002'),
+  
+  INNGEST_BASE_URL: z.string().url().optional().default('http://localhost:8288'),
+  INNGEST_EVENT_KEY: z.string().optional().default('local'),
+  INNGEST_SIGNING_KEY: z.string().optional().default('local'),
+  INNGEST_DEV: stringbool().default(true),
+
+  DB_POOL_MAX: z.coerce.number().int().default(10),
+  DB_SSL: stringbool().default(false),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === 'production') {
+    if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'INNGEST_EVENT_KEY must be a real key in production',
+        path: ['INNGEST_EVENT_KEY'],
+      });
+    }
+    if (!data.INNGEST_SIGNING_KEY || data.INNGEST_SIGNING_KEY === 'local') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'INNGEST_SIGNING_KEY must be a real key in production',
+        path: ['INNGEST_SIGNING_KEY'],
+      });
+    }
+  }
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.

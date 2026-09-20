@@ -104,9 +104,9 @@ describe('graph-write-executor', () => {
         }, 'user-1', 'case-1');
 
         expect(mockTx.run).toHaveBeenCalledTimes(1);
-        const args = mockTx.run.mock.calls[0];
-        const query = args[0] as string;
-        const params = args[1];
+        const args = mockTx.run.mock.calls[0] as any[];
+        const query = args![0] as string;
+        const params = args![1];
 
         // Should use MERGE
         expect(query).toContain('MERGE (p)-[r:`MENTIONED_IN`]->(e)');
@@ -116,10 +116,10 @@ describe('graph-write-executor', () => {
         expect(query).toContain('WHERE p.caseId = $caseId AND e.caseId = $caseId');
         
         // Should use parameters
-        expect(params.personId).toBe('p-1');
-        expect(params.evidenceFileId).toBe('e-1');
-        expect(params.approvedByUserId).toBe('user-1');
-        expect(params.caseId).toBe('case-1');
+        expect(params!.personId).toBe('p-1');
+        expect(params!.evidenceFileId).toBe('e-1');
+        expect(params!.approvedByUserId).toBe('user-1');
+        expect(params!.caseId).toBe('case-1');
         
         // Should log audit
         expect(mockAuditService.logAuditAction).toHaveBeenCalledTimes(1);
@@ -135,11 +135,11 @@ describe('graph-write-executor', () => {
             personBId: 'p-2',
             relationshipType: 'ASSOCIATED_WITH',
             reasoning: 'reason'
-        }, 'user-1', 'case-1');
+        } as any, 'user-1', 'case-1');
 
         expect(mockTx.run).toHaveBeenCalledTimes(1);
-        const args = mockTx.run.mock.calls[0];
-        expect(args[0]).toContain('MERGE (pA)-[r:`ASSOCIATED_WITH`]->(pB)');
+        const args = mockTx.run.mock.calls[0] as any[] as any[];
+        expect(args![0]).toContain('MERGE (pA)-[r:`ASSOCIATED_WITH`]->(pB)');
     });
 
     it('executes LinkPersonToAsset with MERGE', async () => {
@@ -152,11 +152,11 @@ describe('graph-write-executor', () => {
             assetId: 'a-1',
             assetType: 'Phone',
             reasoning: 'reason'
-        }, 'user-1', 'case-1');
+        } as any, 'user-1', 'case-1');
 
         expect(mockTx.run).toHaveBeenCalledTimes(1);
-        const args = mockTx.run.mock.calls[0];
-        expect(args[0]).toContain('MERGE (p)-[r:OWNS]->(a)');
-        expect(args[0]).toContain('MATCH (p:Person {id: $personId}), (a:`Phone` {id: $assetId})');
+        const args = mockTx.run.mock.calls[0] as any[] as any[];
+        expect(args![0]).toContain('MERGE (p)-[r:OWNS]->(a)');
+        expect(args![0]).toContain('MATCH (p:Person {id: $personId}), (a:`Phone` {id: $assetId})');
     });
 });

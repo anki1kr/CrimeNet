@@ -70,8 +70,8 @@ export async function extractEntitiesFromChunks(
       
       const struct = extractStructuredFields(chunk.text);
       
-      let extractedEntities = [];
-      let extractedRelations = [];
+      let extractedEntities: any[] = [];
+      let extractedRelations: any[] = [];
       
       if (struct.narrativeText.length > 0) {
         const res = await extractEntitiesAndRelations(struct.narrativeText);

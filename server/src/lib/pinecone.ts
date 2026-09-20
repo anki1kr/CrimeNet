@@ -77,17 +77,17 @@ export async function getHybridVectorStore(namespace: string) {
         parameters: { inputType: 'query', truncate: 'END' }
       });
       
-      const sparseData = sparseResult.data[0];
-      if (sparseData.vectorType !== 'sparse' || !sparseData.sparseValues || !sparseData.sparseIndices) {
+      const sparseData = sparseResult.data[0]!;
+      if (sparseData.vectorType !== 'sparse') {
         throw new Error('Unexpected sparse vector shape from Pinecone Inference API');
       }
 
       // 3. Apply alpha for weighting
       const alpha = env.RAG_HYBRID_ALPHA;
-      const scaledDense = denseVector.map((v: number) => v * alpha);
+      const scaledDense = denseVector!.map((v: number) => v * alpha);
       const scaledSparse = {
         indices: sparseData.sparseIndices,
-        values: sparseData.sparseValues.map(v => v * (1 - alpha))
+        values: sparseData.sparseValues.map((v: any) => v * (1 - alpha))
       };
 
       // 4. Query Pinecone
@@ -127,14 +127,14 @@ export async function getHybridVectorStore(namespace: string) {
       });
 
       const records = documents.map((doc, i) => {
-        const sparseData = sparseResult.data[i];
-        if (sparseData.vectorType !== 'sparse' || !sparseData.sparseValues || !sparseData.sparseIndices) {
+        const sparseData = sparseResult.data[i]!;
+        if (sparseData.vectorType !== 'sparse') {
           throw new Error('Unexpected sparse vector shape for document');
         }
 
         return {
-          id: options.ids![i],
-          values: denseVectors[i],
+          id: options.ids![i]!,
+          values: denseVectors[i]!,
           sparseValues: {
             indices: sparseData.sparseIndices,
             values: sparseData.sparseValues
@@ -148,7 +148,7 @@ export async function getHybridVectorStore(namespace: string) {
       const batchSize = 100;
       for (let i = 0; i < records.length; i += batchSize) {
         const batch = records.slice(i, i + batchSize);
-        await pineconeIndex.namespace(namespace).upsert(batch);
+        await pineconeIndex.namespace(namespace).upsert({ records: batch });
       }
     }
   };

@@ -41,10 +41,10 @@ async function main() {
   const extractedNamesFir2 = [suspectAlias2];
 
   console.log('Running Entity Resolution pipeline for FIR 1...');
-  await resolveExtractedPersons(extractedNamesFir1);
+  await resolveExtractedPersons(extractedNamesFir1, mockCaseId);
   
   console.log('Running Entity Resolution pipeline for FIR 2...');
-  await resolveExtractedPersons(extractedNamesFir2);
+  await resolveExtractedPersons(extractedNamesFir2, mockCaseId);
 
   const p1 = await prisma.person.findFirst({ where: { fullName: suspectAlias1 }, orderBy: { createdAt: 'desc' } });
   const p2 = await prisma.person.findFirst({ where: { fullName: suspectAlias2 }, orderBy: { createdAt: 'desc' } });

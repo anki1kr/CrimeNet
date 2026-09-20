@@ -46,7 +46,8 @@ export async function importTransactionFile(
   buffer: Buffer,
   caseId: string,
   evidenceFileId: string,
-  mapping: TransactionColumnMapping = DEFAULT_TRANSACTION_MAPPING
+  mapping: TransactionColumnMapping = DEFAULT_TRANSACTION_MAPPING,
+  options?: { dryRun?: boolean }
 ): Promise<TransactionImportSummary> {
   const rows = await parseStructuredCsv(buffer);
   const summary: TransactionImportSummary = {
@@ -216,6 +217,11 @@ export async function importTransactionFile(
         confidenceScore,
         sourceEvidenceId: evidenceFileId,
       });
+    }
+
+    if (options?.dryRun) {
+      summary.transactionsCreated = transactionsToCreate.length;
+      return;
     }
 
     // Insert transactions sequentially in TX to get IDs

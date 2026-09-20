@@ -29,12 +29,13 @@ export async function processFaceEmbeddings(
           policeStationId
         },
         include: {
-          persons: true
+          personLinks: true
         }
       });
       
+      console.log('matchingCases:', JSON.stringify(matchingCases));
       for (const c of matchingCases) {
-        for (const pc of c.persons) {
+        for (const pc of c.personLinks) {
           hintedPersonIds.push(pc.personId);
         }
       }
@@ -110,7 +111,7 @@ export async function processFaceEmbeddings(
       // Prioritize candidate if they match the hint
       const hintedCandidate = candidates.find(c => c.person && hintedPersonIds.includes(c.person.id));
       if (hintedCandidate) {
-        bestMatchPersonId = hintedCandidate.person.id;
+        bestMatchPersonId = hintedCandidate.person!.id;
       } else {
         const bestMatch = candidates.sort((a, b) => b.score - a.score)[0];
         if (bestMatch && bestMatch.person) {
@@ -119,7 +120,7 @@ export async function processFaceEmbeddings(
       }
     } else if (hintedPersonIds.length > 0) {
       // If there are no biometric candidates (e.g., person's first photo), surface the hinted person
-      bestMatchPersonId = hintedPersonIds[0];
+      bestMatchPersonId = hintedPersonIds[0] || null;
     }
     
     if (bestMatchPersonId) {

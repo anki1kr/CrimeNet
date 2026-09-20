@@ -19,7 +19,7 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
   }
 
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
   const user = {
     id: sessionUser.id as string,
     role: sessionUser.role as string,
@@ -71,7 +71,7 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   }
 
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
   const user = {
     id: sessionUser.id as string,
     role: sessionUser.role as string,
@@ -86,26 +86,32 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   
   let initialState: any = {};
   
-  if (req.file) {
+    if (req.file) {
+    const { createHash } = await import('crypto');
+    const sha256Hash = createHash('sha256').update(req.file.buffer).digest('hex');
+    
+    let sourceType: any = 'DOCUMENT';
+    if (req.file.mimetype.startsWith('image/')) sourceType = 'IMAGE';
+    else if (req.file.mimetype === 'text/csv') {
+      const content = req.file.buffer.toString('utf-8');
+      sourceType = (content.includes('Transaction_ID') || content.includes('IFSC')) ? 'BANK_STATEMENT' : 'CDR';
+    }
+
     const evidenceFileId = randomUUID();
     const r2Key = `evidence/${caseId}/${evidenceFileId}-${req.file.originalname}`;
     await uploadToR2(r2Key, req.file.buffer, req.file.mimetype);
     
-    const caseRecord = await prisma.case.findUnique({ where: { id: caseId } });
-    
-    await prisma.evidenceFile.create({
-      data: {
-        id: evidenceFileId,
-        caseId,
-        uploadedById: userId || 'system',
-        policeStationId: caseRecord?.policeStationId || 'unknown',
-        fileName: req.file.originalname,
-        fileType: req.file.mimetype,
-        r2ObjectKey: r2Key,
-        fileSize: req.file.size,
-        status: 'PENDING'
-      }
+    const { createEvidenceFile } = await import('../repositories/evidence-file.repository.js');
+    await createEvidenceFile({
+      id: evidenceFileId,
+      caseId,
+      sourceType,
+      r2ObjectKey: r2Key,
+      sha256Hash,
+      uploadedById: userId || 'system',
     });
+    
+    const caseRecord = await prisma.case.findUnique({ where: { id: caseId } });
 
     if (req.file.mimetype.startsWith('image/')) {
         const formData = new FormData();
@@ -130,10 +136,10 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
                         intent: 'write',
                         proposal: {
                             type: 'LinkPersonToEvidence',
-                            personId: matchedCandidate.person.id,
+                            personId: matchedCandidate.person!.id,
                             evidenceFileId,
                             relationshipType: 'ASSOCIATED_WITH',
-                            reasoning: `Matched photo to existing case subject ${matchedCandidate.person.fullName || matchedCandidate.person.id} with score ${matchedCandidate.score.toFixed(2)}`
+                            reasoning: `Matched photo to existing case subject ${matchedCandidate.person!.fullName || matchedCandidate.person!.id} with score ${matchedCandidate.score.toFixed(2)}`
                         }
                     };
                 } else {
@@ -148,9 +154,9 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
         
         let summary;
         if (format === 'CDR') {
-            summary = await importCdrFile(req.file.buffer, caseId, evidenceFileId, undefined, true);
+            summary = await importCdrFile(req.file.buffer, caseId, evidenceFileId, undefined, { dryRun: true });
         } else {
-            summary = await importTransactionFile(req.file.buffer, caseId, evidenceFileId, undefined, true);
+            summary = await importTransactionFile(req.file.buffer, caseId, evidenceFileId, undefined, { dryRun: true });
         }
         
         initialState = {
@@ -194,13 +200,13 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
   }
 
   const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  if (!sessionUser) throw AppError.unauthorized('Not authenticated');
+  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
   const user = {
     id: sessionUser.id as string,
     role: sessionUser.role as string,
     policeStationId: sessionUser.policeStationId as string | undefined
   };
-  const result = await resumeChatQuery(threadId, decision, user);
+  const result = await resumeChatQuery(threadId as string, decision, user);
 
   const userId = user.id;
 
@@ -209,7 +215,7 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
     action: 'NL_QUERY',
     resourceType: 'case',
     resourceId: 'unknown',
-    metadata: { threadId, decision, action: 'resume' },
+    metadata: { threadId: threadId as string, decision, action: 'resume' },
     ipAddress: req.ip,
   });
 

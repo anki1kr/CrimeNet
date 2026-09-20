@@ -49,7 +49,7 @@ async function main() {
       const ids = items.map(item => item.id);
       
       // Fetch original vectors and metadata
-      const fetchResponse = await oldIndex.namespace(namespace).fetch(ids);
+      const fetchResponse = await oldIndex.namespace(namespace).fetch({ ids });
       
       const textsToEmbed: string[] = [];
       const validItems: typeof items = [];
@@ -77,7 +77,7 @@ async function main() {
         const originalRecord = fetchResponse.records[item.id];
         const sparseData = sparseResult.data[idx];
 
-        if (sparseData.vectorType !== 'sparse' || !sparseData.sparseValues || !sparseData.sparseIndices) {
+        if (sparseData.vectorType !== 'sparse') {
           throw new Error('Unexpected sparse vector shape for document');
         }
 
@@ -93,7 +93,7 @@ async function main() {
       });
 
       // Upsert to the new hybrid index
-      await hybridIndex.namespace(namespace).upsert(upsertBatch);
+      await hybridIndex.namespace(namespace).upsert({ records: upsertBatch });
     }
   }
 

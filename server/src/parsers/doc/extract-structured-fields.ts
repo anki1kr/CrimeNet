@@ -88,8 +88,8 @@ export function extractStructuredFields(rawText: string): StructuredDocumentExtr
     // But to avoid catching "He said: ...", we can be a bit more selective.
     const match = line.match(/^([^:]+?)\s*:\s*(.+)$/);
     if (match) {
-      const leftSide = match[1].trim();
-      const rightSide = match[2].trim();
+      const leftSide = match[1]?.trim() || '';
+      const rightSide = match[2]?.trim() || '';
 
       const wordCount = leftSide.split(/\s+/).length;
 

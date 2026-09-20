@@ -1,11 +1,9 @@
 import prisma from '../lib/db.js';
 import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
 import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
-import { redactNonRelevantPii } from '../security/pii-redaction.service.js';
 import { classifyConfidence, type ConfidenceThresholds } from '../entity-resolution/resolution-confidence.js';
 import { metaphone } from 'metaphone';
 import { getIndianNameVariantScore } from '../entity-resolution/name-variant-match.service.js';
-import { getSecondarySignalBonus } from '../entity-resolution/secondary-signal.service.js';
 
 /**
  * Threshold boundaries for text-based (Levenshtein fuzzy + Metaphone phonetic) name matching.
@@ -26,7 +24,7 @@ const PHONETIC_SENTINEL_SCORE = 0.75;
 export async function resolveExtractedPersons(personNames: string[], caseId: string, evidenceFileId?: string) {
   if (!personNames || personNames.length === 0) return [];
 
-  const resolvedPersons = [];
+  const resolvedPersons: any[] = [];
 
   // Deduplicate incoming names
   const uniqueNames = Array.from(new Set(personNames.map((n) => n.trim()))).filter(Boolean);

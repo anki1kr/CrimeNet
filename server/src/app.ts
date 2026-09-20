@@ -41,6 +41,25 @@ registerRoutes(app);
 
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, () => {
   console.log(`CrimeNet server listening on PORT ${env.PORT}`);
 });
+
+async function shutdown(signal: string) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  server.close(async () => {
+    console.log('HTTP server closed.');
+    const { default: prisma } = await import('./lib/db.js');
+    await prisma.$disconnect();
+    console.log('Prisma disconnected.');
+    
+    const { default: neo4jDriver } = await import('./graph/neo4j.client.js');
+    await neo4jDriver.close();
+    console.log('Neo4j disconnected.');
+    
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -10,7 +10,7 @@ mock.module('../lib/db.js', () => ({
     case: {
       findMany: async (args: any) => {
         return dbCases.filter(c => {
-          if (args.where?.firNumber?.contains && c.firNumber.includes(args.where.firNumber.contains)) {
+          console.log(args.where, c.firNumber); if (args.where?.firNumber?.contains && c.firNumber.includes(args.where.firNumber.contains)) {
             return true;
           }
           return false;
@@ -76,9 +76,7 @@ describe('processFaceEmbeddings', () => {
       id: 'case_1',
       firNumber: '1a2b3c4d',
       policeStationId: 'station_1',
-      persons: [
-        { personId: 'person_hinted' }
-      ]
+      personLinks: [{ personId: 'person_hinted', person: { id: 'person_hinted' } }]
     });
 
     // Run processing with a filename that has the hint
@@ -98,9 +96,7 @@ describe('processFaceEmbeddings', () => {
       id: 'case_1',
       firNumber: 'hint99',
       policeStationId: 'station_1',
-      persons: [
-        { personId: 'person_hinted' }
-      ]
+      personLinks: [{ personId: 'person_hinted', person: { id: 'person_hinted' } }]
     });
 
     // Provide biometric matches: someone else scored higher (0.9), but hinted is present (0.75)
