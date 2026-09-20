@@ -8,12 +8,17 @@ from fastapi.responses import Response
 
 app = FastAPI(title="Document Enhancement Service")
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "dev-internal-service-key-123")
+import hmac
+
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
+
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10MB
 MAX_IMAGE_DIM = 4096
 
 async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if x_internal_service_key != INTERNAL_SERVICE_KEY:
+    if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal service key")
     return x_internal_service_key
 

@@ -5,8 +5,12 @@ import os
 from insightface.app import FaceAnalysis
 from typing import List, Dict, Any
 
+import hmac
+
 # Ensure INTERNAL_SERVICE_KEY is present; fail to start if it isn't.
-INTERNAL_SERVICE_KEY = os.environ["INTERNAL_SERVICE_KEY"]
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 
 app = FastAPI()
 
@@ -46,7 +50,7 @@ except Exception as e:
     app.state.restorer = None
 
 async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if x_internal_service_key != INTERNAL_SERVICE_KEY:
+    if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal service key")
     return x_internal_service_key
 

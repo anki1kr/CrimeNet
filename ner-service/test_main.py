@@ -44,3 +44,11 @@ def test_extract_unsupported_language():
     data = response.json()
     assert data["detectedLanguage"] == "ja"
     assert data["languageSupport"] == "unsupported"
+
+def test_extract_missing_key():
+    response = client.post("/extract", json={"text": "Hello"})
+    assert response.status_code == 422 # missing header is a validation error in fastapi
+
+def test_extract_invalid_key():
+    response = client.post("/extract", headers={"x-internal-service-key": "wrong-key"}, json={"text": "Hello"})
+    assert response.status_code == 401

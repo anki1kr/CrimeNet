@@ -8,8 +8,12 @@ import langdetect
 from langdetect.lang_detect_exception import LangDetectException
 from transformers import AutoTokenizer, AutoModelForTokenClassification, pipeline
 
+import hmac
+
 # Ensure INTERNAL_SERVICE_KEY is present; fail to start if it isn't.
-INTERNAL_SERVICE_KEY = os.environ["INTERNAL_SERVICE_KEY"]
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 
 app = FastAPI()
 
@@ -56,7 +60,7 @@ PHONE_REGEX = re.compile(r'\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]
 MAX_TEXT_LENGTH = 2000
 
 async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if x_internal_service_key != INTERNAL_SERVICE_KEY:
+    if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal service key")
     return x_internal_service_key
 

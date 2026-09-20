@@ -18,8 +18,12 @@ app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:4000' }))
 app.use(express.json());
 
 app.use((req, res, next) => {
-  const key = req.headers['x-internal-service-key'];
-  if (key !== INTERNAL_SERVICE_KEY) {
+  const key = req.headers['x-internal-service-key'] as string;
+  if (!key || key.length !== INTERNAL_SERVICE_KEY.length) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid internal service key' });
+  }
+  
+  if (!crypto.timingSafeEqual(Buffer.from(key), Buffer.from(INTERNAL_SERVICE_KEY))) {
     return res.status(401).json({ error: 'Unauthorized: Invalid internal service key' });
   }
   next();
