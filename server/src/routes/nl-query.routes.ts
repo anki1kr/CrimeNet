@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 ﻿import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -10,24 +11,21 @@ export const nlQueryRouter = Router();
 nlQueryRouter.use(requireAuth);
 
 // POST /api/nl-query — case access checked in controller (caseId in body)
-nlQueryRouter.post(
-  '/',
-  requirePermission('graph', 'read'),
+nlQueryRouter.post('/',
+  withAudit('RAG_QUERY', 'nl-query'),requirePermission('graph', 'read'),
   asyncHandler(handleNlQuery),
 );
 
 // POST /api/nl-query/chat — graph write proposal; case access in controller
-nlQueryRouter.post(
-  '/chat',
-  requirePermission('graph', 'proposeWrite'),
+nlQueryRouter.post('/chat',
+  withAudit('RAG_QUERY', 'nl-query'),requirePermission('graph', 'proposeWrite'),
   uploadSingleFile,
   asyncHandler(handleChatQuery),
 );
 
 // POST /api/nl-query/chat/:threadId/resume — requires graph:approveWrite
 // Thread ownership + case access checked in controller.
-nlQueryRouter.post(
-  '/chat/:threadId/resume',
-  requirePermission('graph', 'approveWrite'),
+nlQueryRouter.post('/chat/:threadId/resume',
+  withAudit('RAG_QUERY', 'nl-query'),requirePermission('graph', 'approveWrite'),
   asyncHandler(handleResumeQuery),
 );

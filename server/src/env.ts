@@ -1,3 +1,4 @@
+import { logger } from './utils/logger.js';
 /**
  * Centralised environment variable validation.
  *
@@ -19,6 +20,24 @@ export const envSchema = z.object({
   // ── Better Auth ─────────────────────────────────────────────────────────────
   BETTER_AUTH_SECRET: z.string().min(16, 'BETTER_AUTH_SECRET must be at least 16 characters'),
   BETTER_AUTH_URL: z.string().url('BETTER_AUTH_URL must be a valid URL'),
+  AUTH_PROVIDERS: z.string().default('google'),
+  REQUIRE_MFA: stringbool().default(true),
+  SESSION_MAX_HOURS: z.coerce.number().default(12),
+  SESSION_IDLE_MINUTES: z.coerce.number().default(30),
+
+  // ── Admin & Bootstrap ─────────────────────────────────────────────────────────
+  BOOTSTRAP_ADMIN_EMAIL: z.string().email().optional(),
+  INVITE_TTL_HOURS: z.coerce.number().default(72),
+
+  // ── Perimeter ─────────────────────────────────────────────────────────────────
+  CORS_ORIGINS: z.string().default('http://localhost:3000'),
+  TRUST_PROXY: stringbool().default(false),
+
+  // ── OIDC ────────────────────────────────────────────────────────────────────
+  OIDC_ISSUER: z.string().url().optional(),
+  OIDC_CLIENT_ID: z.string().optional(),
+  OIDC_CLIENT_SECRET: z.string().optional(),
+  OIDC_SCOPES: z.string().optional(),
 
   // ── Google OAuth ─────────────────────────────────────────────────────────────
   GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
@@ -31,6 +50,7 @@ export const envSchema = z.object({
    * unless you set hd=* (not recommended for production).
    */
   ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().min(1, 'ALLOWED_GOOGLE_WORKSPACE_DOMAIN is required'),
+  ALLOWED_EMAIL_DOMAINS: z.string().optional(),
 
   // ── Pinecone ──────────────────────────────────────────────────────────────────
   PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
@@ -137,9 +157,9 @@ export const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Invalid environment variables:');
+  logger.error('❌ Invalid environment variables:');
   for (const issue of parsed.error.issues) {
-    console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+    logger.error(`  ${issue.path.join('.')}: ${issue.message}`);
   }
   process.exit(1);
 }

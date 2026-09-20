@@ -46,26 +46,43 @@ export async function inviteOnlyCreateBefore(
 ): Promise<{ data: UserBeforeCreateInput }> {
   const { email } = user;
 
-  // Look up an invite for this email.
+  const normalizedEmail = email.toLowerCase().trim();
+
+  const { env } = await import('../env.js');
+  if (env.ALLOWED_EMAIL_DOMAINS) {
+    const domain = normalizedEmail.split('@')[1] || '';
+    const allowed = env.ALLOWED_EMAIL_DOMAINS.split(',').map((d: string) => d.trim().toLowerCase());
+    if (!allowed.includes(domain)) {
+      throw AppError.forbidden(403, 'Email domain not allowed');
+    }
+  }
+
+  // Look up an invite for this email (just to get role/station data).
   const invite = await prisma.invitedUser.findUnique({
-    where: { email },
-    select: { id: true, status: true, role: true, policeStationId: true },
+    where: { email: normalizedEmail },
+    select: { id: true, status: true, role: true, policeStationId: true, expiresAt: true },
   });
 
-  if (!invite || invite.status !== 'PENDING') {
+  if (!invite || invite.status !== 'PENDING' || invite.expiresAt < new Date()) {
     throw AppError.forbidden(
       403,
       invite?.status === 'ACTIVE'
         ? 'Your account is already active — sign in again if you were signed out.'
+        : invite?.expiresAt && invite.expiresAt < new Date()
+        ? 'Your invite has expired.'
         : 'Your account has not been provisioned. Contact your station admin.',
     );
   }
 
-  // Flip the invite to ACTIVE and stamp the activation time.
-  await prisma.invitedUser.update({
-    where: { id: invite.id },
+  // Atomic consumption: ensures no double-use race.
+  const { count } = await prisma.invitedUser.updateMany({
+    where: { id: invite.id, status: 'PENDING', expiresAt: { gt: new Date() } },
     data: { status: 'ACTIVE', activatedAt: new Date() },
   });
+
+  if (count !== 1) {
+    throw AppError.forbidden(403, 'Your invite is no longer valid or has already been used.');
+  }
 
   // Return the mutated user data — Better Auth's hook contract requires
   // wrapping it in `{ data: ... }` (see init-options type definition).
@@ -73,8 +90,53 @@ export async function inviteOnlyCreateBefore(
   return {
     data: {
       ...user,
+      email: normalizedEmail,
       role: invite.role,
       policeStationId: invite.policeStationId ?? null,
     },
   };
+}
+
+export async function syncUserOnSessionCreate(
+  session: any,
+  _context: GenericEndpointContext | null,
+): Promise<{ data: any }> {
+  // We need to look up the user by session.userId
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { id: true, email: true, banned: true },
+  });
+
+  if (!user) throw AppError.forbidden(403, 'User not found');
+  if (user.banned) throw AppError.forbidden(403, 'Your account is banned');
+
+  // Verify authoritative invite
+  const invite = await prisma.invitedUser.findUnique({
+    where: { email: user.email },
+    select: { status: true, role: true, policeStationId: true },
+  });
+
+  if (!invite || invite.status === 'REVOKED') {
+    throw AppError.forbidden(403, 'Your access has been revoked');
+  }
+
+  // Synchronize role and policeStationId if they drifted
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { role: invite.role, policeStationId: invite.policeStationId },
+  });
+
+  // Enforce max 2 concurrent sessions
+  const activeSessions = await prisma.session.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (activeSessions.length >= 2) {
+    const toRevoke = activeSessions.slice(1); // keep the most recent 1, plus this new 1 = 2
+    for (const sess of toRevoke) {
+      await prisma.session.delete({ where: { id: sess.id } });
+    }
+  }
+
+  return { data: session };
 }

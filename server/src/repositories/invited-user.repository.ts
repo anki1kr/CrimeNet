@@ -39,12 +39,14 @@ export async function listInvitedUsers() {
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
 export async function createInvitedUser(data: CreateInvitedUserInput) {
+  const { env } = await import('../env.js');
   return prisma.invitedUser.create({
     data: {
       email: data.email,
       role: data.role,
       policeStationId: data.policeStationId ?? null,
       invitedById: data.invitedById,
+      expiresAt: new Date(Date.now() + env.INVITE_TTL_HOURS * 60 * 60 * 1000),
       // status defaults to PENDING in the schema
     },
     select: {

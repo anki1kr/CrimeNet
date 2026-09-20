@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -8,8 +9,7 @@ export const crossCaseSearchRouter = Router();
 
 crossCaseSearchRouter.use(requireAuth);
 
-crossCaseSearchRouter.post(
-  '/',
-  requirePermission('crossCaseSearch', 'read'),
+crossCaseSearchRouter.post('/',
+  withAudit('WRITE', 'cross-case-search'),requirePermission('crossCaseSearch', 'read'),
   asyncHandler(handleCrossCaseSearch),
 );

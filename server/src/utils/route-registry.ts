@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Route Registry
  * Utility to inspect Express and extract all registered routes.
  */
@@ -9,6 +9,8 @@ export interface RouteInfo {
   path: string;
   hasAuth: boolean;
   permission?: string;
+  hasAudit: boolean;
+  auditAction?: string;
 }
 
 export function getRegisteredRoutes(app: Express): RouteInfo[] {
@@ -25,6 +27,8 @@ export function getRegisteredRoutes(app: Express): RouteInfo[] {
       
       let hasAuth = false;
       let permission: string | undefined;
+      let hasAudit = false;
+      let auditAction: string | undefined;
 
       const stack = layer.route ? layer.route.stack : [layer];
       
@@ -33,6 +37,9 @@ export function getRegisteredRoutes(app: Express): RouteInfo[] {
           hasAuth = true;
         } else if (s.handle && (s.handle as any).__permission) {
           permission = (s.handle as any).__permission;
+        } else if (s.handle && (s.handle as any).__auditAction) {
+          hasAudit = true;
+          auditAction = (s.handle as any).__auditAction;
         }
         if (s.handle && s.handle.name === 'requireAuth') hasAuth = true;
       }
@@ -42,11 +49,16 @@ export function getRegisteredRoutes(app: Express): RouteInfo[] {
         path: finalPath,
         hasAuth,
         permission,
+        hasAudit,
+        auditAction,
       });
     }
   }
 
   function split(thing: any): string[] {
+    if (!thing) {
+      return [""];
+    }
     if (typeof thing === "string") {
       return thing.split("/");
     } else if (thing.fast_slash) {
@@ -60,6 +72,7 @@ export function getRegisteredRoutes(app: Express): RouteInfo[] {
     }
   }
 
-  app._router.stack.forEach(print.bind(null, []));
+  const router = (app as any).router || (app as any)._router;
+  router.stack.forEach(print.bind(null, []));
   return routes;
 }

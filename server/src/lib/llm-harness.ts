@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 /**
  * Hardened LLM harness — unified entry point for all OpenAI calls.
  *
@@ -84,7 +85,7 @@ export async function runStructuredLlm<T>({
     return result;
   } catch (error: any) {
     recordFailure();
-    console.error(`[llm-harness] Error in ${context}:`, error);
+    logger.error(error, `[llm-harness] Error in ${context}:`);
     throw error;
   }
 }
@@ -117,7 +118,8 @@ export async function runTextLlm({
     return result;
   } catch (error: any) {
     recordFailure();
-    console.error(`[llm-harness] Error in ${context}:`, error);
+    logger.error(error, `[llm-harness] Error in ${context}:`);
     throw error;
   }
 }
+

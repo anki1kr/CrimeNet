@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'bun:test';
 import { hasPermission, hasAccess, POLICY_MATRIX, Role } from './policy/index.js';
 import type { Resource } from './policy/types.js';
 
@@ -66,7 +66,7 @@ describe('RBAC Policy — action-aware checks', () => {
   it('all roles in POLICY_MATRIX are known Role values', () => {
     const knownRoles = Object.values(Role);
     for (const roleStr of Object.keys(POLICY_MATRIX)) {
-      expect(knownRoles).toContain(roleStr);
+      expect(knownRoles).toContain(roleStr as any);
     }
   });
 });

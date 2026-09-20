@@ -1,4 +1,3 @@
-
 // ============================================================================
 // CORE ENTITIES (graph nodes' relational source)
 // Kept deliberately "flat" — no direct FK to each other. Any relationship

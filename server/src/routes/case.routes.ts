@@ -1,4 +1,5 @@
-﻿import { Router } from 'express';
+import { withAudit } from '../middleware/audit.middleware.js';
+import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
@@ -14,39 +15,34 @@ export const caseRouter = Router();
 
 caseRouter.use(requireAuth);
 
-caseRouter.post(
-  '/',
-  requirePermission('case', 'create'),
+caseRouter.post('/',
+  withAudit('CASE_CREATE', 'case'),requirePermission('case', 'create'),
   asyncHandler(createCase),
 );
 
-caseRouter.get(
-  '/',
-  requirePermission('case', 'read'),
+caseRouter.get('/',
+  withAudit('READ', 'case'),requirePermission('case', 'read'),
   asyncHandler(getCases),
 );
 
-caseRouter.get(
-  '/:id',
-  requirePermission('case', 'read', {
-    caseResolver: (req) => Promise.resolve(req.params.id),
+caseRouter.get('/:id',
+  withAudit('READ', 'case'),requirePermission('case', 'read', {
+    caseResolver: (req) => Promise.resolve(req.params.id as string),
   }),
   asyncHandler(getCase),
 );
 
-caseRouter.patch(
-  '/:id',
-  requirePermission('case', 'update', {
-    caseResolver: (req) => Promise.resolve(req.params.id),
+caseRouter.patch('/:id',
+  withAudit('CASE_UPDATE', 'case'),requirePermission('case', 'update', {
+    caseResolver: (req) => Promise.resolve(req.params.id as string),
   }),
   asyncHandler(updateCase),
 );
 
 // Hard delete removed — cases are archived to preserve evidence chain of custody.
-caseRouter.post(
-  '/:id/archive',
-  requirePermission('case', 'archive', {
-    caseResolver: (req) => Promise.resolve(req.params.id),
+caseRouter.post('/:id/archive',
+  withAudit('CASE_DELETE', 'case'),requirePermission('case', 'archive', {
+    caseResolver: (req) => Promise.resolve(req.params.id as string),
   }),
   asyncHandler(archiveCase),
 );

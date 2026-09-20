@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import { OpenApiGeneratorV3 } from '@asteasolutions/zod-to-openapi';
 import { registry } from './registry.js';
 import * as fs from 'fs';
@@ -18,7 +19,7 @@ function generateOpenAPISpec() {
 
   const filePath = path.join(process.cwd(), 'openapi.json');
   fs.writeFileSync(filePath, JSON.stringify(document, null, 2), 'utf-8');
-  console.log(`Generated OpenAPI spec at ${filePath}`);
+  logger.info(`Generated OpenAPI spec at ${filePath}`);
 }
 
 generateOpenAPISpec();

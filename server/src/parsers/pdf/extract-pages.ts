@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 /**
  * PDF page extractor.
  *
@@ -51,7 +52,7 @@ export async function extractPages(buffer: Buffer): Promise<PageText[]> {
   let hasBlank = result.pages.some(p => p.text.trim().length === 0);
 
   if (hasBlank && env.DOCUMENT_ENHANCEMENT_SERVICE_URL) {
-    console.warn('PDF has blank pages (likely scanned), attempting full PDF OCR fallback via ocrmypdf...');
+    logger.warn('PDF has blank pages (likely scanned), attempting full PDF OCR fallback via ocrmypdf...');
     try {
       const formData = new FormData();
       formData.append('file', new Blob([buffer as any], { type: 'application/pdf' }), 'doc.pdf');
@@ -64,12 +65,12 @@ export async function extractPages(buffer: Buffer): Promise<PageText[]> {
         const ocrBuffer = Buffer.from(await res.arrayBuffer());
         parser = new PDFParse({ data: ocrBuffer });
         result = (await parser.getText()) as PdfTextResult;
-        console.warn('OCR fallback succeeded.');
+        logger.warn('OCR fallback succeeded.');
       } else {
-        console.warn(`OCR fallback failed: ${res.status} ${res.statusText}`);
+        logger.warn(`OCR fallback failed: ${res.status} ${res.statusText}`);
       }
     } catch (err) {
-      console.warn(`OCR fallback error: ${err}`);
+      logger.warn(`OCR fallback error: ${err}`);
     }
   }
 

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
@@ -50,7 +51,7 @@ export async function confirmFaceMatch(req: Request, res: Response): Promise<voi
           aliases: person.aliases,
           status: person.status,
           updatedAt: person.updatedAt,
-        }).catch((err) => console.error('[graph] syncPersonNode failed after face confirm', err));
+        }).catch((err) => logger.error(err, '[graph] syncPersonNode failed after face confirm'));
       }
     })();
   }
@@ -92,3 +93,4 @@ export async function rejectFaceMatch(req: Request, res: Response): Promise<void
 
   AppResponse.ok(res, 'Face match rejected.', { success: true });
 }
+

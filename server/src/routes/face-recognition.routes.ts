@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 ﻿import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -19,14 +20,12 @@ async function faceCaseResolver(req: any): Promise<string | null> {
   return face?.evidenceFile?.caseId ?? null;
 }
 
-faceRecognitionRouter.post(
-  '/:id/confirm',
-  requirePermission('face', 'decide', { caseResolver: faceCaseResolver }),
+faceRecognitionRouter.post('/:id/confirm',
+  withAudit('FACE_MATCH_CONFIRM', 'face-recognition'),requirePermission('face', 'decide', { caseResolver: faceCaseResolver }),
   asyncHandler(faceController.confirmFaceMatch),
 );
 
-faceRecognitionRouter.post(
-  '/:id/reject',
-  requirePermission('face', 'decide', { caseResolver: faceCaseResolver }),
+faceRecognitionRouter.post('/:id/reject',
+  withAudit('FACE_MATCH_REJECT', 'face-recognition'),requirePermission('face', 'decide', { caseResolver: faceCaseResolver }),
   asyncHandler(faceController.rejectFaceMatch),
 );

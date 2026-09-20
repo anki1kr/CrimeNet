@@ -1,4 +1,3 @@
-
 // ============================================================================
 // EDGES — each mirrors a Neo4j edge type (§3 C.2), carries
 // timestamp + sourceReliability + confidenceScore, and is itself SOURCE DATA
@@ -56,7 +55,6 @@ model Transaction {
   @@map("transaction")
 }
 
-
 // Two persons observed together (at a location, in a time window) — the
 // source signal, distinct from FamilyOrAssociate which is a claimed
 // relationship independent of any single sighting.
@@ -89,7 +87,6 @@ enum AssociationType {
   KNOWN_CRIMINAL_LINK
 }
 
-
 // A claimed/confirmed relationship between two persons — independent of any
 // single sighting (unlike CoOccurrence).
 model FamilyOrAssociate {
@@ -116,7 +113,6 @@ enum OwnedAssetType {
   VEHICLE
   BANK_ACCOUNT
 }
-
 
 // Ownership is its own edge (not a hard FK on Phone/Vehicle/BankAccount)
 // because it is a *claim* requiring the same confirm/reject flow as any
@@ -145,7 +141,6 @@ model Ownership {
   @@index([bankAccountId])
   @@map("ownership")
 }
-
 
 // A person physically placed at a location at a time (surveillance-derived),
 // distinct from CoOccurrence which is person-to-person.

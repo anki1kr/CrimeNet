@@ -1,5 +1,6 @@
 import { AppError } from '../types/app-error.js';
 import { env } from '../env.js';
+import { serviceHeaders } from '../utils/service-headers.js';
 import { downloadFromR2 } from '../lib/r2.js';
 import prisma from '../lib/db.js';
 import { inngest } from '../inngest/client.js';
@@ -48,9 +49,7 @@ export async function processFaceEmbeddings(
 
   const res = await fetch(`${env.FACE_RECOGNITION_SERVICE_URL}/detect-and-embed`, {
     method: 'POST',
-    headers: {
-      'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY
-    },
+    headers: serviceHeaders(),
     body: formData as any,
   });
 

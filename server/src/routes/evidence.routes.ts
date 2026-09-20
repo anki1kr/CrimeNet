@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 ﻿/**
  * Evidence routes — all endpoints under /api/evidence.
  * P04: evidence:upload permission + case-level access check.
@@ -26,9 +27,8 @@ evidenceRouter.use(requireAuth);
  * Warrant is also checked (faceMatch/entityResolution/bulkFinancial warrant gate
  * is now on those specific routes — evidence upload uses its own resource gate).
  */
-evidenceRouter.post(
-  '/upload',
-  uploadLimiter,
+evidenceRouter.post('/upload',
+  withAudit('EVIDENCE_UPLOAD', 'evidence'),uploadLimiter,
   requirePermission('evidence', 'upload', {
     caseResolver: (req) => Promise.resolve(
       typeof req.body?.caseId === 'string' ? req.body.caseId : undefined

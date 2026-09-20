@@ -20,11 +20,12 @@
  */
 
 import { betterAuth } from 'better-auth';
-import { bearer, admin } from 'better-auth/plugins';
+import { bearer, admin, twoFactor, genericOAuth } from 'better-auth/plugins';
+import { passkey } from '@better-auth/passkey';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import prisma from './db.js';
 import { env } from '../env.js';
-import { inviteOnlyCreateBefore } from '../auth/invite-only.hook.js';
+import { inviteOnlyCreateBefore, syncUserOnSessionCreate } from '../auth/invite-only.hook.js';
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -60,6 +61,24 @@ export const auth = betterAuth({
     bearer(),
     // admin: exposes banUser / revokeUserSessions for account lifecycle (§6.4).
     admin(),
+    // twoFactor: TOTP and backup codes
+    twoFactor({
+      issuer: "CrimeNet",
+    }),
+    // passkey: WebAuthn support
+    passkey(),
+    // genericOAuth: configurable OIDC provider
+    genericOAuth({
+      config: [
+        {
+          providerId: "oidc",
+          discoveryUrl: env.OIDC_ISSUER ?? "",
+          clientId: env.OIDC_CLIENT_ID ?? "",
+          clientSecret: env.OIDC_CLIENT_SECRET ?? "",
+          scopes: env.OIDC_SCOPES ? env.OIDC_SCOPES.split(",") : [],
+        }
+      ]
+    }),
   ],
 
   // ── Additional fields on the User table (§6.3) ───────────────────────────
@@ -89,5 +108,52 @@ export const auth = betterAuth({
         before: inviteOnlyCreateBefore,
       },
     },
+    session: {
+      create: {
+        before: syncUserOnSessionCreate,
+        after: async (session: any) => {
+          const { logAuditAction } = await import('../audit/audit.service.js');
+          await logAuditAction({
+            userId: session.userId,
+            action: 'LOGIN',
+            resourceType: 'user',
+            resourceId: session.userId,
+            metadata: { sessionId: session.id },
+            ipAddress: session.ipAddress ?? undefined,
+          });
+        }
+      },
+      delete: {
+        after: async (session: any) => {
+          if (!session) return;
+          const { logAuditAction } = await import('../audit/audit.service.js');
+          await logAuditAction({
+            userId: session.userId,
+            action: 'LOGOUT',
+            resourceType: 'user',
+            resourceId: session.userId,
+            metadata: { sessionId: session.id },
+          });
+        }
+      }
+    },
   },
+
+  // ── Sessions ──────────────────────────────────────────────────────────────────
+  session: {
+    expiresIn: env.SESSION_MAX_HOURS * 60 * 60,
+    updateAge: 5 * 60, // update session in db every 5 min to track idle
+    cookieCache: {
+      maxAge: 5 * 60,
+    }
+  },
+
+  advanced: {
+    cookiePrefix: "crimenet",
+    defaultCookieAttributes: {
+      secure: true,
+      httpOnly: true,
+      sameSite: "lax",
+    }
+  }
 });

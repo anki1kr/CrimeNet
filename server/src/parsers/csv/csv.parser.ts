@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 import Papa from 'papaparse';
 import type { FileParser, ParsedChunk, ParserOptions } from '../types.js';
 import { registerParser } from '../registry.js';
@@ -49,7 +50,7 @@ export async function parseStructuredCsv(buffer: Buffer): Promise<Record<string,
         if (results.errors.length > 0) {
           // Log errors but continue if data was parsed. 
           // For severe errors, we might want to reject, but PapaParse usually recovers well.
-          console.warn('[csv.parser] Parsing warnings:', results.errors);
+          logger.warn(results.errors, '[csv.parser] Parsing warnings:');
         }
         resolve(results.data);
       },

@@ -1,4 +1,5 @@
 import { env } from '../env.js';
+import { serviceHeaders } from '../utils/service-headers.js';
 
 export interface ExtractedEntity {
   text: string;
@@ -25,10 +26,7 @@ export async function extractEntitiesAndRelations(text: string): Promise<NERResp
   
   const response = await fetch(`${nerServiceUrl}/extract`, {
     method: 'POST',
-    headers: { 
-      'Content-Type': 'application/json',
-      'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY
-    },
+    headers: serviceHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ text }),
   });
 

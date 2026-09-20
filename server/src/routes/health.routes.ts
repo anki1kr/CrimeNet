@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 /**
  * Health check routes — GET /healthz
  *

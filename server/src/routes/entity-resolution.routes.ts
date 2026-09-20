@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 ﻿import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -10,9 +11,8 @@ export const entityResolutionRouter = Router();
 entityResolutionRouter.use(requireAuth);
 
 // GET /api/entity-resolution/candidates — scoped to caller's accessible cases (in controller)
-entityResolutionRouter.get(
-  '/candidates',
-  requirePermission('entityResolution', 'read'),
+entityResolutionRouter.get('/candidates',
+  withAudit('READ', 'entity-resolution'),requirePermission('entityResolution', 'read'),
   asyncHandler(entityResolutionController.listCandidates),
 );
 
@@ -26,14 +26,12 @@ async function candidateCaseResolver(req: any): Promise<string | null> {
   return candidate?.sourcePerson?.caseLinks?.[0]?.caseId ?? null;
 }
 
-entityResolutionRouter.post(
-  '/candidates/:id/confirm',
-  requirePermission('entityResolution', 'decide', { caseResolver: candidateCaseResolver }),
+entityResolutionRouter.post('/candidates/:id/confirm',
+  withAudit('WRITE', 'entity-resolution'),requirePermission('entityResolution', 'decide', { caseResolver: candidateCaseResolver }),
   asyncHandler(entityResolutionController.confirmCandidate),
 );
 
-entityResolutionRouter.post(
-  '/candidates/:id/reject',
-  requirePermission('entityResolution', 'decide', { caseResolver: candidateCaseResolver }),
+entityResolutionRouter.post('/candidates/:id/reject',
+  withAudit('WRITE', 'entity-resolution'),requirePermission('entityResolution', 'decide', { caseResolver: candidateCaseResolver }),
   asyncHandler(entityResolutionController.rejectCandidate),
 );

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 /**
  * Narrative Vector Service.
  *
@@ -55,7 +56,7 @@ export async function searchCaseNarrative(
       
       results = rerankedResults;
     } catch (error) {
-      console.warn(`[narrative-vector] Reranking failed for query "${query}":`, error);
+      logger.warn(error, `[narrative-vector] Reranking failed for query "${query}":`);
       // Fallback to top-k of original results
       results = results.slice(0, k);
     }
@@ -67,3 +68,4 @@ export async function searchCaseNarrative(
     score,
   }));
 }
+

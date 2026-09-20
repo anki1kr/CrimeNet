@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 /**
  * Cypher Generator Service for Natural Language Query.
  */
@@ -140,7 +141,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   
   for (const pattern of forbiddenPatterns) {
     if (pattern.test(cypher)) {
-      console.error(`[cypher-generator] Rejected Cypher due to forbidden pattern ${pattern}.`);
+      logger.error(`[cypher-generator] Rejected Cypher due to forbidden pattern ${pattern}.`);
       throw new Error("Generated Cypher contains forbidden clauses.");
     }
   }
@@ -148,7 +149,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   if (cypher.includes('// Fallback Mode')) return;
 
   if (!crossCaseAllowed && !cypher.includes('$caseId')) {
-    console.error(`[cypher-generator] Rejected Cypher due to missing $caseId constraint.`);
+    logger.error(`[cypher-generator] Rejected Cypher due to missing $caseId constraint.`);
     throw new Error("Generated Cypher is missing the required $caseId parameter to scope the query.");
   }
 
@@ -157,7 +158,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   while ((match = schemaElementsRegex.exec(cypher)) !== null) {
     const element = match[1];
     if (element && !ALLOWED_SCHEMA_ELEMENTS.has(element)) {
-      console.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}.`);
+      logger.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}.`);
       throw new Error(`Generated Cypher references an unknown schema element: ${element}`);
     }
   }
@@ -240,7 +241,7 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
       context: 'nl-query-cypher-gen'
     });
   } catch (error) {
-    console.warn('[cypher-generator] LLM failed, falling back to template matching...', error);
+    logger.warn(error, '[cypher-generator] LLM failed, falling back to template matching...');
     const fallbackRes = await executeFallbackQuery(caseId, question);
     return { ...fallbackRes, mode: 'fallback' };
   }
@@ -254,7 +255,7 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
     results = executedResults;
     truncated = (executedResults as any).truncated || false;
   } catch (error) {
-    console.error('[cypher-generator] Failed to execute Cypher:', error);
+    logger.error(error, '[cypher-generator] Failed to execute Cypher:');
     if (error instanceof Error && (error.message.includes("forbidden") || error.message.includes("unknown schema element") || error.message.includes("missing the required $caseId parameter"))) {
         throw error;
     }
@@ -269,4 +270,5 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
     mode: 'llm'
   };
 }
+
 

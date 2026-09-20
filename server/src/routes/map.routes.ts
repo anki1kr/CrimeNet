@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -17,8 +18,7 @@ mapRouter.use(requireAuth);
  *   windowDays   — integer, triggers live recompute for the given past N days
  *   jurisdiction — policeStationId (logged, reserved for future scoping)
  */
-mapRouter.get(
-  '/zones',
-  requirePermission('map', 'read'),
+mapRouter.get('/zones',
+  withAudit('READ', 'map'),requirePermission('map', 'read'),
   asyncHandler(getMapZones),
 );

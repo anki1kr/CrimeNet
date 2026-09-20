@@ -1,28 +1,11 @@
+import { logger } from '../utils/logger.js';
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { flattenError, ZodError } from 'zod';
 import { AppError } from '../types/app-error.js';
-
-/**
- * Global Express error-handling middleware.
- *
- * Must be registered **last** in app.ts (after all routes) because Express
- * identifies error handlers by their 4-argument signature.
- *
- * Handled cases (in priority order):
- *  1. `AppError`       — operational errors thrown with AppError.xxx() factory methods
- *  2. `ZodError`       — request-body / param validation failures
- *  3. `MulterError`    — file-upload constraint violations
- *  4. Generic `Error`  — unhandled runtime exceptions → 500
- */
 import { Prisma } from '../generated/prisma/client.js';
+import { audit } from '../audit/audit.service.js';
 
-/**
- * Global Express error-handling middleware.
- *
- * Must be registered **last** in app.ts (after all routes) because Express
- * identifies error handlers by their 4-argument signature.
- */
 export function errorHandler(
     error: unknown,
     req: Request,
@@ -32,6 +15,31 @@ export function errorHandler(
     const requestId = req.headers['x-request-id'] || 'unknown';
 
     const sendError = (statusCode: number, message: string, details?: any) => {
+        // If we have an audit event pending on the request, log it as DENIED or ERROR
+        const auditEvent = (req as any).auditEvent;
+        if (auditEvent) {
+            const outcome = (statusCode === 401 || statusCode === 403) ? ('DENIED' as const) : ('ERROR' as const);
+            const isRead = ['READ', 'GRAPH_QUERY', 'NL_QUERY', 'FACE_MATCH_QUERY', 'SEARCH', 'RAG_QUERY', 'FACE_SEARCH', 'CASE_EXPORT', 'EXPORT'].includes(auditEvent.action);
+            
+            const eventPayload = {
+                action: auditEvent.action,
+                actorType: 'USER' as any,
+                outcome,
+                userId: (req as any).session?.user?.id,
+                caseId: auditEvent.caseId,
+                resourceType: auditEvent.resourceType,
+                resourceId: auditEvent.resourceId,
+                metadata: { error: message, details }
+            };
+
+            // Don't wait for it since we're in error handler, but it will be logged.
+            if (isRead) {
+                audit.recordRead(eventPayload).catch(() => {});
+            } else {
+                audit.record(eventPayload).catch(() => {});
+            }
+        }
+
         res.status(statusCode).json({
             success: false,
             message,
@@ -70,6 +78,6 @@ export function errorHandler(
         }
     }
 
-    console.error(`[errorHandler][${requestId}] Unhandled error:`, error);
+    logger.error(error, `[errorHandler][${requestId}] Unhandled error:`);
     sendError(500, 'Internal server error');
 }

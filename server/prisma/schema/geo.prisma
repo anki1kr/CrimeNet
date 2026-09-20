@@ -1,4 +1,3 @@
-
 // ============================================================================
 // GEOSPATIAL — cached, recomputed on schedule (Module H)
 // ============================================================================
@@ -12,7 +11,7 @@ model CrimeZoneScore {
   id          String   @id @default(cuid())
   h3Index     String
   offenseType String? // null = aggregate across all offense types
-  offenseKey  String   // non-null equivalent for unique constraint (e.g. 'ALL' for aggregate)
+  offenseKey  String // non-null equivalent for unique constraint (e.g. 'ALL' for aggregate)
   riskScore   Float // normalized 0-1
   band        RiskBand
   computedAt  DateTime @default(now())

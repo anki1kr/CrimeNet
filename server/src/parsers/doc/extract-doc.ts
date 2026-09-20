@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 /**
  * DOCX text extractor using `mammoth`.
  *
@@ -58,7 +59,7 @@ export async function extractDocText(
     .map((m) => m.message);
 
   if (warnings.length > 0) {
-    console.warn('[parsers/doc] mammoth warnings:', warnings);
+    logger.warn(warnings, '[parsers/doc] mammoth warnings:');
   }
 
   if (text.length === 0) {
@@ -70,3 +71,4 @@ export async function extractDocText(
 
   return { text, warnings };
 }
+

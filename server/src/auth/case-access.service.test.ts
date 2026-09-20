@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Tests for case-access.service.ts (P04).
  * All DB calls are mocked — tests run offline.
  */
@@ -32,9 +32,9 @@ const RESTRICTED_CASE = { id: 'case-2', policeStationId: 'ps-1', classification:
 
 describe('resolveCaseAccess', () => {
   beforeEach(() => {
-    mockFindUnique.mockImplementation(() => Promise.resolve(CASE_RECORD));
-    mockFindFirst.mockImplementation(() => Promise.resolve(null));
-    mockFindMany.mockImplementation(() => Promise.resolve([]));
+    mockFindUnique.mockImplementation(() => Promise.resolve(CASE_RECORD) as any);
+    mockFindFirst.mockImplementation(() => Promise.resolve(null) as any);
+    mockFindMany.mockImplementation(() => Promise.resolve([]) as any);
   });
 
   afterEach(() => {
@@ -68,13 +68,13 @@ describe('resolveCaseAccess', () => {
   });
 
   it('SUPERVISOR denied on RESTRICTED case without assignment', async () => {
-    mockFindUnique.mockImplementation(() => Promise.resolve(RESTRICTED_CASE));
+    mockFindUnique.mockImplementation(() => Promise.resolve(RESTRICTED_CASE) as any);
     const result = await resolveCaseAccess({ id: 'u1', role: 'SUPERVISOR', policeStationId: 'ps-1' }, 'case-2', 'read');
     expect(result.allowed).toBeFalse();
   });
 
   it('INSPECTOR with active assignment is allowed', async () => {
-    mockFindFirst.mockImplementation(() => Promise.resolve({ id: 'asgn-1', role: 'OWNER' }));
+    mockFindFirst.mockImplementation(() => Promise.resolve({ id: 'asgn-1', role: 'OWNER' }) as any);
     const result = await resolveCaseAccess({ id: 'u1', role: 'INSPECTOR', policeStationId: 'ps-1' }, 'case-1', 'read');
     expect(result.allowed).toBeTrue();
     expect(result.via).toBe('assignment');
@@ -91,8 +91,8 @@ describe('resolveCaseAccess', () => {
     let callCount = 0;
     mockFindFirst.mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return Promise.resolve(null); // no assignment
-      return Promise.resolve({ id: 'bg-1', expiresAt: new Date(Date.now() + 3600000) });
+      if (callCount === 1) return Promise.resolve(null) as any; // no assignment
+      return Promise.resolve({ id: 'bg-1', expiresAt: new Date(Date.now() + 3600000) }) as any;
     });
     const result = await resolveCaseAccess({ id: 'u1', role: 'INSPECTOR', policeStationId: 'ps-1' }, 'case-1', 'read');
     expect(result.allowed).toBeTrue();

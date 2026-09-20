@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 /**
  * Inngest function definitions for CrimeNet.
  *
@@ -106,7 +107,7 @@ export const processSource = inngest.createFunction(
     );
 
     if (chunks.length === 0) {
-      console.warn(
+      logger.warn(
         `[inngest/processSource] No chunks produced for evidenceFileId="${evidenceFileId}". ` +
         'The file may be blank or entirely image-based without detectable content.',
       );
@@ -282,6 +283,14 @@ export const processSource = inngest.createFunction(
 
 import { pineconeUpsert } from './pinecone-upsert.js';
 import { zoneRiskRecompute } from './zone-risk-recompute.js';
+import { auditThreatMonitor } from './audit-threat-monitor.js';
+import { verifyAuditChain } from './audit-verify.js';
 
 // All functions exported as an array for the Inngest serve handler.
-export const functions = [processSource, pineconeUpsert, zoneRiskRecompute];
+export const functions = [
+  processSource, 
+  pineconeUpsert, 
+  zoneRiskRecompute,
+  auditThreatMonitor,
+  verifyAuditChain
+];

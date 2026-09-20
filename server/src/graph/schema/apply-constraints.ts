@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 import neo4jDriver from '../neo4j.client.js';
 
 const constraints = [
@@ -9,16 +10,16 @@ const constraints = [
 ];
 
 async function applyConstraints() {
-  console.log('Applying Neo4j constraints...');
+  logger.info('Applying Neo4j constraints...');
   const session = neo4jDriver.session();
   try {
     for (const query of constraints) {
       await session.run(query);
-      console.log(`Executed: ${query}`);
+      logger.info(`Executed: ${query}`);
     }
-    console.log('Successfully applied all Neo4j constraints.');
+    logger.info('Successfully applied all Neo4j constraints.');
   } catch (error) {
-    console.error('Error applying Neo4j constraints:', error);
+    logger.error(error, 'Error applying Neo4j constraints:');
     process.exit(1);
   } finally {
     await session.close();
@@ -30,3 +31,4 @@ async function applyConstraints() {
 if (import.meta.url === import.meta.resolve('./apply-constraints.ts')) {
   applyConstraints();
 }
+

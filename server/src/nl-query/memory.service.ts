@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 /**
  * Mem0 Conversational & Long-Term Memory Service.
  *
@@ -66,7 +67,7 @@ export async function getRecentMessages(
 
     if (!res.ok) {
       if (res.status === 404) {
-        console.warn(`[memory-service] /v1/messages API not found, degrading gracefully.`);
+        logger.warn(`[memory-service] /v1/messages API not found, degrading gracefully.`);
         return [];
       }
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
@@ -82,7 +83,7 @@ export async function getRecentMessages(
         content: typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content)
       }));
   } catch (error) {
-    console.error(`[memory-service] Failed to fetch recent messages:`, error);
+    logger.error(error, `[memory-service] Failed to fetch recent messages:`);
     // Degrade gracefully — memory is an enhancement, not a hard dependency
     return [];
   }
@@ -102,7 +103,7 @@ export async function addMessage(
     const scope = getMemoryScope(caseId, userId);
     await mem0.add([{ role, content }], scope);
   } catch (error) {
-    console.error(`[memory-service] Failed to add message:`, error);
+    logger.error(error, `[memory-service] Failed to add message:`);
   }
 }
 
@@ -134,7 +135,7 @@ export async function getRelevantLongTermMemories(
       .filter((text: string) => text.trim().length > 0)
       .slice(0, limit);
   } catch (error) {
-    console.error(`[memory-service] Failed to search long-term memories:`, error);
+    logger.error(error, `[memory-service] Failed to search long-term memories:`);
     // Degrade gracefully
     return [];
   }
@@ -149,6 +150,7 @@ export async function clearCaseMemory(caseId: string, userId: string): Promise<v
     const scope = getMemoryScope(caseId, userId);
     await mem0.deleteAll(scope);
   } catch (error) {
-    console.error(`[memory-service] Failed to clear case memory:`, error);
+    logger.error(error, `[memory-service] Failed to clear case memory:`);
   }
 }
+

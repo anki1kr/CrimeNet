@@ -25,5 +25,25 @@ export async function requireAuth(
     }
 
     req.session = session;
+
+    const { env } = await import('../env.js');
+    
+    // Idle timeout
+    const idleMs = Date.now() - new Date(session.session.updatedAt).getTime();
+    if (idleMs > env.SESSION_IDLE_MINUTES * 60 * 1000) {
+        res.status(401).json({ error: 'SESSION_IDLE_TIMEOUT', message: 'Session expired due to inactivity.' });
+        return;
+    }
+
+    // MFA check
+    if (env.REQUIRE_MFA && !req.path.startsWith('/api/auth') && req.path !== '/api/me') {
+        const anySession = session.session as any;
+        const anyUser = session.user as any;
+        if (anyUser.twoFactorEnabled && !anySession.twoFactorVerified) {
+            res.status(403).json({ error: 'MFA_REQUIRED', message: 'Multi-factor authentication is required.' });
+            return;
+        }
+    }
+
     next();
 }

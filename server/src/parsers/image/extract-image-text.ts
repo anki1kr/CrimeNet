@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 /**
  * Image text extractor — two-pass strategy:
  *
@@ -144,10 +145,10 @@ export async function extractImageText(
       if (res.ok) {
         ocrBuffer = Buffer.from(await res.arrayBuffer());
       } else {
-        console.warn(`Image enhancement failed: ${res.status} ${res.statusText}`);
+        logger.warn(`Image enhancement failed: ${res.status} ${res.statusText}`);
       }
     } catch (err) {
-      console.warn(`Image enhancement error: ${err}`);
+      logger.warn(`Image enhancement error: ${err}`);
     }
   }
 

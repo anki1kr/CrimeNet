@@ -1,6 +1,5 @@
-
 // ============================================================================
-// AUDIT — append-only. Every query, expansion, face-match, export.
+// AUDIT � append-only. Every query, expansion, face-match, export.
 // ============================================================================
 enum AuditAction {
   READ
@@ -12,24 +11,78 @@ enum AuditAction {
   GRAPH_QUERY
   NL_QUERY
   LOGIN
+  LOGOUT
+  LOGIN_FAILED
   WARRANT_ESCALATION
   GRAPH_WRITE
   BREAK_GLASS
+  INVITE_CREATE
+  INVITE_REVOKE
+  INVITE_RESEND
+  MFA_VERIFY
+  MFA_FAILED
+  CASE_CREATE
+  CASE_UPDATE
+  CASE_DELETE
+  EVIDENCE_UPLOAD
+  EVIDENCE_DELETE
+  FACE_SEARCH
+  ER_MERGE
+  ER_SPLIT
+  RAG_QUERY
+  SEARCH
+  EXPORT
+  WARRANT_APPROVE
+  WARRANT_REJECT
+  USER_CREATE
+  USER_UPDATE
+  USER_BAN
+  PERMISSION_DENIED
+  SYSTEM_TASK
 }
 
+enum ActorType {
+  USER
+  SYSTEM
+  SERVICE
+}
 
-// Loosely coupled by design (see file header) — resourceType/resourceId is
+enum Outcome {
+  SUCCESS
+  DENIED
+  ERROR
+}
+
+enum AlertStatus {
+  OPEN
+  ACK
+  CLOSED
+}
+
+// Loosely coupled by design (see file header) � resourceType/resourceId is
 // a descriptive pointer, not an FK, so this table never blocks a delete
 // and never needs a migration to audit a new resource type.
 model AuditLog {
   id           String      @id @default(cuid())
-  userId       String
-  user         User        @relation(fields: [userId], references: [id])
+  seq          BigInt      @default(autoincrement())
+  actorType    ActorType
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id])
   action       AuditAction
+  outcome      Outcome
+  requestId    String
+  sessionId    String?
+  userAgent    String?
+  caseId       String?
+  purpose      String?
   resourceType String
   resourceId   String?
   metadata     Json?
+  before       Json?
+  after        Json?
   ipAddress    String?
+  prevHash     String?
+  entryHash    String      @default("")
   createdAt    DateTime    @default(now())
 
   @@index([userId])
@@ -52,26 +105,19 @@ model CaseExport {
   @@map("case_export")
 }
 
+model SecurityAlert {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  kind      String
+  severity  String
+  evidence  Json
+  status    AlertStatus @default(OPEN)
+  createdAt DateTime    @default(now())
+  ackById   String?
+  ackBy     User?       @relation("AlertAckBy", fields: [ackById], references: [id])
 
-// ============================================================================
-// INSIDER THREAT MONITORING
-// Tracks per-user rolling baselines (mean, variance) for high-risk actions.
-// Allows us to compute dynamic z-scores for anomaly detection without scanning 
-// a user's entire audit history on every request.
-// ============================================================================
-model UserActivityBaseline {
-  id            String      @id @default(cuid())
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
-  actionType    AuditAction
-  rollingMean   Float       @default(0)
-  rollingStdDev Float       @default(0)
-  m2            Float       @default(0) // Welford's algorithm variance accumulator
-  sampleCount   Int         @default(0)
-  updatedAt     DateTime    @updatedAt
-  createdAt     DateTime    @default(now())
-
-  @@unique([userId, actionType])
   @@index([userId])
-  @@map("user_activity_baseline")
+  @@index([status])
+  @@map("security_alert")
 }

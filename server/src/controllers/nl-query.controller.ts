@@ -9,6 +9,7 @@ import { uploadToR2 } from '../lib/r2.js';
 import prisma from '../lib/db.js';
 import { matchFace } from '../face-recognition/face-match.service.js';
 import FormData from 'form-data';
+import { serviceHeaders } from '../utils/service-headers.js';
 import { importCdrFile } from '../services/cdr-import.service.js';
 import { importTransactionFile } from '../services/transaction-import.service.js';
 
@@ -112,7 +113,7 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
 
         const frRes = await fetch(`${env.FACE_RECOGNITION_SERVICE_URL}/detect-and-embed`, {
             method: 'POST',
-            headers: { 'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY },
+            headers: serviceHeaders(),
             body: formData as any,
         });
         
@@ -185,7 +186,7 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
 }
 
 export async function handleResumeQuery(req: Request, res: Response): Promise<void> {
-  const { threadId } = req.params;
+  const threadId = req.params.threadId as string;
   const { decision } = req.body;
 
   if (!threadId || !decision) {
@@ -229,7 +230,7 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
     userId: user.id,
     action: 'GRAPH_WRITE',
     resourceType: 'case',
-    resourceId: caseId ?? 'unknown',
+    resourceId: caseId,
     metadata: { threadId, decision, action: 'resume' },
     ipAddress: req.ip,
   });

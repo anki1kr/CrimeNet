@@ -1,55 +1,93 @@
-/**
- * Audit Log Service — minimal version.
- *
- * Logs actions to the `AuditLog` table for insider-threat tracking.
- * A fuller version with streaming to an external SIEM comes in a later module.
- */
+import { logger } from '../utils/logger.js';
 import prisma from '../lib/db.js';
-import type { AuditAction } from '../generated/prisma/client.js';
+import { inngest } from '../inngest/client.js';
+import { auditContextStorage } from '../middleware/audit-context.middleware.js';
+import type { AuditAction, ActorType, Outcome } from '../generated/prisma/client.js';
+import crypto from 'node:crypto';
 
-export interface AuditLogInput {
-  userId: string;
+export interface AuditEvent {
   action: AuditAction;
+  actorType: ActorType;
+  outcome: Outcome;
+  userId?: string;
+  caseId?: string;
+  purpose?: string;
   resourceType: string;
   resourceId?: string;
-  metadata?: Record<string, unknown>;
-  ipAddress?: string;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  metadata?: Record<string, unknown> | null;
 }
 
-export async function logAuditAction(input: AuditLogInput): Promise<void> {
-  // Fire-and-forget: do not block the request
-  void (async () => {
+export const audit = {
+  async record(event: AuditEvent): Promise<void> {
+    const ctx = auditContextStorage.getStore();
+    const requestId = ctx?.requestId ?? crypto.randomUUID();
+    const sessionId = ctx?.sessionId ?? null;
+    const ipAddress = ctx?.ipAddress ?? null;
+    const userAgent = ctx?.userAgent ?? null;
+
     try {
       await prisma.auditLog.create({
         data: {
-          userId: input.userId,
-          action: input.action,
-          resourceType: input.resourceType,
-          resourceId: input.resourceId,
-          metadata: (input.metadata ?? {}) as any,
-          ipAddress: input.ipAddress,
+          action: event.action,
+          actorType: event.actorType,
+          outcome: event.outcome,
+          userId: event.userId,
+          caseId: event.caseId,
+          purpose: event.purpose,
+          resourceType: event.resourceType,
+          resourceId: event.resourceId,
+          before: event.before as any,
+          after: event.after as any,
+          metadata: event.metadata as any,
+          requestId,
+          sessionId,
+          ipAddress,
+          userAgent,
         },
       });
-
-      // Insider Threat Check (Runs async after log)
-      const { detectInsiderThreatAnomaly } = await import('../security/anomaly-insider-threat.service.js');
-      const isAnomaly = await detectInsiderThreatAnomaly(input.userId, input.action);
-      
-      if (isAnomaly) {
-        await prisma.auditLog.create({
-          data: {
-            userId: input.userId,
-            action: 'READ' as AuditAction,
-            resourceType: 'insider-threat-alert',
-            metadata: { reason: `Anomalous query velocity/volume detected for action ${input.action}` } as any,
-            ipAddress: 'SYSTEM',
-          }
-        });
-      }
     } catch (err) {
-      console.error('[audit] Failed to write audit log or run threat detection:', err);
+      logger.error(err, '[audit] Failed to write audit log:');
+      throw err; // FAILS CLOSED
     }
-  })();
+  },
+
+  async recordRead(event: AuditEvent): Promise<void> {
+    const ctx = auditContextStorage.getStore();
+    const requestId = ctx?.requestId ?? crypto.randomUUID();
+    // Dispatch to Inngest outbox
+    await inngest.send({
+      name: 'audit/log.read',
+      data: {
+        ...event,
+        requestId,
+        sessionId: ctx?.sessionId,
+        ipAddress: ctx?.ipAddress,
+        userAgent: ctx?.userAgent,
+      },
+    });
+  }
+};
+
+// Also keep logAuditAction for backwards compatibility with the existing codebase (we'll migrate it soon)
+export async function logAuditAction(input: any): Promise<void> {
+  const isRead = ['READ', 'GRAPH_QUERY', 'NL_QUERY', 'FACE_MATCH_QUERY', 'SEARCH', 'RAG_QUERY'].includes(input.action);
+  const event: AuditEvent = {
+    action: input.action,
+    actorType: 'USER',
+    outcome: 'SUCCESS',
+    userId: input.userId,
+    resourceType: input.resourceType,
+    resourceId: input.resourceId,
+    metadata: input.metadata,
+  };
+
+  if (isRead) {
+    await audit.recordRead(event);
+  } else {
+    await audit.record(event);
+  }
 }
 
 export interface GetAuditLogsParams {

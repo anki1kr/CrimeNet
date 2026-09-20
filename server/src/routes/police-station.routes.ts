@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -15,32 +16,27 @@ export const policeStationRouter = Router();
 // Ensure user is authenticated before any police station route
 policeStationRouter.use(requireAuth);
 
-policeStationRouter.post(
-  '/',
-  requirePermission('policeStation', 'write'),
+policeStationRouter.post('/',
+  withAudit('WRITE', 'police-station'),requirePermission('policeStation', 'write'),
   asyncHandler(createPoliceStation)
 );
 
-policeStationRouter.get(
-  '/',
-  requirePermission('policeStation', 'read'),
+policeStationRouter.get('/',
+  withAudit('READ', 'police-station'),requirePermission('policeStation', 'read'),
   asyncHandler(getPoliceStations)
 );
 
-policeStationRouter.get(
-  '/:id',
-  requirePermission('policeStation', 'read'),
+policeStationRouter.get('/:id',
+  withAudit('READ', 'police-station'),requirePermission('policeStation', 'read'),
   asyncHandler(getPoliceStation)
 );
 
-policeStationRouter.patch(
-  '/:id',
-  requirePermission('policeStation', 'write'),
+policeStationRouter.patch('/:id',
+  withAudit('WRITE', 'police-station'),requirePermission('policeStation', 'write'),
   asyncHandler(updatePoliceStation)
 );
 
-policeStationRouter.delete(
-  '/:id',
-  requirePermission('policeStation', 'write'),
+policeStationRouter.delete('/:id',
+  withAudit('WRITE', 'police-station'),requirePermission('policeStation', 'write'),
   asyncHandler(deletePoliceStation)
 );

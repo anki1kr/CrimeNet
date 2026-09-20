@@ -1,3 +1,4 @@
+import { withAudit } from '../middleware/audit.middleware.js';
 /**
  * InvitedUser routes — all endpoints under /api/invited-users.
  *
@@ -15,7 +16,11 @@ import { requirePermission } from '../auth/rbac.middleware.js';
 import {
   getInvitedUsers,
   createInvite,
+  revokeInvite,
+  resendInvite,
+  updateInviteRole,
 } from '../controllers/invited-user.controller.js';
+import { requireStepUpMfa } from '../middleware/mfa.middleware.js';
 
 const invitedUserRouter = Router();
 
@@ -23,9 +28,8 @@ const invitedUserRouter = Router();
  * GET /api/invited-users
  * Returns all InvitedUser rows (ADMIN only).
  */
-invitedUserRouter.get(
-  '/',
-  requireAuth,
+invitedUserRouter.get('/',
+  withAudit('READ', 'invited-user'),requireAuth,
   requirePermission('userManagement', 'read'),
   asyncHandler(getInvitedUsers),
 );
@@ -35,11 +39,41 @@ invitedUserRouter.get(
  * Creates a new invite (ADMIN only).
  * Body: { email, role, policeStationId? }
  */
-invitedUserRouter.post(
-  '/',
-  requireAuth,
+invitedUserRouter.post('/',
+  withAudit('INVITE_CREATE', 'invited-user'),requireAuth,
   requirePermission('userManagement', 'write'),
   asyncHandler(createInvite),
+);
+
+/**
+ * PATCH /api/invited-users/:id/role
+ * Changes the role of an invite (ADMIN only).
+ */
+invitedUserRouter.patch('/:id/role',
+  withAudit('WRITE', 'invited-user'),requireAuth,
+  requireStepUpMfa,
+  requirePermission('userManagement', 'write'),
+  asyncHandler(updateInviteRole),
+);
+
+/**
+ * POST /api/invited-users/:id/revoke
+ * Revokes an invite (ADMIN only).
+ */
+invitedUserRouter.post('/:id/revoke',
+  withAudit('INVITE_CREATE', 'invited-user'),requireAuth,
+  requirePermission('userManagement', 'write'),
+  asyncHandler(revokeInvite),
+);
+
+/**
+ * POST /api/invited-users/:id/resend
+ * Extends the expiry of a pending invite (ADMIN only).
+ */
+invitedUserRouter.post('/:id/resend',
+  withAudit('INVITE_CREATE', 'invited-user'),requireAuth,
+  requirePermission('userManagement', 'write'),
+  asyncHandler(resendInvite),
 );
 
 export { invitedUserRouter };

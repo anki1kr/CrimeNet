@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 import { END, interrupt } from '@langchain/langgraph';
 import { z } from 'zod';
 import prisma from '../../lib/db.js';
@@ -207,7 +208,7 @@ export async function executeWrite(state: QueryGraphState) {
 }
 
 export async function cancelWrite(state: QueryGraphState) {
-  console.log('[query-graph] Write proposal REJECTED:', state.proposal);
+  logger.info(state.proposal, '[query-graph] Write proposal REJECTED:');
   return { results: [{ message: 'Write proposal rejected. No changes were made.' }] };
 }
 

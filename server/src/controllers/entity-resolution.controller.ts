@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
@@ -121,7 +122,7 @@ export async function confirmCandidate(req: Request, res: Response): Promise<voi
         aliases: updated.aliases,
         status: updated.status,
         updatedAt: updated.updatedAt,
-      }).catch((err) => console.error('[graph] syncPersonNode failed after ER confirm', err));
+      }).catch((err) => logger.error(err, '[graph] syncPersonNode failed after ER confirm'));
     }
   })();
 
@@ -160,3 +161,4 @@ export async function rejectCandidate(req: Request, res: Response): Promise<void
 
   AppResponse.ok(res, 'Success.', { success: true });
 }
+

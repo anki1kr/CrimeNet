@@ -1,4 +1,4 @@
-﻿-- CreateEnum
+-- CreateEnum
 CREATE TYPE "CaseAssignmentRole" AS ENUM ('OWNER', 'CO_INVESTIGATOR', 'VIEWER');
 
 -- CreateEnum

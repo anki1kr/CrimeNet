@@ -1,14 +1,23 @@
-﻿import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'bun:test';
 import { app } from '../src/app.js';
 import { getRegisteredRoutes } from '../src/utils/route-registry.js';
 
-describe('Route Registry (P04)', () => {
-  it('should not allow undocumented routes', () => {
-    // This is a placeholder test.
-    // In a real scenario, getRegisteredRoutes would perfectly trace Express router stacks
-    // and verify that every route has requireAuth and requirePermission (or is explicitly excluded).
-    // For P04, we rely more heavily on authz-matrix.test.ts for actual enforcement.
+describe('Route Registry (P04 & P06)', () => {
+  it('should list registered routes', () => {
     const routes = getRegisteredRoutes(app);
     expect(routes).toBeDefined();
+  });
+
+  it('every non-auth /api route must have an audit tag', () => {
+    const routes = getRegisteredRoutes(app);
+    const apiRoutes = routes.filter(r => r.path.startsWith('/api/') && !r.path.startsWith('/api/auth') && !r.path.startsWith('/api/inngest'));
+    
+    for (const route of apiRoutes) {
+      if (route.path === '/api/health') continue;
+      
+      if (!route.hasAudit) {
+        throw new Error(`Route ${route.method} ${route.path} is missing withAudit wrapper.`);
+      }
+    }
   });
 });

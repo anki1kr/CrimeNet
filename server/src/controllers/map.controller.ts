@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger.js';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
@@ -29,7 +30,7 @@ export async function getMapZones(req: Request, res: Response): Promise<void> {
     const live = await computeZoneRiskScores(jurisdiction, offenseType, windowDays);
     // Persist to cache opportunistically (fire-and-forget)
     void upsertZoneScores(live).catch((err) =>
-      console.error('[map] background cache upsert failed', err),
+      logger.error(err, '[map] background cache upsert failed'),
     );
     AppResponse.ok(res, 'Zone scores (live).', live);
     return;
@@ -38,3 +39,4 @@ export async function getMapZones(req: Request, res: Response): Promise<void> {
   const scores = await getZoneScores({ offenseType, band });
   AppResponse.ok(res, 'Zone scores (cached).', scores);
 }
+
