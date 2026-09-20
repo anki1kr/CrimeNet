@@ -33,7 +33,7 @@ export async function processFaceEmbeddings(
         }
       });
       
-      console.log('matchingCases:', JSON.stringify(matchingCases));
+      
       for (const c of matchingCases) {
         for (const pc of c.personLinks) {
           hintedPersonIds.push(pc.personId);
@@ -137,3 +137,4 @@ export async function processFaceEmbeddings(
     }
   }
 }
+

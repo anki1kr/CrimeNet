@@ -5,7 +5,7 @@ interface FetchOptions extends RequestInit {
 }
 
 async function fetchApi<T>(path: string, options: FetchOptions = {}): Promise<T> {
-  let url = `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}${path}`;
+  let url = `${path}`;
   if (options.params) {
     const searchParams = new URLSearchParams();
     Object.entries(options.params).forEach(([key, val]) => {

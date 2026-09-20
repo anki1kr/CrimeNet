@@ -9,6 +9,16 @@ export const auditRouter = Router();
 
 auditRouter.use(requireAuth);
 
+import { z } from 'zod';
+import { parsePagination } from '../validations/pagination.validation.js';
+
+const auditQuerySchema = z.object({
+  action: z.enum(['CREATE', 'READ', 'UPDATE', 'DELETE', 'SEARCH', 'EXPORT', 'LOGIN', 'LOGOUT']).optional(),
+  userId: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+});
+
 auditRouter.get(
   '/',
   requirePermission('auditLog', 'read'),
@@ -16,7 +26,10 @@ auditRouter.get(
     const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
     const userId = sessionUser?.['id'] as string;
 
-    // "Every audit-log read is itself logged (AuditLog.action: READ on the audit-log resource) â€” no read left unaudited."
+    const { page, pageSize } = parsePagination(req.query);
+    const filters = auditQuerySchema.parse(req.query);
+
+    // "Every audit-log read is itself logged (AuditLog.action: READ on the audit-log resource) Ã¢â‚¬â€  no read left unaudited."
     await logAuditAction({
       userId,
       action: 'READ' as any,
@@ -26,12 +39,12 @@ auditRouter.get(
     });
 
     const result = await getAuditLogs({
-      page: parseInt(req.query.page as string) || 1,
-      pageSize: parseInt(req.query.pageSize as string) || 50,
-      action: req.query.action as any,
-      userId: req.query.userId as string,
-      startDate: req.query.startDate as string,
-      endDate: req.query.endDate as string,
+      page,
+      pageSize,
+      action: filters.action as any,
+      userId: filters.userId,
+      startDate: filters.startDate,
+      endDate: filters.endDate,
     });
 
     AppResponse.ok(res, 'Audit logs retrieved.', result);

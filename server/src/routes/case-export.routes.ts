@@ -22,10 +22,11 @@ caseExportRouter.post(
     const userId = sessionUser?.['id'] as string;
     
     // Optional filters from query or body
-    const filters = req.body.filters || {};
+    const filters = req.body?.filters || {};
 
     const record = await createCaseExport(caseId, userId, filters);
 
     AppResponse.created(res, 'Case export initialized.', record);
   })
 );
+

@@ -48,14 +48,12 @@ describe('extractImageText', () => {
       if (url.includes('/enhance-image')) {
         enhancementCalled = true;
         return {
-          ok: true,
-          arrayBuffer: async () => Buffer.from('enhanced-buffer-bytes')
+          ok: true, headers: new Headers(), arrayBuffer: async () => Buffer.from('enhanced-buffer-bytes')
         } as any;
       }
       if (url.includes('api.openai.com')) {
         return {
-          ok: true,
-          json: async () => ({
+          ok: true, headers: new Headers(), text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }), json: async () => ({
             choices: [{ message: { content: '{"description":"A test image","containsFace":true,"faceCount":1}' } }]
           })
         } as any;
@@ -82,8 +80,7 @@ describe('extractImageText', () => {
       }
       if (url.includes('api.openai.com')) {
         return {
-          ok: true,
-          json: async () => ({
+          ok: true, headers: new Headers(), text: async () => JSON.stringify({ choices: [{ message: { content: '{\"description\":\"A test image\",\"containsFace\":true,\"faceCount\":1}' } }] }), json: async () => ({
             choices: [{ message: { content: '{"description":"A test image","containsFace":true,"faceCount":1}' } }]
           })
         } as any;
@@ -96,3 +93,5 @@ describe('extractImageText', () => {
     expect(res.ocrText).toBe('OCR text here'); // OCR still runs on raw buffer
   });
 });
+
+

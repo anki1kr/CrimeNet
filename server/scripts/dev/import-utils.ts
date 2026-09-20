@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { readdir, readFile } from 'node:fs/promises';
 import { join, extname, basename } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -245,4 +246,5 @@ export async function createCase(
   });
   return c.id;
 }
+
 

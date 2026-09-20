@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
@@ -61,14 +62,13 @@ export async function getCommunities(req: Request, res: Response): Promise<void>
 
 // ── Link prediction ──────────────────────────────────────────────────────────
 
+const topKSchema = z.coerce.number().int().min(1).max(100).default(10);
+
 export async function getLinkPredictions(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const topK = req.query.topK ? parseInt(req.query.topK as string, 10) : 10;
-  if (isNaN(topK) || topK < 1 || topK > 100) {
-    throw AppError.badRequest(400, 'topK must be an integer between 1 and 100');
-  }
+  const topK = topKSchema.parse(req.query.topK);
 
   const rawResults = await predictLinks(caseId, topK);
   const results = rawResults.map(explainLinkPrediction);
@@ -93,39 +93,58 @@ export async function getAnomalies(req: Request, res: Response): Promise<void> {
   AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies, callBursts });
 }
 
-// â”€â”€ Known Edges with Source Reliability â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Edges ────────────────────────────────────────────────────────────────────
 
 export async function getEdges(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const { calculateSourceReliability, explainReliabilityScore } = await import('../security/source-reliability.service.js');
+  const callCursor = req.query.callCursor as string | undefined;
+  const txnCursor = req.query.txnCursor as string | undefined;
+  const limit = 50;
 
-  const callRecords = await prisma.callRecord.findMany({
-    where: { caseId },
-    take: 50,
-  });
+  const [callRecords, transactions] = await Promise.all([
+    prisma.callRecord.findMany({
+      where: { caseId },
+      take: limit,
+      skip: callCursor ? 1 : 0,
+      cursor: callCursor ? { id: callCursor } : undefined,
+      orderBy: { occurredAt: 'desc' },
+    }),
+    prisma.transaction.findMany({
+      where: { caseId },
+      take: limit,
+      skip: txnCursor ? 1 : 0,
+      cursor: txnCursor ? { id: txnCursor } : undefined,
+      orderBy: { occurredAt: 'desc' },
+    }),
+  ]);
 
-  const edges = callRecords.map((cr) => {
-    // Generate a mock reliability scenario for demo purposes
-    const isCorroborated = cr.reliability === 'CORROBORATED';
-    const corroborationCount = isCorroborated ? 3 : 0;
-    const factors = {
-      sourceType: 'CDR' as const,
-      corroborationCount,
-      historicalAccuracy: 0.8,
-    };
-    const score = calculateSourceReliability(factors);
-    
-    return {
+  const edges = [
+    ...callRecords.map((cr) => ({
       id: cr.id,
       source: cr.callerPhoneId,
       target: cr.calleePhoneId,
       type: 'CALL',
-      score,
-      explanation: explainReliabilityScore(score, factors)
-    };
-  });
+      score: cr.confidenceScore,
+      reliability: cr.reliability,
+    })),
+    ...transactions.map((t) => ({
+      id: t.id,
+      source: t.fromAccountId,
+      target: t.toAccountId,
+      type: 'TRANSACTION',
+      score: t.confidenceScore,
+      reliability: t.reliability,
+    })),
+  ];
 
-  AppResponse.ok(res, 'Edges fetched.', edges);
+  const nextCallCursor = callRecords.length === limit ? callRecords[limit - 1]?.id : undefined;
+  const nextTxnCursor = transactions.length === limit ? transactions[limit - 1]?.id : undefined;
+
+  AppResponse.ok(res, 'Edges fetched.', {
+    edges,
+    nextCursor: { callCursor: nextCallCursor, txnCursor: nextTxnCursor },
+  });
 }
+

@@ -70,10 +70,12 @@ export interface ZoneRiskScore {
  * Compute risk scores for all H3 cells from Postgres Case data.
  * Returns one entry per (h3Index, offenseType) plus one aggregate per cell.
  *
+ * @param jurisdictionId     - If provided, only cases in this police station are scored.
  * @param offenseTypeFilter  - If provided, only this offense type is scored.
  * @param windowDays         - Only cases within the past N days are considered.
  */
 export async function computeZoneRiskScores(
+  jurisdictionId?: string,
   offenseTypeFilter?: string,
   windowDays?: number,
 ): Promise<ZoneRiskScore[]> {
@@ -83,10 +85,11 @@ export async function computeZoneRiskScores(
     latitude: { not: null },
     longitude: { not: null },
   };
+  if (jurisdictionId) where['policeStationId'] = jurisdictionId;
   if (offenseTypeFilter) where['offenseType'] = offenseTypeFilter;
   if (windowDays) {
     const cutoff = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
-    where['createdAt'] = { gte: cutoff };
+    where['occurredAt'] = { gte: cutoff };
   }
 
   const cases = await prisma.case.findMany({
@@ -96,7 +99,7 @@ export async function computeZoneRiskScores(
       latitude: true,
       longitude: true,
       offenseType: true,
-      createdAt: true,
+      occurredAt: true,
     },
   });
 
@@ -106,7 +109,7 @@ export async function computeZoneRiskScores(
   for (const c of cases) {
     if (c.latitude == null || c.longitude == null) continue;
     const h3 = latLngToH3(c.latitude, c.longitude, DEFAULT_H3_RESOLUTION);
-    const ageInDays = (now.getTime() - c.createdAt.getTime()) / (1000 * 60 * 60 * 24);
+    const ageInDays = (now.getTime() - c.occurredAt.getTime()) / (1000 * 60 * 60 * 24);
     const contribution = severityOf(c.offenseType) * timeDecay(ageInDays);
 
     // Per-type bucket

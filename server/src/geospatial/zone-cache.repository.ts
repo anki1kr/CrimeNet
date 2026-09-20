@@ -20,14 +20,14 @@ export async function upsertZoneScores(scores: ZoneRiskScore[]): Promise<void> {
 
   const now = new Date();
 
-  // Prisma 7 doesn't have a native bulk upsert — we use $transaction + upsert
   await prisma.$transaction(
-    scores.map((s) =>
-      prisma.crimeZoneScore.upsert({
+    scores.map((s) => {
+      const offenseKey = s.offenseType ?? 'ALL';
+      return prisma.crimeZoneScore.upsert({
         where: {
-          h3Index_offenseType: {
+          h3Index_offenseKey: {
             h3Index: s.h3Index,
-            offenseType: s.offenseType ?? '',
+            offenseKey: offenseKey,
           },
         },
         update: {
@@ -38,12 +38,13 @@ export async function upsertZoneScores(scores: ZoneRiskScore[]): Promise<void> {
         create: {
           h3Index: s.h3Index,
           offenseType: s.offenseType,
+          offenseKey: offenseKey,
           riskScore: s.riskScore,
           band: s.band,
           computedAt: now,
         },
-      }),
-    ),
+      });
+    }),
   );
 }
 

@@ -17,14 +17,21 @@
 import { Router } from 'express';
 import prisma from '../lib/db.js';
 import neo4jDriver from '../graph/neo4j.client.js';
-
+import { r2Client } from '../lib/r2.js';
+import { HeadBucketCommand } from '@aws-sdk/client-s3';
+import { env } from '../env.js';
+import { pinecone } from '../lib/pinecone.js';
 
 const healthRouter = Router();
+const readyRouter = Router();
 
-healthRouter.get('/', async (_req, res) => {
+healthRouter.get('/', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+readyRouter.get('/', async (_req, res) => {
   const services: Record<string, string> = {};
 
-  // ── Postgres ────────────────────────────────────────────────────────────────
   try {
     await prisma.$queryRaw`SELECT 1`;
     services['postgres'] = 'ok';
@@ -32,24 +39,39 @@ healthRouter.get('/', async (_req, res) => {
     services['postgres'] = `error: ${err instanceof Error ? err.message : String(err)}`;
   }
 
-  // ── Neo4j ───────────────────────────────────────────────────────────────────
+  const session = neo4jDriver.session();
   try {
-    const session = neo4jDriver.session();
     await session.run('RETURN 1');
-    await session.close();
     services['neo4j'] = 'ok';
   } catch (err) {
     services['neo4j'] = `error: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    await session.close();
   }
 
-  // ── Pinecone ─────────────────────────────────────────────────────────────────
-  // TODO(gap): call pinecone.describeIndex(env.PINECONE_INDEX_NAME) once the
-  //            face-embeddings/case-narratives indexes are provisioned.
-  services['pinecone'] = 'not_configured';
+  try {
+    const s3 = r2Client;
+    await s3.send(new HeadBucketCommand({ Bucket: env.R2_BUCKET_NAME }));
+    services['object_store'] = 'ok';
+  } catch (err) {
+    services['object_store'] = `error: ${err instanceof Error ? err.message : String(err)}`;
+  }
 
-  const allOk = Object.values(services).every(
-    (v) => v === 'ok' || v === 'not_configured',
-  );
+  try {
+    await pinecone.describeIndex(env.PINECONE_INDEX_NAME);
+    services['vector_store'] = 'ok';
+  } catch (err) {
+    services['vector_store'] = `error: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  
+  try {
+    const res = await fetch(`${env.INNGEST_BASE_URL}/api/health`);
+    if (!res.ok) throw new Error(`Inngest returned ${res.status}`);
+    services['inngest'] = 'ok';
+  } catch (err) {
+    services['inngest'] = `error: ${err instanceof Error ? err.message : String(err)}`;
+  }
+
   const anyError = Object.values(services).some((v) => v.startsWith('error'));
 
   res.status(anyError ? 503 : 200).json({
@@ -58,4 +80,5 @@ healthRouter.get('/', async (_req, res) => {
   });
 });
 
-export { healthRouter };
+export { healthRouter, readyRouter };
+

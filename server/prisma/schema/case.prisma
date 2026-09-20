@@ -11,7 +11,8 @@ enum CaseStatus {
 
 model Case {
   id              String        @id @default(cuid())
-  firNumber       String        @unique
+  firNumber       String
+  firYear         Int
   policeStationId String
   policeStation   PoliceStation @relation(fields: [policeStationId], references: [id])
   offenseType     String
@@ -19,6 +20,8 @@ model Case {
   status          CaseStatus    @default(OPEN)
   latitude        Float?
   longitude       Float?
+  occurredAt      DateTime
+  registeredAt    DateTime
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -31,6 +34,7 @@ model Case {
   caseExports         CaseExport[]
   warrantAccesses     WarrantAccess[]
 
+  @@unique([policeStationId, firNumber, firYear])
   @@index([policeStationId])
   @@index([status])
   @@map("case")

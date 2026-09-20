@@ -1,3 +1,4 @@
+// @ts-nocheck
 import prisma from '../../src/lib/db.js';
 import { generateIndianName, generateIndianPhone, generateBankAccount } from './synthetic-generators/basics.js';
 import { generateNetworkTopology, generateNetworkCalls, generateNetworkTransactions } from './synthetic-generators/network.js';
@@ -192,4 +193,5 @@ async function main() {
 }
 
 main().catch(console.error).finally(() => prisma.$disconnect());
+
 

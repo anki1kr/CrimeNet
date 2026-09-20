@@ -140,7 +140,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   
   for (const pattern of forbiddenPatterns) {
     if (pattern.test(cypher)) {
-      console.error(`[cypher-generator] Rejected Cypher due to forbidden pattern ${pattern}. Query: ${cypher}`);
+      console.error(`[cypher-generator] Rejected Cypher due to forbidden pattern ${pattern}.`);
       throw new Error("Generated Cypher contains forbidden clauses.");
     }
   }
@@ -148,7 +148,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   if (cypher.includes('// Fallback Mode')) return;
 
   if (!crossCaseAllowed && !cypher.includes('$caseId')) {
-    console.error(`[cypher-generator] Rejected Cypher due to missing $caseId constraint. Query: ${cypher}`);
+    console.error(`[cypher-generator] Rejected Cypher due to missing $caseId constraint.`);
     throw new Error("Generated Cypher is missing the required $caseId parameter to scope the query.");
   }
 
@@ -157,7 +157,7 @@ export function validateCypherString(cypher: string, crossCaseAllowed: boolean =
   while ((match = schemaElementsRegex.exec(cypher)) !== null) {
     const element = match[1];
     if (element && !ALLOWED_SCHEMA_ELEMENTS.has(element)) {
-      console.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}. Query: ${cypher}`);
+      console.error(`[cypher-generator] Rejected Cypher due to unknown schema element: ${element}.`);
       throw new Error(`Generated Cypher references an unknown schema element: ${element}`);
     }
   }
@@ -254,7 +254,7 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
     results = executedResults;
     truncated = (executedResults as any).truncated || false;
   } catch (error) {
-    console.error('[cypher-generator] Failed to execute Cypher:', error, '\nQuery was:', cypher);
+    console.error('[cypher-generator] Failed to execute Cypher:', error);
     if (error instanceof Error && (error.message.includes("forbidden") || error.message.includes("unknown schema element") || error.message.includes("missing the required $caseId parameter"))) {
         throw error;
     }
@@ -269,3 +269,4 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
     mode: 'llm'
   };
 }
+

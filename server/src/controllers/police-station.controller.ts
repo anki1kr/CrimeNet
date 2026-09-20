@@ -1,3 +1,4 @@
+import { parsePagination } from '../validations/pagination.validation.js';
 import type { Request, Response } from 'express';
 import { policeStationRepository } from '../repositories/police-station.repository.js';
 import { createPoliceStationBodySchema, updatePoliceStationBodySchema } from '../validations/police-station.validation.js';
@@ -11,8 +12,7 @@ export async function createPoliceStation(req: Request, res: Response): Promise<
 }
 
 export async function getPoliceStations(req: Request, res: Response): Promise<void> {
-  const page = parseInt(req.query.page as string) || 1;
-  const pageSize = parseInt(req.query.pageSize as string) || 10;
+  const { page, pageSize } = parsePagination(req.query);
   
   const result = await policeStationRepository.findPaginated({}, page, pageSize);
   AppResponse.ok(res, 'Police stations fetched successfully.', result);
@@ -53,3 +53,4 @@ export async function deletePoliceStation(req: Request, res: Response): Promise<
   await policeStationRepository.delete(id);
   AppResponse.noContent(res, 'Police station deleted successfully.');
 }
+

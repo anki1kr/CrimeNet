@@ -79,7 +79,7 @@ export function requirePermission(resource: Resource, action: 'read' | 'write') 
     const WARRANTS_REQUIRED = ['faceMatch', 'entityResolution', 'bulkFinancial'];
     if (WARRANTS_REQUIRED.includes(resource)) {
       // Find caseId in params, body, or query
-      const caseId = req.params.caseId || req.body.caseId || req.query.caseId;
+      const caseId = req.params.caseId || req.body?.caseId || req.query.caseId;
       if (!caseId) {
         throw AppError.badRequest(400, `A valid caseId is required in the request to verify blockchain warrants for ${resource}.`);
       }
@@ -92,3 +92,4 @@ export function requirePermission(resource: Resource, action: 'read' | 'write') 
     next();
   });
 }
+

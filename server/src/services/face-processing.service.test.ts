@@ -11,7 +11,7 @@ mock.module('../lib/db.js', () => ({
     case: {
       findMany: async (args: any) => {
         return dbCases.filter(c => {
-          console.log(args.where, c.firNumber); if (args.where?.firNumber?.contains && c.firNumber.includes(args.where.firNumber.contains)) {
+           if (args.where?.firNumber?.contains && c.firNumber.includes(args.where.firNumber.contains)) {
             return true;
           }
           return false;
@@ -128,4 +128,5 @@ describe('processFaceEmbeddings', () => {
     expect(dbUpdates[0].status).toBe('PENDING');
   });
 });
+
 

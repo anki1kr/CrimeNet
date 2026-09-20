@@ -1,3 +1,4 @@
+import { parsePagination } from '../validations/pagination.validation.js';
 import type { Request, Response } from 'express';
 import { caseRepository } from '../repositories/case.repository.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
@@ -27,8 +28,7 @@ export async function getCases(req: Request, res: Response): Promise<void> {
   const role = sessionUser?.['role'] as Role | undefined;
   const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
 
-  const page = parseInt(req.query.page as string) || 1;
-  const pageSize = parseInt(req.query.pageSize as string) || 10;
+  const { page, pageSize } = parsePagination(req.query);
 
   const where = withStationScope(role!, policeStationId ?? null, {});
   
@@ -99,4 +99,5 @@ export async function deleteCase(req: Request, res: Response): Promise<void> {
   await caseRepository.delete(id);
   AppResponse.noContent(res, 'Case deleted successfully.');
 }
+
 

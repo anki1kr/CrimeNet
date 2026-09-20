@@ -99,12 +99,12 @@ export async function submitChatQuery(
 
   await agenticNlQueryApp.invoke(stateUpdate, config);
   
-  const snapshot = await agenticNlQueryApp.getState(config); console.log('GET_STATE returned:', snapshot);
+  const snapshot = await agenticNlQueryApp.getState(config); 
   if (snapshot.next && snapshot.next.length > 0) {
     return { threadId, pendingApproval: snapshot.tasks[0]?.interrupts[0]?.value };
   }
   
-  console.log('resumeChatQuery snapshot:', snapshot);
+  
   const finalState = snapshot.values as QueryGraphState;
   
   if (finalState.cypherError) {
@@ -156,3 +156,4 @@ export async function resumeChatQuery(threadId: string, decision: 'approve' | 'r
   
   return { results: finalState.results };
 }
+

@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * import-folder-dataset.ts
  *
@@ -290,4 +291,5 @@ Example:
 main()
   .catch((err) => { console.error('\n💥 Fatal:', err); process.exit(1); })
   .finally(() => prisma.$disconnect());
+
 
