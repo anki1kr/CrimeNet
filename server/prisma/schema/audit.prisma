@@ -1,0 +1,76 @@
+
+// ============================================================================
+// AUDIT — append-only. Every query, expansion, face-match, export.
+// ============================================================================
+enum AuditAction {
+  READ
+  WRITE
+  FACE_MATCH_QUERY
+  FACE_MATCH_CONFIRM
+  FACE_MATCH_REJECT
+  CASE_EXPORT
+  GRAPH_QUERY
+  NL_QUERY
+  LOGIN
+  WARRANT_ESCALATION
+  GRAPH_WRITE
+}
+
+
+// Loosely coupled by design (see file header) — resourceType/resourceId is
+// a descriptive pointer, not an FK, so this table never blocks a delete
+// and never needs a migration to audit a new resource type.
+model AuditLog {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  action       AuditAction
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime    @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+model CaseExport {
+  id           String   @id @default(cuid())
+  caseId       String
+  case         Case     @relation(fields: [caseId], references: [id])
+  exportedById String
+  exportedBy   User     @relation(fields: [exportedById], references: [id])
+  filters      Json?
+  ledgerTxId   String?
+  createdAt    DateTime @default(now())
+
+  @@index([caseId])
+  @@map("case_export")
+}
+
+
+// ============================================================================
+// INSIDER THREAT MONITORING
+// Tracks per-user rolling baselines (mean, variance) for high-risk actions.
+// Allows us to compute dynamic z-scores for anomaly detection without scanning 
+// a user's entire audit history on every request.
+// ============================================================================
+model UserActivityBaseline {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  actionType    AuditAction
+  rollingMean   Float       @default(0)
+  rollingStdDev Float       @default(0)
+  m2            Float       @default(0) // Welford's algorithm variance accumulator
+  sampleCount   Int         @default(0)
+  updatedAt     DateTime    @updatedAt
+  createdAt     DateTime    @default(now())
+
+  @@unique([userId, actionType])
+  @@index([userId])
+  @@map("user_activity_baseline")
+}

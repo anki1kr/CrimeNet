@@ -1,0 +1,40 @@
+
+// ============================================================================
+// EVIDENCE / FILES — R2 pointer + hash only (§11). Never the file bytes.
+// ============================================================================
+enum EvidenceSourceType {
+  FIR
+  CDR
+  BANK_STATEMENT
+  SURVEILLANCE
+  SOCIAL_MEDIA
+  CRIMINAL_DB
+  PHOTO
+}
+
+model EvidenceFile {
+  id           String             @id @default(cuid())
+  caseId       String
+  case         Case               @relation(fields: [caseId], references: [id])
+  sourceType   EvidenceSourceType
+  r2ObjectKey  String             @unique
+  sha256Hash   String
+  uploadedById String?
+  ledgerTxId   String? // AnchorEvidenceHash tx id (Module I.2)
+  createdAt    DateTime           @default(now())
+
+  // reverse relations from edges/embeddings that cite this file as their
+  // provenance — intentionally NOT an exhaustive many-to-many; each edge
+  // just points back here via its own sourceEvidenceId.
+  callRecords     CallRecord[]
+  transactions    Transaction[]
+  coOccurrences   CoOccurrence[]
+  associations    FamilyOrAssociate[]
+  ownerships      Ownership[]
+  proximities     PhysicalProximity[]
+  faceEmbeddings  FaceEmbedding[]
+  narrativeEmbeds CaseNarrativeEmbedding[]
+
+  @@index([caseId])
+  @@map("evidence_file")
+}

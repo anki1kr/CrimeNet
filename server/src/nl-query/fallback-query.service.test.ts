@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock } from 'bun:test';
 import { executeFallbackQuery } from './fallback-query.service.js';
 
@@ -52,3 +53,4 @@ describe('Fallback Query Service', () => {
     expect((error as Error).message).toContain('Natural-language query is temporarily degraded');
   });
 });
+

@@ -1,0 +1,49 @@
+
+// ============================================================================
+// VECTOR-BACKED MODELS — metadata only. `id` IS the Pinecone vector id.
+// (§8) No embeddingVector column — pgvector was dropped in v4.
+// ============================================================================
+enum FaceMatchStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+model FaceEmbedding {
+  id                 String          @id @default(cuid())
+  evidenceFileId     String
+  evidenceFile       EvidenceFile    @relation(fields: [evidenceFileId], references: [id])
+  personId           String? // null until confirmed/created (Module G.3-4)
+  person             Person?         @relation(fields: [personId], references: [id])
+  // denormalized on write from Case→PoliceStation (§8.3/§9) — enables the
+  // Pinecone RBAC metadata filter without a join Pinecone can't do.
+  policeStationId    String
+  boundingBox        Json // { x, y, width, height }
+  detectorConfidence Float
+  status             FaceMatchStatus @default(PENDING)
+  identitySource     IdentitySource?
+  pineconeSyncedAt   DateTime? // null = "processing" state, honestly surfaced in UI
+  createdAt          DateTime        @default(now())
+
+  @@index([personId])
+  @@index([policeStationId])
+  @@index([status])
+  @@map("face_embedding")
+}
+
+model CaseNarrativeEmbedding {
+  id                 String        @id @default(cuid())
+  caseId             String
+  case               Case          @relation(fields: [caseId], references: [id])
+  evidenceFileId     String?
+  evidenceFile       EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
+  textSnippet        String
+  extractedEntities  Json? // ExtractedEntity[] from the NER service — null until Step 1.5 completes; see nlp/ner-client.service.ts
+  recognizedFields   Json? // Extracted label:value mappings that match CanonicalFieldName
+  unrecognizedFields Json? // Extracted label:value mappings that don't map to a known field
+  pineconeSyncedAt   DateTime?
+  createdAt          DateTime      @default(now())
+
+  @@index([caseId])
+  @@map("case_narrative_embedding")
+}

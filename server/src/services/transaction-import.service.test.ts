@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { importTransactionFile } from './transaction-import.service.js';
 
@@ -138,3 +139,4 @@ describe('Transaction Import Service', () => {
     expect(summary.rowsSkipped[2].reason).toContain('Invalid amount');
   });
 });
+

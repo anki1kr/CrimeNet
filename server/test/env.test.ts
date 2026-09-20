@@ -10,7 +10,7 @@ describe('env.example', () => {
         const exampleContent = fs.readFileSync(examplePath, 'utf8');
         const keys = exampleContent.split('\n').filter(line => line.includes('=')).map(line => line.split('=')[0]);
         
-        const shape = envSchema._def.typeName === 'ZodEffects' ? (envSchema as any).innerType().shape : (envSchema as any).shape;
+        const shape = (envSchema as any)._def.typeName === 'ZodEffects' ? (envSchema as any).innerType().shape : (envSchema as any).shape;
         for (const key of Object.keys(shape)) {
             expect(keys).toContain(key);
         }

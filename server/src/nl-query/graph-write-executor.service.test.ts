@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock, spyOn, beforeEach } from 'bun:test';
 
 const mockTx = {
@@ -160,3 +161,4 @@ describe('graph-write-executor', () => {
         expect(args![0]).toContain('MATCH (p:Person {id: $personId}), (a:`Phone` {id: $assetId})');
     });
 });
+

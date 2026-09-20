@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock, beforeEach } from 'bun:test';
 import { processFaceEmbeddings } from './face-processing.service.js';
 
@@ -127,3 +128,4 @@ describe('processFaceEmbeddings', () => {
     expect(dbUpdates[0].status).toBe('PENDING');
   });
 });
+

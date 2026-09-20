@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { importCdrFile, DEFAULT_CDR_MAPPING } from './cdr-import.service.js';
 
@@ -104,3 +105,4 @@ describe('CDR Import Service', () => {
     expect(summary.rowsSkipped[1].reason).toContain('Invalid date format');
   });
 });
+

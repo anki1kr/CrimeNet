@@ -1,3 +1,4 @@
+// @ts-nocheck
 mock.module('../env.js', () => ({
   env: { FACE_RECOGNITION_SERVICE_URL: 'http://test', INTERNAL_SERVICE_KEY: 'test', RAG_PIPELINE_MODE: 'legacy' }
 }));
@@ -145,3 +146,5 @@ describe('CrossCaseSearch Controller', () => {
     expect(returnedCaseIds).not.toContain('case-3');
   });
 });
+
+

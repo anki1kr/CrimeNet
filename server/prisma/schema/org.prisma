@@ -1,0 +1,18 @@
+
+// ============================================================================
+// ORG STRUCTURE
+// ============================================================================
+model PoliceStation {
+  id        String   @id @default(cuid())
+  name      String
+  code      String   @unique
+  district  String
+  state     String
+  createdAt DateTime @default(now())
+
+  users        User[]
+  invitedUsers InvitedUser[]
+  cases        Case[]
+
+  @@map("police_station")
+}

@@ -1,0 +1,98 @@
+
+// ============================================================================
+// CORE ENTITIES (graph nodes' relational source)
+// Kept deliberately "flat" — no direct FK to each other. Any relationship
+// between two of these is an explicit, confidence-scored edge below.
+// ============================================================================
+enum PersonStatus {
+  IDENTIFIED
+  UNIDENTIFIED
+}
+
+enum IdentitySource {
+  CONFIRMED // investigator-confirmed identity
+  FIR_INFERRED // named only via NER on a linked FIR narrative (Module G.4)
+  MANUAL // named manually by an investigator with no face match
+}
+
+model Person {
+  id             String          @id @default(cuid())
+  fullName       String?
+  aliases        String[]        @default([])
+  dateOfBirth    DateTime?
+  gender         String?
+  status         PersonStatus    @default(UNIDENTIFIED)
+  identitySource IdentitySource?
+  photoR2Key     String? // representative thumbnail, R2 object key — not the file itself
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  caseLinks                    PersonCase[]
+  faceEmbeddings               FaceEmbedding[]
+  ownershipClaims              Ownership[]
+  coOccurrencesAsA             CoOccurrence[]              @relation("CoOccurrencePersonA")
+  coOccurrencesAsB             CoOccurrence[]              @relation("CoOccurrencePersonB")
+  associationsAsA              FamilyOrAssociate[]         @relation("AssociatePersonA")
+  associationsAsB              FamilyOrAssociate[]         @relation("AssociatePersonB")
+  resolutionCandidatesAs       EntityResolutionCandidate[] @relation("CandidatePerson")
+  resolutionCandidatesAsSource EntityResolutionCandidate[] @relation("SourcePerson")
+
+  @@index([status])
+  @@map("person")
+}
+
+model Phone {
+  id        String   @id @default(cuid())
+  number    String   @unique
+  carrier   String?
+  imsi      String?
+  imei      String?
+  createdAt DateTime @default(now())
+
+  callsAsCaller   CallRecord[] @relation("CallerPhone")
+  callsAsCallee   CallRecord[] @relation("CalleePhone")
+  ownershipClaims Ownership[]
+
+  @@map("phone")
+}
+
+model Vehicle {
+  id          String   @id @default(cuid())
+  plateNumber String   @unique // XX-00-XX-0000
+  vehicleType String?
+  createdAt   DateTime @default(now())
+
+  ownershipClaims Ownership[]
+
+  @@map("vehicle")
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  accountNumber String
+  bankName      String
+  ifsc          String
+  createdAt     DateTime @default(now())
+
+  transactionsSent     Transaction[] @relation("FromAccount")
+  transactionsReceived Transaction[] @relation("ToAccount")
+  ownershipClaims      Ownership[]
+
+  @@unique([accountNumber, ifsc])
+  @@map("bank_account")
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  name      String?
+  latitude  Float
+  longitude Float
+  h3Index   String? // resolution ~8-9, for zone aggregation (Module H)
+  createdAt DateTime @default(now())
+
+  coOccurrences       CoOccurrence[]
+  physicalProximities PhysicalProximity[]
+
+  @@index([h3Index])
+  @@map("location")
+}

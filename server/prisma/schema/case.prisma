@@ -1,0 +1,62 @@
+
+// ============================================================================
+// CASE — the anchor every source record and entity ultimately traces back to
+// ============================================================================
+enum CaseStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  CLOSED
+  ARCHIVED
+}
+
+model Case {
+  id              String        @id @default(cuid())
+  firNumber       String        @unique
+  policeStationId String
+  policeStation   PoliceStation @relation(fields: [policeStationId], references: [id])
+  offenseType     String
+  narrative       String
+  status          CaseStatus    @default(OPEN)
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  evidenceFiles       EvidenceFile[]
+  personLinks         PersonCase[]
+  callRecords         CallRecord[]
+  transactions        Transaction[]
+  coOccurrences       CoOccurrence[]
+  narrativeEmbeddings CaseNarrativeEmbedding[]
+  caseExports         CaseExport[]
+  warrantAccesses     WarrantAccess[]
+
+  @@index([policeStationId])
+  @@index([status])
+  @@map("case")
+}
+
+
+// A person's involvement in a specific case — needed because Person is
+// case-independent (the same person can recur across cases) but their role
+// in each case is not.
+enum PersonRoleInCase {
+  SUSPECT
+  VICTIM
+  WITNESS
+  ASSOCIATE
+}
+
+model PersonCase {
+  id       String           @id @default(cuid())
+  personId String
+  person   Person           @relation(fields: [personId], references: [id], onDelete: Cascade)
+  caseId   String
+  case     Case             @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  role     PersonRoleInCase
+  addedAt  DateTime         @default(now())
+
+  @@unique([personId, caseId, role])
+  @@index([caseId])
+  @@map("person_case")
+}

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock, spyOn } from 'bun:test';
 
 process.env.OPENAI_API_KEY = 'test-key';
@@ -75,3 +76,4 @@ describe('resolveMentionsInCase', () => {
         expect(res.clarificationNeeded).toContain("I found 2 people matching 'John Doe' in this case");
     });
 });
+

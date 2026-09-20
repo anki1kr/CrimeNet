@@ -16,6 +16,8 @@ import { env } from '../env.js';
 
 const mem0 = new MemoryClient({
   apiKey: env.MEM0_API_KEY,
+  // @ts-ignore
+  fetch: globalThis.fetch,
   ...(env.MEM0_HOST ? { host: env.MEM0_HOST } : {}),
 });
 

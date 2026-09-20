@@ -1,0 +1,54 @@
+
+// ============================================================================
+// BLOCKCHAIN / LEDGER — hashes and access-control transactions only.
+// Raw personal data never touches this table (Module I closing note).
+// ============================================================================
+enum LedgerAnchorType {
+  EVIDENCE_HASH
+  AUDIT_BATCH
+  GRAPH_SNAPSHOT
+}
+
+
+// Polymorphic-by-convention pointer (resourceType + resourceId), not a real
+// FK — an anchor must be able to reference any resource type, and must
+// survive that resource later being deleted.
+model LedgerAnchor {
+  id           String           @id @default(cuid())
+  anchorType   LedgerAnchorType
+  resourceType String // e.g. "EvidenceFile", "AuditLog", "Graph"
+  resourceId   String? // null for e.g. a full-graph snapshot anchor
+  hash         String // sha256
+  previousHash String // The chained hash of the prior row
+  txId         String // The chainedHash (replaces Mock txId)
+  anchoredAt   DateTime         @default(now())
+
+  @@index([resourceType, resourceId])
+  @@map("ledger_anchor")
+}
+
+enum WarrantResource {
+  FACE_MATCH_ESCALATION
+  BULK_FINANCIAL_ACCESS
+  CROSS_STATION_ENTITY_RESOLUTION
+}
+
+
+// Smart-contract-gated escalation (Module I.5 / §6 smart-contract gate)
+model WarrantAccess {
+  id          String          @id @default(cuid())
+  caseId      String
+  case        Case            @relation(fields: [caseId], references: [id])
+  resource    WarrantResource
+  grantedToId String
+  grantedTo   User            @relation(fields: [grantedToId], references: [id])
+  warrantHash String
+  previousHash String // The chained hash of the prior row
+  txId        String // The chainedHash (replaces Mock txId)
+  grantedAt   DateTime        @default(now())
+  expiresAt   DateTime?
+
+  @@index([caseId])
+  @@index([grantedToId])
+  @@map("warrant_access")
+}

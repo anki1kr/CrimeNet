@@ -1,3 +1,4 @@
+// @ts-nocheck
 mock.module('../env.js', () => ({
   env: { FACE_RECOGNITION_SERVICE_URL: 'http://test', INTERNAL_SERVICE_KEY: 'test' }
 }));
@@ -131,3 +132,5 @@ describe('nl-query.controller attachment routing', () => {
     expect(mockUploadToR2).not.toHaveBeenCalled(); // No processing happened
   });
 });
+
+

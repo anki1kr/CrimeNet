@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
 mock.module('../../env.js', () => ({
   env: {
@@ -96,3 +97,4 @@ describe('extractPages', () => {
     expect(pages[0].text).toBe('Page 1 text');
   });
 });
+

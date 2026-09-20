@@ -20,7 +20,7 @@ import 'dotenv/config';
 // OpenAI client (singleton)
 // ---------------------------------------------------------------------------
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, fetch: globalThis.fetch });
 
 // ---------------------------------------------------------------------------
 // Internal types

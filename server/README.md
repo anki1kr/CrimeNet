@@ -1,15 +1,21 @@
-# server
+# CrimeNet Server
 
-To install dependencies:
+Backend services for CrimeNet, an AI-powered Criminal Network Analysis System.
 
-```bash
-bun install
-```
+## Stack
+- Runtime: Bun
+- Framework: Express 5
+- ORM: Prisma 7
+- Databases: PostgreSQL, Neo4j, Pinecone
+- Job Queue: Inngest
+- Authentication: Better Auth
+- LLM: OpenAI + LangGraph
 
-To run:
+## Development
+- un install: Install dependencies.
+- un run dev: Start the server in watch mode.
+- un run typecheck: Run TypeScript type checking.
+- un run test: Run the offline test suite.
 
-```bash
-bun run index.ts
-```
+Ensure .env is configured correctly (see .env.example).
 
-This project was created using `bun init` in bun v1.3.14. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.

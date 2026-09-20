@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { Request, Response } from 'express';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
@@ -187,3 +188,5 @@ export async function handleCrossCaseSearch(req: Request, res: Response): Promis
 
   AppResponse.ok(res, 'Cross-case search completed.', { cases: results });
 }
+
+

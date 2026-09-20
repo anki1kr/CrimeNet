@@ -1,37 +1,7 @@
 [
   {
-    "path": "server/prisma/schema.prisma",
-    "reason": "Monolithic schema will be split in P02 (modular schema files)",
-    "expires-at-prompt": "P02"
-  },
-  {
-    "path": "server/scripts/import-folder-dataset.ts",
-    "reason": "Complex CLI script with unavoidable branching; refactor planned in P02",
-    "expires-at-prompt": "P02"
-  },
-  {
     "path": "client/components/ui/sidebar.tsx",
     "reason": "Vendored shadcn/ui component - not our code, do not modify",
-    "expires-at-prompt": "permanent"
-  },
-  {
-    "path": "client/.agents/skills/design-system/scripts/generate-slide.py",
-    "reason": "Vendored agent skill script - not application code",
-    "expires-at-prompt": "permanent"
-  },
-  {
-    "path": "client/.agents/skills/ui-ux-pro-max/scripts/core.py",
-    "reason": "Vendored agent skill script - not application code",
-    "expires-at-prompt": "permanent"
-  },
-  {
-    "path": "client/.agents/skills/ui-ux-pro-max/scripts/design_system.py",
-    "reason": "Vendored agent skill script - not application code",
-    "expires-at-prompt": "permanent"
-  },
-  {
-    "path": "client/.agents/skills/ui-ux-pro-max/scripts/validate_data.py",
-    "reason": "Vendored agent skill script - not application code",
     "expires-at-prompt": "permanent"
   }
 ]

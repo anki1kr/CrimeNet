@@ -13,7 +13,7 @@
     "@types/node": "^26.4.0",
     "@types/papaparse": "^5.5.2",
     "@types/pdf-parse": "^1.1.5",
-    "prisma": "^8.0.0-rc.15"
+    "prisma": "7.10.0"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -59,6 +59,9 @@
     "start": "bun run build && bun ./dist/app.js",
     "test": "bun test --isolate --preload ./test/setup.ts",
     "typecheck": "tsc --noEmit",
-    "check:size": "bun scripts/check-file-size.ts"
+    "check:size": "bun scripts/check-file-size.ts",
+    "db:generate": "prisma generate",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "graph:constraints": "node scripts/graph-constraints.js"
   }
 }

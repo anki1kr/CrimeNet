@@ -56,7 +56,7 @@ async function main() {
 
       for (const item of items) {
         const originalRecord = fetchResponse.records[item.id];
-        if (originalRecord && originalRecord.values) {
+        if (originalRecord && originalRecord?.values) {
           textsToEmbed.push(item.textSnippet);
           validItems.push(item);
         } else {
@@ -77,18 +77,18 @@ async function main() {
         const originalRecord = fetchResponse.records[item.id];
         const sparseData = sparseResult.data[idx];
 
-        if (sparseData.vectorType !== 'sparse') {
+        if (sparseData?.vectorType !== 'sparse') {
           throw new Error('Unexpected sparse vector shape for document');
         }
 
         return {
           id: item.id,
-          values: originalRecord.values,
+          values: originalRecord?.values,
           sparseValues: {
-            indices: sparseData.sparseIndices,
-            values: sparseData.sparseValues
+            indices: sparseData?.sparseIndices,
+            values: sparseData?.sparseValues
           },
-          metadata: originalRecord.metadata
+          metadata: originalRecord?.metadata
         };
       });
 

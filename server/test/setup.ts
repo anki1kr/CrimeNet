@@ -3,6 +3,7 @@ import { mock } from 'bun:test';
 const originalFetch = globalThis.fetch;
 globalThis.fetch = mock((async (url: string | URL | Request, options?: RequestInit) => {
   const urlString = url.toString();
+  console.log("Mock fetch intercepting:", urlString);
   if (urlString.includes('api.openai.com')) {
     return new Response(JSON.stringify({
       id: 'chatcmpl-123',

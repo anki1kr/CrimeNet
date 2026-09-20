@@ -6,7 +6,7 @@ import { envSchema } from '../src/env.js';
 const examplePath = path.join(process.cwd(), '../.env.example');
 
 let exampleContent = '';
-const shape = envSchema._def.typeName === 'ZodEffects' ? (envSchema as any).innerType().shape : (envSchema as any).shape;
+const shape = (envSchema as any)._def.typeName === 'ZodEffects' ? (envSchema as any).innerType().shape : (envSchema as any).shape;
 
 for (const key of Object.keys(shape)) {
     exampleContent += key + '=\n';
