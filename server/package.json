@@ -73,6 +73,7 @@
     "check:size": "bun scripts/check-file-size.ts",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
-    "graph:constraints": "node scripts/graph-constraints.js"
+    "graph:constraints": "bun src/graph/schema/apply-constraints.ts",
+    "graph:rebuild": "bun scripts/graph-rebuild.ts"
   }
 }

@@ -3,6 +3,9 @@ import { zoneRiskRecompute } from './zone-risk-recompute.js';
 import { auditThreatMonitor } from './audit-threat-monitor.js';
 import { verifyAuditChain } from './audit-verify.js';
 import { processEvidence } from './functions/process-evidence.js';
+import { graphProjector } from './functions/graph-projector.js';
+import { graphDriftMonitor } from './functions/graph-drift.js';
+import { computeAnalytics } from './functions/compute-analytics.js';
 
 // All functions exported as an array for the Inngest serve handler.
 export const functions = [
@@ -10,5 +13,8 @@ export const functions = [
   vectorReconciler,
   zoneRiskRecompute,
   auditThreatMonitor,
-  verifyAuditChain
+  verifyAuditChain,
+  graphProjector,
+  graphDriftMonitor,
+  computeAnalytics,
 ];

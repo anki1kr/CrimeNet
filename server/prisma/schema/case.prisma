@@ -48,11 +48,26 @@ model Case {
   assignments                CaseAssignment[]
   breakGlassGrants           BreakGlassGrant[]
   entityResolutionCandidates EntityResolutionCandidate[]
+  analyticsSnapshots         AnalyticsSnapshot[]
+  graphVersion               Int                @default(0)
 
   @@unique([policeStationId, firNumber, firYear])
   @@index([policeStationId])
   @@index([status])
   @@map("case")
+}
+
+model AnalyticsSnapshot {
+  id           String   @id @default(cuid())
+  caseId       String
+  case         Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  kind         String
+  graphVersion Int
+  payload      Json
+  computedAt   DateTime @default(now())
+
+  @@unique([caseId, kind])
+  @@map("analytics_snapshot")
 }
 
 // A person's involvement in a specific case — needed because Person is

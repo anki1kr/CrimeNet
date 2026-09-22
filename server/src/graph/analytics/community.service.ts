@@ -1,10 +1,5 @@
-/**
- * Community detection — Louvain algorithm via GDS.
- *
- * Requires GDS plugin (see docker-compose.yml).
- * Returns each Person grouped by their detected community ID.
- */
 import neo4jDriver from '../neo4j.client.js';
+import neo4j from 'neo4j-driver';
 
 export interface CommunityMember {
   personId: string;
@@ -13,33 +8,39 @@ export interface CommunityMember {
 }
 
 export async function getCaseCommunities(caseId: string): Promise<CommunityMember[]> {
-  const graphName = `case-community-${caseId}-${Date.now()}`;
-  const session = neo4jDriver.session();
+  const session = neo4jDriver.session({ defaultAccessMode: neo4j.session.READ });
 
   try {
-    await session.run(
-      `CALL gds.graph.project.cypher(
-         $graphName,
-         'MATCH (p:Person) RETURN id(p) AS id, labels(p) AS labels',
-         'MATCH (a:Person)-[r:CO_OCCURRED_WITH|ASSOCIATED_WITH]-(b:Person)
-          WHERE r.caseId = $caseId
-          RETURN id(a) AS source, id(b) AS target, 1.0 AS weight',
-         { parameters: { caseId: $caseId } }
-       )`,
-      { graphName, caseId },
+    const res = await session.run(
+      `
+      MATCH (s:Person)-[r:CO_OCCURRED_WITH|ASSOCIATED_WITH]->(t:Person)
+      WHERE r.caseId = $caseId
+      WITH gds.graph.project(
+        'case-community-' + $caseId + '-' + timestamp(),
+        s,
+        t,
+        { 
+          sourceNodeLabels: labels(s), 
+          targetNodeLabels: labels(t),
+          relationshipProperties: { weight: 1.0 }
+        }
+      ) AS g
+      
+      CALL gds.louvain.stream(g, { relationshipWeightProperty: 'weight' })
+      YIELD nodeId, communityId
+      WITH g, nodeId, communityId, gds.util.asNode(nodeId) AS node
+      WHERE node:Person
+      
+      WITH g, node, communityId
+      CALL gds.graph.drop(g, false) YIELD graphName
+      
+      RETURN node.id AS personId, node.fullName AS fullName, communityId
+      ORDER BY communityId ASC, personId ASC
+      `,
+      { caseId }
     );
 
-    const result = await session.run(
-      `CALL gds.louvain.stream($graphName, { relationshipWeightProperty: 'weight' })
-       YIELD nodeId, communityId
-       WITH gds.util.asNode(nodeId) AS node, communityId
-       WHERE node:Person
-       RETURN node.id AS personId, node.fullName AS fullName, communityId
-       ORDER BY communityId ASC, personId ASC`,
-      { graphName },
-    );
-
-    return result.records.map((rec) => ({
+    return res.records.map((rec) => ({
       personId: rec.get('personId') as string,
       fullName: rec.get('fullName') as string | null,
       communityId: (rec.get('communityId') as any).toNumber
@@ -47,11 +48,6 @@ export async function getCaseCommunities(caseId: string): Promise<CommunityMembe
         : Number(rec.get('communityId')),
     }));
   } finally {
-    try {
-      await session.run(`CALL gds.graph.drop($graphName, false)`, { graphName });
-    } catch {
-      // Swallow
-    }
     await session.close();
   }
 }

@@ -36,9 +36,9 @@ export async function resolveNewFaceIdentity(
     const chunks = await prisma.caseNarrativeEmbedding.findMany({
       where: {
         caseId: evidenceFile.caseId,
-        extractedEntities: { not: Prisma.JsonNull },
+        recognizedFields: { not: Prisma.JsonNull },
       },
-      select: { extractedEntities: true },
+      select: { recognizedFields: true },
     });
 
     // ── Step 3: parse and tally PERSON entities ────────────────────────────
@@ -48,11 +48,11 @@ export async function resolveNewFaceIdentity(
     const tally = new Map<string, { originalText: string; count: number }>();
 
     for (const chunk of chunks) {
-      // extractedEntities comes back from Prisma as `unknown` (Json column).
+      // recognizedFields comes back from Prisma as `unknown` (Json column).
       // Validate the shape defensively before trusting it.
-      if (!Array.isArray(chunk.extractedEntities)) continue;
+      if (!Array.isArray(chunk.recognizedFields)) continue;
 
-      const entities = chunk.extractedEntities as unknown as ExtractedEntity[];
+      const entities = chunk.recognizedFields as unknown as ExtractedEntity[];
 
       for (const entity of entities) {
         if (

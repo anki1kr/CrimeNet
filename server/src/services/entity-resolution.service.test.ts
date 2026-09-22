@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, mock } from 'bun:test';
+
+mock.module('../nlp/transliterate.service.js', () => ({
+  transliterateIndicToLatin: async (text: string) => text.toLowerCase()
+}));
+
 import prisma from '../lib/db.js';
+import { Role } from '../generated/prisma/client.js';
 import { resolveExtractedPersons } from './entity-resolution.service.js';
 import * as erController from '../controllers/entity-resolution.controller.js';
 import crypto from 'crypto';
@@ -15,8 +21,20 @@ describe('Entity Resolution v2', () => {
     await prisma.person.deleteMany();
     await prisma.case.deleteMany();
 
+    await prisma.policeStation.upsert({
+      where: { code: 'PS-1' },
+      update: {},
+      create: { id: 'PS-1', name: 'Test', code: 'PS-1', district: 'Test', state: 'Test' }
+    });
+
+    await prisma.user.upsert({
+      where: { id: 'test-user' },
+      update: {},
+      create: { id: 'test-user', email: `test-${Date.now()}@test.com`, name: 'Test User', role: Role.INSPECTOR, policeStationId: 'PS-1' }
+    });
+
     case1 = await prisma.case.create({
-      data: { title: 'Test Case', status: 'OPEN', classification: 'ROUTINE' }
+      data: { firNumber: 'FIR-TEST-123', firYear: 2026, occurredAt: new Date(), registeredAt: new Date(), offenseType: 'FRAUD', narrative: 'Test', policeStationId: 'PS-1', status: 'OPEN' }
     });
   });
 
@@ -67,8 +85,10 @@ describe('Entity Resolution v2', () => {
     const merges = await prisma.personMerge.findMany();
     expect(merges.length).toBe(1);
 
-    const undoReq = { params: { id: merges[0].id }, session: { user: { id: 'test-user', role: 'SUPERVISOR' } } } as any;
-    await erController.undoMerge(undoReq, res);
+    if (merges.length > 0) {
+      const undoReq = { params: { id: merges[0].id }, session: { user: { id: 'test-user', role: 'SUPERVISOR' } } } as any;
+      await erController.undoMerge(undoReq, res);
+    }
 
     const restoredP2 = await prisma.person.findUnique({ where: { id: p2.id } });
     expect(restoredP2?.mergedIntoId).toBeNull();

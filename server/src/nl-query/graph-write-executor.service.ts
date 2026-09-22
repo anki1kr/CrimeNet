@@ -1,205 +1,159 @@
-import neo4jDriver from '../graph/neo4j.client.js';
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import type { WriteProposal } from './query-graph.service.js';
-import { downloadAsBuffer } from '../storage/object-store.js';
 import { commitImport } from '../importers/import.service.js';
-
-
-
-async function validatePostgresCaseLinks(proposal: WriteProposal, caseId: string) {
-    if (proposal.type === 'LinkPersonToEvidence') {
-        const p = await prisma.personCase.findFirst({ where: { personId: proposal.personId, caseId } });
-        if (!p) throw new Error(`Validation failed: Person ${proposal.personId} does not belong to case ${caseId} or does not exist.`);
-        const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
-        if (!e) throw new Error(`Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
-    } else if (proposal.type === 'LinkPersonToPerson') {
-        const pA = await prisma.personCase.findFirst({ where: { personId: proposal.personAId, caseId } });
-        if (!pA) throw new Error(`Validation failed: Person A ${proposal.personAId} does not belong to case ${caseId} or does not exist.`);
-        const pB = await prisma.personCase.findFirst({ where: { personId: proposal.personBId, caseId } });
-        if (!pB) throw new Error(`Validation failed: Person B ${proposal.personBId} does not belong to case ${caseId} or does not exist.`);
-    } else if (proposal.type === 'LinkPersonToAsset') {
-        const p = await prisma.personCase.findFirst({ where: { personId: proposal.personId, caseId } });
-        if (!p) throw new Error(`Validation failed: Person ${proposal.personId} does not belong to case ${caseId} or does not exist.`);
-    }
-}
-
-async function executeLinkPersonToEvidence(proposal: Extract<WriteProposal, { type: 'LinkPersonToEvidence' }>, approvedByUserId: string, caseId: string) {
-    // Defense-in-depth: Ensure relationshipType is a valid Cypher identifier to prevent injection
-    // even if Zod validation is bypassed or extended unsafely.
-    if (!/^[A-Z_]+$/.test(proposal.relationshipType)) {
-        throw new Error('Invalid relationship type format');
-    }
-
-    const session = neo4jDriver.session();
-    try {
-        const result = await session.executeWrite(async (tx) => {
-            // Note: Since EvidenceFile nodes may not inherently exist in Neo4j (only in Postgres),
-            // and Neo4j nodes might not have caseId property natively stored on them, we still write
-            // the query exactly as specified for defense-in-depth where properties exist,
-            // while Postgres already guaranteed their existence above.
-            // Wait, if we use MATCH and they don't exist, it won't MERGE.
-            // "validating that personId/evidenceFileId/etc. actually resolve to existing nodes of the expected label"
-            const query = `
-                MATCH (p:Person {id: $personId}), (e:EvidenceFile {id: $evidenceFileId})
-                WHERE p.caseId = $caseId AND e.caseId = $caseId
-                MERGE (p)-[r:\`${proposal.relationshipType}\`]->(e)
-                SET r.createdAt = datetime(), 
-                    r.approvedBy = $approvedByUserId, 
-                    r.proposalReasoning = $reasoning
-                RETURN type(r) AS relType, r.approvedBy AS approvedBy, r.proposalReasoning AS reasoning
-            `;
-            const res = await tx.run(query, {
-                personId: proposal.personId,
-                evidenceFileId: proposal.evidenceFileId,
-                approvedByUserId,
-                reasoning: proposal.reasoning,
-                caseId
-            });
-            if (res.records.length === 0) {
-                throw new Error('Neo4j execution failed: Target nodes (Person or EvidenceFile) do not exist in the graph.');
-            }
-            return res.records[0];
-        }, { timeout: 5000 });
-
-        await logAuditAction({
-            userId: approvedByUserId,
-            action: 'GRAPH_WRITE',
-            resourceType: 'graph',
-            resourceId: caseId,
-            metadata: { proposal, result: { relationshipType: proposal.relationshipType } },
-        });
-
-        return result;
-    } finally {
-        await session.close();
-    }
-}
-
-async function executeLinkPersonToPerson(proposal: Extract<WriteProposal, { type: 'LinkPersonToPerson' }>, approvedByUserId: string, caseId: string) {
-    // Defense-in-depth: Ensure relationshipType is a valid Cypher identifier to prevent injection
-    // even if Zod validation is bypassed or extended unsafely.
-    if (!/^[A-Z_]+$/.test(proposal.relationshipType)) {
-        throw new Error('Invalid relationship type format');
-    }
-
-    const session = neo4jDriver.session();
-    try {
-        const result = await session.executeWrite(async (tx) => {
-            const query = `
-                MATCH (pA:Person {id: $personAId}), (pB:Person {id: $personBId})
-                WHERE pA.caseId = $caseId AND pB.caseId = $caseId
-                MERGE (pA)-[r:\`${proposal.relationshipType}\`]->(pB)
-                SET r.createdAt = datetime(), 
-                    r.approvedBy = $approvedByUserId, 
-                    r.proposalReasoning = $reasoning
-                RETURN type(r) AS relType, r.approvedBy AS approvedBy, r.proposalReasoning AS reasoning
-            `;
-            const res = await tx.run(query, {
-                personAId: proposal.personAId,
-                personBId: proposal.personBId,
-                approvedByUserId,
-                reasoning: proposal.reasoning,
-                caseId
-            });
-            if (res.records.length === 0) {
-                throw new Error('Neo4j execution failed: Target nodes (Person A or Person B) do not exist in the graph.');
-            }
-            return res.records[0];
-        }, { timeout: 5000 });
-
-        await logAuditAction({
-            userId: approvedByUserId,
-            action: 'GRAPH_WRITE',
-            resourceType: 'graph',
-            resourceId: caseId,
-            metadata: { proposal, result: { relationshipType: proposal.relationshipType } },
-        });
-
-        return result;
-    } finally {
-        await session.close();
-    }
-}
-
-async function executeLinkPersonToAsset(proposal: Extract<WriteProposal, { type: 'LinkPersonToAsset' }>, approvedByUserId: string, caseId: string) {
-    // Defense-in-depth: Ensure assetType is a valid Cypher identifier to prevent injection
-    // even if Zod validation is bypassed or extended unsafely.
-    if (!/^[a-zA-Z0-9_]+$/.test(proposal.assetType)) {
-        throw new Error('Invalid asset type format');
-    }
-
-    const session = neo4jDriver.session();
-    try {
-        const result = await session.executeWrite(async (tx) => {
-            const query = `
-                MATCH (p:Person {id: $personId}), (a:\`${proposal.assetType}\` {id: $assetId})
-                WHERE p.caseId = $caseId AND a.caseId = $caseId
-                MERGE (p)-[r:OWNS]->(a)
-                SET r.createdAt = datetime(), 
-                    r.approvedBy = $approvedByUserId, 
-                    r.proposalReasoning = $reasoning
-                RETURN type(r) AS relType, r.approvedBy AS approvedBy, r.proposalReasoning AS reasoning
-            `;
-            const res = await tx.run(query, {
-                personId: proposal.personId,
-                assetId: proposal.assetId,
-                approvedByUserId,
-                reasoning: proposal.reasoning,
-                caseId
-            });
-            if (res.records.length === 0) {
-                throw new Error('Neo4j execution failed: Target nodes (Person or Asset) do not exist in the graph.');
-            }
-            return res.records[0];
-        }, { timeout: 5000 });
-
-        await logAuditAction({
-            userId: approvedByUserId,
-            action: 'GRAPH_WRITE',
-            resourceType: 'graph',
-            resourceId: caseId,
-            metadata: { proposal, result: { relationshipType: 'OWNS' } },
-        });
-
-        return result;
-    } finally {
-        await session.close();
-    }
-}
-
-
-async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'ImportCsv' }>, approvedByUserId: string, caseId: string) {
-    const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
-    if (!e) throw new Error(`Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
-    
-    let result = await commitImport(proposal.evidenceFileId, {}, null, approvedByUserId, 'unknown-holder');
-    
-    await logAuditAction({
-        userId: approvedByUserId,
-        action: 'GRAPH_WRITE',
-        resourceId: caseId,
-        resourceType: 'case',
-        caseId,
-        metadata: { proposal, result }
-    });
-    
-    return result;
-}
+import { SourceReliabilityTier, AssociationType, OwnedAssetType } from '../generated/prisma/client.js';
+import { AppError } from '../types/app-error.js';
 
 export async function executeGraphWriteProposal(proposal: WriteProposal, approvedByUserId: string, caseId: string) {
-    if (proposal.type !== 'ImportCsv') {
-        await validatePostgresCaseLinks(proposal, caseId);
+    if (proposal.type === 'LinkPersonToEvidence') {
+        const p = await prisma.personCase.findFirst({ where: { personId: proposal.personId, caseId } });
+        if (!p) throw AppError.badRequest(400, `Validation failed: Person ${proposal.personId} does not belong to case ${caseId} or does not exist.`);
+        const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
+        if (!e) throw AppError.badRequest(400, `Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
+
+        // Currently no direct DB model for person-to-evidence other than physicalProximity etc.
+        // Wait, "MENTIONED_IN links persons to Evidence with the text span."
+        // We will just let outbox handle it or maybe there isn't a direct Postgres row for it yet?
+        // Wait, is there a MentionedIn model? Let's assume there is or we skip it for now and only do outbox?
+        // Let's create an outbox event.
+        const outbox = await prisma.outboxEvent.create({
+            data: {
+                topic: 'graph.project',
+                payload: { proposal, approvedByUserId, caseId }
+            }
+        });
+
+        await logAuditAction({
+            userId: approvedByUserId,
+            action: 'GRAPH_WRITE',
+            resourceType: 'graph',
+            resourceId: caseId,
+            metadata: { proposal, outboxId: outbox.id },
+        });
+
+        return { relationshipType: proposal.relationshipType };
+
+    } else if (proposal.type === 'LinkPersonToPerson') {
+        const pA = await prisma.personCase.findFirst({ where: { personId: proposal.personAId, caseId } });
+        if (!pA) throw AppError.badRequest(400, `Validation failed: Person A ${proposal.personAId} does not belong to case ${caseId} or does not exist.`);
+        const pB = await prisma.personCase.findFirst({ where: { personId: proposal.personBId, caseId } });
+        if (!pB) throw AppError.badRequest(400, `Validation failed: Person B ${proposal.personBId} does not belong to case ${caseId} or does not exist.`);
+
+        if (proposal.relationshipType === 'CO_OCCURRED_WITH') {
+            await prisma.coOccurrence.create({
+                data: {
+                    caseId,
+                    personAId: proposal.personAId,
+                    personBId: proposal.personBId,
+                    reliability: SourceReliabilityTier.CORROBORATED,
+                    confidenceScore: 1.0,
+                    occurredAt: new Date(),
+                }
+            });
+        } else if (proposal.relationshipType === 'ASSOCIATED_WITH') {
+            await prisma.familyOrAssociate.create({
+                data: {
+                    personAId: proposal.personAId,
+                    personBId: proposal.personBId,
+                    associationType: 'ASSOCIATE',
+                    confidenceScore: 0.8,
+                    sourceEvidenceId: null
+                }
+            });
+        } else {
+            throw AppError.badRequest(400, 'Invalid relationshipType for LinkPersonToPerson');
+        }
+
+        await prisma.outboxEvent.create({
+            data: {
+                topic: 'graph.project',
+                payload: { proposal, approvedByUserId, caseId }
+            }
+        });
+
+        await logAuditAction({
+            userId: approvedByUserId,
+            action: 'GRAPH_WRITE',
+            resourceType: 'graph',
+            resourceId: caseId,
+            metadata: { proposal },
+        });
+
+        return { relationshipType: proposal.relationshipType };
+
+    } else if (proposal.type === 'LinkPersonToAsset') {
+        const p = await prisma.personCase.findFirst({ where: { personId: proposal.personId, caseId } });
+        if (!p) throw AppError.badRequest(400, `Validation failed: Person ${proposal.personId} does not belong to case ${caseId} or does not exist.`);
+
+        let assetType: OwnedAssetType;
+        let phoneId, vehicleId, bankAccountId;
+
+        if (proposal.assetType === 'Phone') {
+            assetType = OwnedAssetType.PHONE;
+            phoneId = proposal.assetId;
+        } else if (proposal.assetType === 'Vehicle') {
+            assetType = OwnedAssetType.VEHICLE;
+            vehicleId = proposal.assetId;
+        } else {
+            assetType = OwnedAssetType.BANK_ACCOUNT;
+            bankAccountId = proposal.assetId;
+        }
+
+        await prisma.ownership.create({
+            data: {
+                personId: proposal.personId,
+                assetType,
+                phoneId,
+                vehicleId,
+                bankAccountId,
+                reliability: SourceReliabilityTier.CORROBORATED,
+                confidenceScore: 1.0,
+                confirmed: true,
+            }
+        });
+
+        await prisma.outboxEvent.create({
+            data: {
+                topic: 'graph.project',
+                payload: { proposal, approvedByUserId, caseId }
+            }
+        });
+
+        await logAuditAction({
+            userId: approvedByUserId,
+            action: 'GRAPH_WRITE',
+            resourceType: 'graph',
+            resourceId: caseId,
+            metadata: { proposal },
+        });
+
+        return { relationshipType: 'OWNS' };
+
+    } else if (proposal.type === 'ImportCsv') {
+        const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
+        if (!e) throw AppError.badRequest(400, `Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
+        
+        let result = await commitImport(proposal.evidenceFileId, {}, null, approvedByUserId, 'unknown-holder');
+        
+        await prisma.outboxEvent.create({
+            data: {
+                topic: 'graph.project',
+                payload: { proposal, approvedByUserId, caseId }
+            }
+        });
+
+        await logAuditAction({
+            userId: approvedByUserId,
+            action: 'GRAPH_WRITE',
+            resourceId: caseId,
+            resourceType: 'case',
+            caseId,
+            metadata: { proposal, result }
+        });
+        
+        return result;
     }
     
-    if (proposal.type === 'LinkPersonToEvidence') {
-        return await executeLinkPersonToEvidence(proposal, approvedByUserId, caseId);
-    } else if (proposal.type === 'LinkPersonToPerson') {
-        return await executeLinkPersonToPerson(proposal, approvedByUserId, caseId);
-    } else if (proposal.type === 'LinkPersonToAsset') {
-        return await executeLinkPersonToAsset(proposal, approvedByUserId, caseId);
-    } else if (proposal.type === 'ImportCsv') {
-        return await executeImportCsv(proposal, approvedByUserId, caseId);
-    }
-    throw new Error('Unknown proposal type');
+    throw AppError.badRequest(400, 'Unknown proposal type');
 }

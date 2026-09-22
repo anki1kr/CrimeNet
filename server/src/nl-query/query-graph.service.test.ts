@@ -1,5 +1,15 @@
 // @ts-nocheck
+import { MemoryClient } from 'mem0ai';
 import { describe, it, expect, mock, spyOn, beforeEach } from 'bun:test';
+
+mock.module('mem0ai', () => {
+    return {
+        MemoryClient: class {
+            async search() { return []; }
+            async add() { return {}; }
+        }
+    };
+});
 
 process.env.OPENAI_API_KEY = 'test-key';
 process.env.INTERNAL_SERVICE_KEY = 'test';

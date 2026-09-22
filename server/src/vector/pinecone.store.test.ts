@@ -10,6 +10,16 @@ describe('PineconeStore SDK 9 Validation', () => {
     fakeIndex = new FakePineconeIndex();
     
     // We mock the inner pc.index() calls to return our FakePineconeIndex.namespace()
+    // Avoid PineconeConfigurationError by passing dummy key if env is broken, but store does it itself.
+    // Let's just mock the Pinecone class completely
+    mock.module('@pinecone-database/pinecone', () => {
+      return {
+        Pinecone: class {
+          index() { return fakeIndex; }
+        }
+      };
+    });
+    
     store = new PineconeStore('test-index');
     
     (store as any).pc = {

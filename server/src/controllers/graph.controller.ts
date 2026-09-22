@@ -3,9 +3,7 @@ import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
-import { getCaseCentrality } from '../graph/analytics/centrality.service.js';
-import { getCaseCommunities } from '../graph/analytics/community.service.js';
-import { predictLinks } from '../graph/analytics/link-prediction.service.js';
+import { inngest } from '../inngest/client.js';
 import {
   detectTransactionAnomalies,
   detectCallBursts,
@@ -18,13 +16,42 @@ import {
   explainCallBurstAnomaly,
 } from '../explainability/graph-explainer.service.js';
 
+// ── Analytics Polling Helper ──────────────────────────────────────────────────
+
+async function getOrComputeAnalytics(caseId: string, kind: string, topK?: number) {
+  const caseObj = await prisma.case.findUnique({ where: { id: caseId }, select: { graphVersion: true } });
+  if (!caseObj) throw AppError.notFound(404, 'Case not found');
+
+  const snapshot = await prisma.analyticsSnapshot.findUnique({
+    where: { caseId_kind: { caseId, kind } }
+  });
+
+  if (snapshot && snapshot.graphVersion === caseObj.graphVersion) {
+    return { ready: true, payload: snapshot.payload };
+  }
+
+  // Trigger computation via Inngest
+  await inngest.send({
+    name: 'analytics.compute',
+    data: { caseId, kind, graphVersion: caseObj.graphVersion, topK }
+  });
+
+  return { ready: false, status: 'computing' };
+}
+
 // ── Centrality ───────────────────────────────────────────────────────────────
 
 export async function getCentrality(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const rawResults = await getCaseCentrality(caseId);
+  const analytics = await getOrComputeAnalytics(caseId, 'centrality');
+  if (!analytics.ready) {
+    AppResponse.accepted(res, 'Centrality computation started.', { status: 'computing' });
+    return;
+  }
+
+  const rawResults = analytics.payload as any[];
   const personIds = rawResults.map((r) => r.personId);
   
   const persons = await prisma.person.findMany({
@@ -47,7 +74,13 @@ export async function getCommunities(req: Request, res: Response): Promise<void>
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const rawResults = await getCaseCommunities(caseId);
+  const analytics = await getOrComputeAnalytics(caseId, 'community');
+  if (!analytics.ready) {
+    AppResponse.accepted(res, 'Community detection started.', { status: 'computing' });
+    return;
+  }
+
+  const rawResults = analytics.payload as any[];
   
   // Compute community sizes for explanation
   const sizes = new Map<number, number>();
@@ -70,7 +103,13 @@ export async function getLinkPredictions(req: Request, res: Response): Promise<v
 
   const topK = topKSchema.parse(req.query.topK);
 
-  const rawResults = await predictLinks(caseId, topK);
+  const analytics = await getOrComputeAnalytics(caseId, 'link-prediction', topK);
+  if (!analytics.ready) {
+    AppResponse.accepted(res, 'Link prediction started.', { status: 'computing' });
+    return;
+  }
+
+  const rawResults = analytics.payload as any[];
   const results = rawResults.map(explainLinkPrediction);
   
   AppResponse.ok(res, 'Link predictions computed.', results);
@@ -147,4 +186,3 @@ export async function getEdges(req: Request, res: Response): Promise<void> {
     nextCursor: { callCursor: nextCallCursor, txnCursor: nextTxnCursor },
   });
 }
-
