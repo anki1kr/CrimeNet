@@ -11,16 +11,48 @@ enum EvidenceSourceType {
   PHOTO
 }
 
+enum EvidenceOrigin {
+  UPLOAD
+  CHAT
+  BULK
+}
+
+enum ProcessingStatus {
+  UPLOADED
+  SCANNING
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  NEEDS_REVIEW
+  QUARANTINED
+}
+
 model EvidenceFile {
-  id           String             @id @default(cuid())
-  caseId       String
-  case         Case               @relation(fields: [caseId], references: [id])
-  sourceType   EvidenceSourceType
-  r2ObjectKey  String             @unique
-  sha256Hash   String
-  uploadedById String?
-  ledgerTxId   String? // AnchorEvidenceHash tx id (Module I.2)
-  createdAt    DateTime           @default(now())
+  id                  String             @id @default(cuid())
+  caseId              String
+  case                Case               @relation(fields: [caseId], references: [id])
+  originalFileName    String
+  declaredMimeType    String
+  detectedMimeType    String
+  sizeBytes           BigInt
+  sha256Hash          String
+  sha512Hash          String
+  processingStatus    ProcessingStatus   @default(UPLOADED)
+  processingError     String?
+  storageKey          String             @unique
+  scanStatus          String?
+  scanEngine          String?
+  scanVersion         String?
+  origin              EvidenceOrigin     @default(UPLOAD)
+  sourceType          EvidenceSourceType?
+  suggestedSourceType EvidenceSourceType?
+  classification      String?
+  uploadedById        String?
+  uploadedAt          DateTime           @default(now())
+  ledgerTxId          String? // AnchorEvidenceHash tx id (Module I.2)
+
+  artifacts           EvidenceArtifact[]
 
   // reverse relations from edges/embeddings that cite this file as their
   // provenance — intentionally NOT an exhaustive many-to-many; each edge
@@ -34,6 +66,23 @@ model EvidenceFile {
   faceEmbeddings  FaceEmbedding[]
   narrativeEmbeds CaseNarrativeEmbedding[]
 
+  @@unique([caseId, sha256Hash])
   @@index([caseId])
   @@map("evidence_file")
+}
+
+model EvidenceArtifact {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  kind           String
+  storageKey     String       @unique
+  sha256         String
+  tool           String
+  toolVersion    String
+  params         Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([evidenceFileId])
+  @@map("evidence_artifact")
 }

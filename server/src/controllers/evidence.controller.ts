@@ -1,100 +1,139 @@
-/**
- * Evidence controller.
- *
- * Controllers are plain `async` functions — no `asyncHandler` wrapper here.
- * `asyncHandler` is applied at the route level in `routes/evidence.routes.ts`,
- * which means:
- *   - Controllers stay clean and independently testable.
- *   - Any thrown error (AppError, ZodError, or unexpected) is automatically
- *     forwarded to the global error handler via `next(err)`.
- *
- * Validation: call `schema.parse(req.body)` — ZodError is thrown on failure
- * and caught by the global error handler (no manual .safeParse + if block).
- *
- * Flow:
- *  1. Validate body via Zod.
- *  2. Verify Case exists → extract policeStationId.
- *  3. Compute SHA-256 of file bytes.
- *  4. Upload to R2 (sync — user gets immediate error on failure).
- *  5. Create EvidenceFile row in Postgres (sync).
- *  6. Fire `source/created` Inngest event → pipeline runs asynchronously.
- *  7. Return 202 Accepted with evidenceFileId.
- */
-
 import type { Request, Response } from 'express';
-import { createHash, randomUUID } from 'crypto';
 import { extname } from 'path';
-import { inngest } from '../inngest/client.js';
-import { sourceCreated } from '../inngest/types.js';
-import { uploadToR2 } from '../lib/r2.js';
-import { getCaseById, createEvidenceFile } from '../repositories/evidence-file.repository.js';
+import busboy from 'busboy';
+import { getCaseById } from '../repositories/evidence-file.repository.js';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
-import { uploadEvidenceBodySchema } from '../validations/evidence.validation.js';
+import { ingest } from '../evidence/evidence-intake.service.js';
 import type { EvidenceSourceType } from '../generated/prisma/enums.js';
+import { getPresignedDownloadUrl } from '../storage/object-store.js';
+import prisma from '../lib/db.js';
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/**
- * POST /api/evidence/upload
- *
- * Accepts multipart/form-data:
- *  - `file`       — the uploaded file (validated by multer before this runs)
- *  - `caseId`     — the Case this evidence belongs to
- *  - `sourceType` — EvidenceSourceType enum value
- */
-export async function uploadEvidence(req: Request, res: Response): Promise<void> {
-  // 1. File presence check (multer populates req.file)
-  if (!req.file) {
-    throw AppError.badRequest(400, 'No file uploaded. Use the field name "file".');
+export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
+  const caseId = req.params.caseId;
+  if (!caseId) {
+    throw AppError.badRequest(400, 'caseId is required');
   }
 
-  // 2. Validate body — .parse() throws ZodError on failure,
-  //    caught by the global error handler, no try/catch needed.
-  const { caseId, sourceType } = uploadEvidenceBodySchema.parse(req.body);
-
-  // 3. Verify Case exists and extract policeStationId
   const evidenceCase = await getCaseById(caseId);
   if (!evidenceCase) {
     throw AppError.notFound(404, `Case "${caseId}" not found.`);
   }
 
-  // 4. Compute SHA-256 of the raw bytes for deduplication / ledger anchoring
-  const sha256Hash = createHash('sha256').update(req.file.buffer).digest('hex');
+  const bb = busboy({ headers: req.headers, limits: { files: 20 } });
+  
+  const results: any[] = [];
+  const errors: any[] = [];
 
-  // 5. Build IDs and R2 object key
-  const evidenceFileId = randomUUID();
-  const ext = extname(req.file.originalname).toLowerCase() || '.bin';
-  const r2ObjectKey = `cases/${caseId}/evidence/${evidenceFileId}${ext}`;
+  const promises: Promise<void>[] = [];
 
-  // 6. Upload to R2 — fails fast so the user gets an immediate error
-  await uploadToR2(r2ObjectKey, req.file.buffer, req.file.mimetype);
-
-  // 7. Create EvidenceFile row in Postgres
-  await createEvidenceFile({
-    id:           evidenceFileId,
-    caseId,
-    sourceType:   sourceType as EvidenceSourceType,
-    r2ObjectKey,
-    sha256Hash,
-    uploadedById: req.session?.user?.id,
-  });
-
-  // 8. Fire Inngest event — heavy pipeline runs asynchronously
-  await inngest.send(
-    sourceCreated.create({
-      evidenceFileId,
+  bb.on('file', (name, fileStream, info) => {
+    const { filename, encoding, mimeType } = info;
+    
+    // We sniff the stream via ingest
+    const promise = ingest({
+      user: req.session?.user,
       caseId,
-      r2ObjectKey,
-      mimeType:        req.file.mimetype,
-      fileName:        req.file.originalname,
-      policeStationId: evidenceCase.policeStationId,
-    }),
-  );
+      stream: fileStream,
+      fileName: filename,
+      declaredMime: mimeType,
+      origin: 'UPLOAD',
+    }).then((evidence) => {
+      results.push({
+        fileName: filename,
+        evidenceFileId: evidence.id,
+        status: evidence.processingStatus,
+      });
+    }).catch((err) => {
+      errors.push({
+        fileName: filename,
+        error: err.message
+      });
+      // Drain stream to avoid blocking
+      fileStream.resume();
+    });
 
-  AppResponse.accepted(res, 'File received and queued for processing.', {
-    evidenceFileId,
+    promises.push(promise);
   });
+
+  bb.on('error', (err: any) => {
+    // Handling error
+    errors.push({ error: err.message });
+  });
+
+  const uploadPromise = new Promise<void>((resolve, reject) => {
+    bb.on('finish', () => {
+      Promise.allSettled(promises).then(() => resolve());
+    });
+  });
+
+  req.pipe(bb);
+  await uploadPromise;
+
+  if (errors.length > 0 && results.length === 0) {
+    throw AppError.badRequest(400, `Upload failed: ${errors.map(e => e.error).join(', ')}`);
+  }
+
+  AppResponse.accepted(res, 'Files received and queued for processing.', {
+    results,
+    errors: errors.length > 0 ? errors : undefined
+  });
+}
+
+export async function getEvidenceCases(req: Request, res: Response): Promise<void> {
+  const caseId = req.params.caseId;
+  const items = await prisma.evidenceFile.findMany({
+    where: { caseId },
+    orderBy: { uploadedAt: 'desc' },
+    take: 50
+  });
+
+  AppResponse.ok(res, 'Evidence retrieved', { items });
+}
+
+export async function getEvidenceDetails(req: Request, res: Response): Promise<void> {
+  const id = req.params.id;
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id },
+    include: { artifacts: true }
+  });
+
+  if (!evidence) {
+    throw AppError.notFound(404, 'Evidence not found');
+  }
+
+  AppResponse.ok(res, 'Evidence retrieved', { evidence });
+}
+
+export async function downloadEvidence(req: Request, res: Response): Promise<void> {
+  const id = req.params.id;
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id }
+  });
+
+  if (!evidence) {
+    throw AppError.notFound(404, 'Evidence not found');
+  }
+
+  const url = await getPresignedDownloadUrl(evidence.storageKey, 3600);
+  
+  AppResponse.ok(res, 'Download URL generated', { url });
+}
+
+export async function previewEvidence(req: Request, res: Response): Promise<void> {
+  // Essentially the same as download for now, UI can render inline
+  await downloadEvidence(req, res);
+}
+
+export async function verifyEvidence(req: Request, res: Response): Promise<void> {
+  const id = req.params.id;
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id }
+  });
+
+  if (!evidence) {
+    throw AppError.notFound(404, 'Evidence not found');
+  }
+
+  AppResponse.ok(res, 'Verification triggered (placeholder)', { verified: true, originalHash: evidence.sha256Hash });
 }

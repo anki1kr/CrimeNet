@@ -8,7 +8,14 @@ import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission, requireWarrant } from '../auth/rbac.middleware.js';
 import { uploadSingleFile } from '../middleware/upload.middleware.js';
-import { uploadEvidence } from '../controllers/evidence.controller.js';
+import {
+  uploadEvidenceCases,
+  getEvidenceCases,
+  getEvidenceDetails,
+  downloadEvidence,
+  previewEvidence,
+  verifyEvidence
+} from '../controllers/evidence.controller.js';
 import rateLimit from 'express-rate-limit';
 
 export const evidenceRouter = Router();
@@ -21,19 +28,38 @@ const uploadLimiter = rateLimit({
 
 evidenceRouter.use(requireAuth);
 
-/**
- * POST /api/evidence/upload
- * evidence:upload permission; caseId from body drives case-access check.
- * Warrant is also checked (faceMatch/entityResolution/bulkFinancial warrant gate
- * is now on those specific routes — evidence upload uses its own resource gate).
- */
-evidenceRouter.post('/upload',
-  withAudit('EVIDENCE_UPLOAD', 'evidence'),uploadLimiter,
+evidenceRouter.post('/cases/:caseId',
+  withAudit('EVIDENCE_UPLOAD', 'evidence'), uploadLimiter,
   requirePermission('evidence', 'upload', {
-    caseResolver: (req) => Promise.resolve(
-      typeof req.body?.caseId === 'string' ? req.body.caseId : undefined
-    ),
+    caseResolver: (req) => Promise.resolve(req.params.caseId),
   }),
-  uploadSingleFile,
-  asyncHandler(uploadEvidence),
+  asyncHandler(uploadEvidenceCases),
+);
+
+evidenceRouter.get('/cases/:caseId',
+  withAudit('READ', 'evidence'),
+  requirePermission('evidence', 'read', {
+    caseResolver: (req) => Promise.resolve(req.params.caseId),
+  }),
+  asyncHandler(getEvidenceCases),
+);
+
+evidenceRouter.get('/:id',
+  withAudit('READ', 'evidence'),
+  asyncHandler(getEvidenceDetails),
+);
+
+evidenceRouter.get('/:id/download',
+  withAudit('EVIDENCE_DOWNLOAD', 'evidence'),
+  asyncHandler(downloadEvidence),
+);
+
+evidenceRouter.get('/:id/preview',
+  withAudit('EVIDENCE_VIEW', 'evidence'),
+  asyncHandler(previewEvidence),
+);
+
+evidenceRouter.post('/:id/verify',
+  withAudit('EVIDENCE_VERIFY', 'evidence'),
+  asyncHandler(verifyEvidence),
 );

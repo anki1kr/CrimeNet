@@ -79,12 +79,16 @@ export const envSchema = z.object({
   // ── OpenAI ───────────────────────────────────────────────────────────────────
   OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
 
-  // ── Cloudflare R2 ────────────────────────────────────────────────────────────
-  R2_ACCOUNT_ID: z.string().min(1, 'R2_ACCOUNT_ID is required'),
-  R2_ACCESS_KEY_ID: z.string().min(1, 'R2_ACCESS_KEY_ID is required'),
-  R2_SECRET_ACCESS_KEY: z.string().min(1, 'R2_SECRET_ACCESS_KEY is required'),
-  R2_BUCKET_NAME: z.string().min(1, 'R2_BUCKET_NAME is required'),
-  R2_PUBLIC_URL: z.string().url().optional(),
+  // ── Storage (S3 / R2) ──────────────────────────────────────────────────────
+  S3_ENDPOINT: z.string().url(),
+  S3_REGION: z.string().default('auto'),
+  S3_FORCE_PATH_STYLE: stringbool().default(true),
+  S3_BUCKET: z.string().min(1, 'S3_BUCKET is required'),
+  S3_ACCESS_KEY_ID: z.string().min(1, 'S3_ACCESS_KEY_ID is required'),
+  S3_SECRET_ACCESS_KEY: z.string().min(1, 'S3_SECRET_ACCESS_KEY is required'),
+  S3_PUBLIC_URL: z.string().url().optional(),
+  
+  CLAMAV_HOST: z.string().optional(),
 
   // ── Server ───────────────────────────────────────────────────────────────────
   PORT: z
