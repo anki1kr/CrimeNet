@@ -1,5 +1,5 @@
 // ============================================================================
-// EVIDENCE / FILES — R2 pointer + hash only (§11). Never the file bytes.
+// EVIDENCE / FILES -- R2 pointer + hash only. Never the file bytes.
 // ============================================================================
 enum EvidenceSourceType {
   FIR
@@ -50,15 +50,15 @@ model EvidenceFile {
   classification      String?
   uploadedById        String?
   uploadedAt          DateTime           @default(now())
-  ledgerTxId          String? // AnchorEvidenceHash tx id (Module I.2)
+  ledgerTxId          String?            // AnchorEvidenceHash tx id
+  importSummary       Json?              // set after import/commit; presence = idempotent guard
+  importProfileId     String?            // which ImportProfile was used
 
   artifacts           EvidenceArtifact[]
   stageLogs           EvidenceStageLog[]
   warrantOrderFor     WarrantRequest[]
 
-  // reverse relations from edges/embeddings that cite this file as their
-  // provenance — intentionally NOT an exhaustive many-to-many; each edge
-  // just points back here via its own sourceEvidenceId.
+  // reverse relations from edges/embeddings that cite this file as provenance
   callRecords     CallRecord[]
   transactions    Transaction[]
   coOccurrences   CoOccurrence[]

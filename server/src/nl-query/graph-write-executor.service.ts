@@ -3,8 +3,9 @@ import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import type { WriteProposal } from './query-graph.service.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
-import { importCdrFile } from '../services/cdr-import.service.js';
-import { importTransactionFile } from '../services/transaction-import.service.js';
+import { commitImport } from '../importers/import.service.js';
+
+
 
 async function validatePostgresCaseLinks(proposal: WriteProposal, caseId: string) {
     if (proposal.type === 'LinkPersonToEvidence') {
@@ -172,21 +173,15 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
     const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
     if (!e) throw new Error(`Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
     
-    const buffer = await downloadAsBuffer(e.storageKey);
-    let result;
-    
-    if (proposal.format === 'CDR') {
-        result = await importCdrFile(buffer, caseId, proposal.evidenceFileId, undefined);
-    } else {
-        result = await importTransactionFile(buffer, caseId, proposal.evidenceFileId, undefined);
-    }
+    let result = await commitImport(proposal.evidenceFileId, {}, null, approvedByUserId, 'unknown-holder');
     
     await logAuditAction({
         userId: approvedByUserId,
         action: 'GRAPH_WRITE',
-        resourceType: 'case',
         resourceId: caseId,
-        metadata: { proposal, result },
+        resourceType: 'case',
+        caseId,
+        metadata: { proposal, result }
     });
     
     return result;

@@ -1,7 +1,7 @@
 // ============================================================================
-// EDGES — each mirrors a Neo4j edge type (§3 C.2), carries
-// timestamp + sourceReliability + confidenceScore, and is itself SOURCE DATA
-// (a literal CDR/transaction/sighting row), not a derived graph artifact.
+// EDGES -- each mirrors a Neo4j edge type, carries timestamp + sourceReliability
+// + confidenceScore, and is itself SOURCE DATA (a literal CDR/transaction/
+// sighting row), not a derived graph artifact.
 // ============================================================================
 enum SourceReliabilityTier {
   UNVERIFIED
@@ -9,6 +9,31 @@ enum SourceReliabilityTier {
   MEDIUM
   HIGH
   CORROBORATED
+}
+
+enum CallType {
+  VOICE_MO
+  VOICE_MT
+  SMS_MO
+  SMS_MT
+  DATA
+  OTHER
+}
+
+enum TransactionMode {
+  UPI
+  IMPS
+  NEFT
+  RTGS
+  ATM
+  CHEQUE
+  CARD
+  OTHER
+}
+
+enum TransactionDirection {
+  CREDIT
+  DEBIT
 }
 
 model CallRecord {
@@ -19,6 +44,17 @@ model CallRecord {
   callerPhone      Phone                 @relation("CallerPhone", fields: [callerPhoneId], references: [id])
   calleePhoneId    String
   calleePhone      Phone                 @relation("CalleePhone", fields: [calleePhoneId], references: [id])
+  // CDR enrichment fields
+  callType         CallType              @default(OTHER)
+  direction        String?               // "MO" | "MT"
+  targetMsisdn     String?               // E.164 of the CDR subject (target subscriber)
+  imei             String?               // IMEI of target subscriber's device
+  imsi             String?               // IMSI of target subscriber
+  firstCellId      String?
+  lastCellId       String?
+  lac              String?
+  roamingCircle    String?
+  rawRowHash       String                // sha256 of canonical raw row -- for deduplication
   occurredAt       DateTime
   durationSeconds  Int?
   sourceEvidenceId String?
@@ -27,6 +63,7 @@ model CallRecord {
   confidenceScore  Float                 @default(1.0)
   createdAt        DateTime              @default(now())
 
+  @@unique([caseId, rawRowHash])
   @@index([caseId])
   @@index([callerPhoneId])
   @@index([calleePhoneId])
@@ -37,11 +74,21 @@ model Transaction {
   id               String                @id @default(cuid())
   caseId           String
   case             Case                  @relation(fields: [caseId], references: [id])
-  fromAccountId    String
-  fromAccount      BankAccount           @relation("FromAccount", fields: [fromAccountId], references: [id])
-  toAccountId      String
-  toAccount        BankAccount           @relation("ToAccount", fields: [toAccountId], references: [id])
+  // For bank statements: fromAccount is the statement holder; toAccount may be null
+  fromAccountId    String?
+  fromAccount      BankAccount?          @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccountId      String?
+  toAccount        BankAccount?          @relation("ToAccount", fields: [toAccountId], references: [id])
   amount           Decimal               @db.Decimal(14, 2)
+  // Transaction enrichment fields
+  mode             TransactionMode       @default(OTHER)
+  direction        TransactionDirection  @default(DEBIT)
+  referenceNo      String?               // UTR / RRN / NEFT ref
+  narration        String?
+  balanceAfter     Decimal?              @db.Decimal(14, 2)
+  currency         String                @default("INR")
+  counterpartyRaw  String?               // unresolved counterparty name/VPA
+  rawRowHash       String                // sha256 of canonical raw row
   occurredAt       DateTime
   sourceEvidenceId String?
   sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])
@@ -49,13 +96,14 @@ model Transaction {
   confidenceScore  Float                 @default(1.0)
   createdAt        DateTime              @default(now())
 
+  @@unique([caseId, rawRowHash])
   @@index([caseId])
   @@index([fromAccountId])
   @@index([toAccountId])
   @@map("transaction")
 }
 
-// Two persons observed together (at a location, in a time window) — the
+// Two persons observed together (at a location, in a time window) -- the
 // source signal, distinct from FamilyOrAssociate which is a claimed
 // relationship independent of any single sighting.
 model CoOccurrence {
@@ -87,7 +135,7 @@ enum AssociationType {
   KNOWN_CRIMINAL_LINK
 }
 
-// A claimed/confirmed relationship between two persons — independent of any
+// A claimed/confirmed relationship between two persons -- independent of any
 // single sighting (unlike CoOccurrence).
 model FamilyOrAssociate {
   id               String                @id @default(cuid())
@@ -116,7 +164,7 @@ enum OwnedAssetType {
 
 // Ownership is its own edge (not a hard FK on Phone/Vehicle/BankAccount)
 // because it is a *claim* requiring the same confirm/reject flow as any
-// other entity-resolution candidate (§3 C.1 principle applied to assets).
+// other entity-resolution candidate.
 model Ownership {
   id               String                @id @default(cuid())
   personId         String

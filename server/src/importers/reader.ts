@@ -1,0 +1,123 @@
+// Streaming tabular file reader.
+// Supports: CSV/TSV/pipe/semicolon, XLSX (exceljs), TXT.
+// Encoding detection via chardet + iconv-lite.
+import { parse as csvParse } from 'csv-parse';
+import * as chardet from 'chardet';
+import * as iconv from 'iconv-lite';
+import type { ReaderOptions } from './types.js';
+
+const DELIMITERS = [',', '|', ';', '\t'];
+const MAX_DETECT_BYTES = 8192;
+
+export function detectEncoding(buf: Buffer): string {
+  const detected = chardet.detect(buf.slice(0, MAX_DETECT_BYTES));
+  if (!detected) return 'utf-8';
+  const enc = (typeof detected === 'string' ? detected : detected).toLowerCase();
+  // Normalise common variants
+  if (enc.startsWith('utf-8') || enc.startsWith('utf8')) return 'utf-8';
+  if (enc.startsWith('windows-1252') || enc === 'cp1252') return 'windows-1252';
+  if (enc.startsWith('iso-8859')) return enc;
+  return enc;
+}
+
+function stripBom(buf: Buffer, encoding: string): Buffer {
+  // UTF-8 BOM: EF BB BF
+  if (encoding === 'utf-8' && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    return buf.slice(3);
+  }
+  // UTF-16 LE BOM: FF FE
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.slice(2);
+  return buf;
+}
+
+export function detectDelimiter(sample: string): string {
+  const counts: Record<string, number> = {',':0, '|':0, ';':0, '\t':0};
+  for (const d of DELIMITERS) {
+    counts[d] = (sample.match(new RegExp('\\' + d, 'g')) ?? []).length;
+  }
+  return DELIMITERS.reduce((a, b) => (counts[a]! >= counts[b]! ? a : b));
+}
+
+// Read a CSV/TSV/TXT buffer as an async iterable of raw string records.
+export async function* readCsvBuffer(
+  raw: Buffer,
+  opts: ReaderOptions = {},
+): AsyncIterable<Record<string, string>> {
+  const encoding = opts.encoding ?? detectEncoding(raw);
+  const decoded = iconv.decode(stripBom(raw, encoding), encoding);
+  const sample = decoded.slice(0, 2048);
+  const delimiter = opts.delimiter ?? detectDelimiter(sample);
+
+  const parser = csvParse(decoded, {
+    delimiter,
+    columns: true,
+    skip_empty_lines: true,
+    trim: true,
+    bom: false,
+    relax_column_count: true,
+  });
+
+  for await (const record of parser) {
+    yield record as Record<string, string>;
+  }
+}
+
+// Read an XLSX buffer as an async iterable of raw string records.
+export async function* readXlsxBuffer(
+  raw: Buffer,
+  opts: ReaderOptions = {},
+): AsyncIterable<Record<string, string>> {
+  const ExcelJS = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(raw as any);
+  const sheet = wb.worksheets[opts.sheetIndex ?? 0];
+  if (!sheet) throw new Error('XLSX: sheet not found');
+
+  const headerRow = sheet.getRow(1);
+  const headers: string[] = [];
+  headerRow.eachCell((cell) => {
+    headers.push(String(cell.value ?? '').trim());
+  });
+
+  let rowCount = 0;
+  const max = opts.maxRows ?? Infinity;
+  sheet.eachRow((_row, rowIdx) => {
+    if (rowIdx === 1 || rowCount >= max) return;
+    const record: Record<string, string> = {};
+    _row.eachCell({ includeEmpty: true }, (cell, colIdx) => {
+      const header = headers[colIdx - 1] ?? '';
+      record[header] = String(cell.value ?? '').trim();
+    });
+    rowCount++;
+    // Note: eachRow is synchronous; we collect then yield
+  });
+
+  // Re-iterate properly with yielding
+  let idx = 0;
+  for (let rowIdx = 2; rowIdx <= sheet.rowCount; rowIdx++) {
+    if (idx >= max) break;
+    const row = sheet.getRow(rowIdx);
+    const record: Record<string, string> = {};
+    row.eachCell({ includeEmpty: true }, (cell, colIdx) => {
+      const header = headers[colIdx - 1] ?? '';
+      record[header] = String(cell.value ?? '').trim();
+    });
+    // Skip entirely empty rows
+    if (Object.values(record).every((v) => v === '')) continue;
+    yield record;
+    idx++;
+  }
+}
+
+// Unified entry point: detect file type from buffer magic bytes.
+export async function* readTabularBuffer(
+  raw: Buffer,
+  opts: ReaderOptions = {},
+): AsyncIterable<Record<string, string>> {
+  // XLSX magic: PK (zip)
+  if (raw[0] === 0x50 && raw[1] === 0x4b) {
+    yield* readXlsxBuffer(raw, opts);
+  } else {
+    yield* readCsvBuffer(raw, opts);
+  }
+}

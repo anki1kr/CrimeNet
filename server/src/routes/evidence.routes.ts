@@ -1,5 +1,5 @@
 import { withAudit } from '../middleware/audit.middleware.js';
-﻿/**
+/**
  * Evidence routes — all endpoints under /api/evidence.
  * P04: evidence:upload permission + case-level access check.
  */
@@ -14,7 +14,9 @@ import {
   getEvidenceDetails,
   downloadEvidence,
   previewEvidence,
-  verifyEvidence
+  verifyEvidence,
+  importPreviewController,
+  importCommitController
 } from '../controllers/evidence.controller.js';
 import rateLimit from 'express-rate-limit';
 
@@ -91,4 +93,28 @@ evidenceRouter.get('/:id/timeline',
     const { getEvidenceTimeline } = await import('../controllers/evidence.controller.js');
     return getEvidenceTimeline(req, res);
   })
+);
+
+evidenceRouter.post('/:id/import/preview',
+  withAudit('READ', 'evidence'),
+  requirePermission('evidence', 'read', {
+    caseResolver: async (req) => {
+      const prisma = (await import('../lib/db.js')).default;
+      const file = await prisma.evidenceFile.findUnique({ where: { id: req.params.id as string }, select: { caseId: true } });
+      return file?.caseId;
+    }
+  }),
+  importPreviewController,
+);
+
+evidenceRouter.post('/:id/import/commit',
+  withAudit('WRITE', 'evidence'),
+  requirePermission('evidence', 'upload', {
+    caseResolver: async (req) => {
+      const prisma = (await import('../lib/db.js')).default;
+      const file = await prisma.evidenceFile.findUnique({ where: { id: req.params.id as string }, select: { caseId: true } });
+      return file?.caseId;
+    }
+  }),
+  importCommitController,
 );

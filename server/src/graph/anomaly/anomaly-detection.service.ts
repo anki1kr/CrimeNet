@@ -16,8 +16,8 @@ import prisma from '../../lib/db.js';
 
 export interface TransactionAnomaly {
   transactionId: string;
-  fromAccountId: string;
-  toAccountId: string;
+  fromAccountId: string | null;
+  toAccountId: string | null;
   amount: number;
   occurredAt: Date;
   zScore: number | null;

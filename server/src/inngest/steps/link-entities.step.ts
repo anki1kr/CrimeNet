@@ -69,13 +69,13 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
       const phone = await prisma.phone.upsert({
         where: { number: rec.phoneNumber },
         update: {
-          imsi: rec.imsi || undefined,
-          imei: rec.imei || undefined
+          
+          
         },
         create: {
           number: rec.phoneNumber,
-          imsi: rec.imsi || null,
-          imei: rec.imei || null
+          
+          
         }
       });
 

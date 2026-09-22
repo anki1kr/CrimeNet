@@ -12,6 +12,7 @@ model PoliceStation {
   users        User[]
   invitedUsers InvitedUser[]
   cases        Case[]
+  importProfiles ImportProfile[]
 
   @@map("police_station")
 }

@@ -1,3 +1,5 @@
+import { previewImport, commitImport } from '../importers/import.service.js';
+import { asyncHandler } from '../utils/async-handler.js';
 import type { Request, Response } from 'express';
 import { extname } from 'path';
 import busboy from 'busboy';
@@ -178,3 +180,20 @@ export async function getEvidenceTimeline(req: Request, res: Response): Promise<
 
   AppResponse.ok(res, 'Evidence timeline retrieved', { timeline });
 }
+
+export const importPreviewController = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id as string;
+  const { mapping, profile } = req.body;
+  if (!id) throw AppError.badRequest(400, 'id is required');
+  const result = await previewImport(id, mapping, profile);
+  AppResponse.ok(res, 'Success', result);
+});
+
+export const importCommitController = asyncHandler(async (req: Request, res: Response) => {
+  const id = req.params.id as string;
+  const { mapping, profileId, holderAccountId } = req.body;
+  if (!id) throw AppError.badRequest(400, 'id is required');
+  const requesterId = (req as any).user!.id;
+  const result = await commitImport(id, mapping, profileId, requesterId, holderAccountId);
+  AppResponse.ok(res, 'Success', result);
+});
