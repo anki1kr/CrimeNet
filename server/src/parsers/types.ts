@@ -75,6 +75,8 @@ export interface PageText {
   totalPages: number;
   /** Raw text content of the page. */
   text: string;
+  tables?: any[];
+  pageClass?: string;
 }
 
 // ---------------------------------------------------------------------------

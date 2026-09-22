@@ -68,7 +68,7 @@ export const envSchema = z.object({
   FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),
 
   // 📸 Document Enhancement Service 📸
-  DOCUMENT_ENHANCEMENT_SERVICE_URL: z.string().url().default('http://localhost:8002'),
+  DOCUMENT_ANALYSIS_SERVICE_URL: z.string().url().default('http://localhost:8002'),
 
   // 🕵️‍♂️ NER Service 🕵️‍♂️
   NER_SERVICE_URL: z.string().url().default('http://localhost:8000'),

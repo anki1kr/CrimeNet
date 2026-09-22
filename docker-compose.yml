@@ -58,10 +58,10 @@ services:
       timeout: 5s
       retries: 5
   
-  document-enhancement-service:
+  document-analysis-service:
     build:
-      context: ./document-enhancement-service
-    container_name: crimenet-document-enhancement-service
+      context: ./document-analysis-service
+    container_name: crimenet-document-analysis-service
     environment:
       - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
     restart: unless-stopped
@@ -129,7 +129,7 @@ services:
         condition: service_healthy
       face-recognition-service:
         condition: service_healthy
-      document-enhancement-service:
+      document-analysis-service:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:4000/healthz || exit 1"]
@@ -202,16 +202,16 @@ services:
       face-recognition-service:
         condition: service_started
 
-  document-enhancement-service-ports:
+  document-analysis-service-ports:
     image: alpine
     command: sleep infinity
-    network_mode: service:document-enhancement-service
+    network_mode: service:document-analysis-service
     ports:
       - "8002:8000"
     profiles:
       - dev-ports
     depends_on:
-      document-enhancement-service:
+      document-analysis-service:
         condition: service_started
 
   ledger-service-ports:

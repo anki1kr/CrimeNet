@@ -2,7 +2,7 @@
 import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
 mock.module('../../env.js', () => ({
   env: {
-    DOCUMENT_ENHANCEMENT_SERVICE_URL: 'http://test-enhancement',
+    DOCUMENT_ANALYSIS_SERVICE_URL: 'http://test-analysis',
     INTERNAL_SERVICE_KEY: 'test-key',
     MEM0_API_KEY: 'test-key'
   }
@@ -24,56 +24,28 @@ global.fetch = mock(async (url: string, opts?: any) => {
   return originalFetch(url as any, opts);
 });
 
-let parseCallCount = 0;
-
-mock.module('pdf-parse', () => {
-  return {
-    PDFParse: class MockPDFParse {
-      constructor(opts: any) {
-        parseCallCount++;
-      }
-      async getText() {
-        if (parseCallCount === 1) {
-          return {
-            total: 2,
-            pages: [
-              { num: 1, text: 'Page 1 text' },
-              { num: 2, text: '   ' } // Blank page triggers fallback
-            ]
-          };
-        } else {
-          return {
-            total: 2,
-            pages: [
-              { num: 1, text: 'Page 1 text' },
-              { num: 2, text: 'OCR text for page 2' }
-            ]
-          };
-        }
-      }
-    }
-  };
-});
-
 describe('extractPages', () => {
   beforeEach(() => {
-    env.DOCUMENT_ENHANCEMENT_SERVICE_URL = 'http://test-enhancement';
+    env.DOCUMENT_ANALYSIS_SERVICE_URL = 'http://test-analysis';
     env.INTERNAL_SERVICE_KEY = 'test-key';
-    parseCallCount = 0;
   });
 
   afterEach(() => {
     global.fetch = originalFetch;
   });
 
-  it('calls OCR fallback when blank pages are detected', async () => {
-    let fallbackCalled = false;
+  it('calls analysis service correctly', async () => {
     global.fetch = mock(async (url: string) => {
-      if (url.includes('/ocr-pdf')) {
-        fallbackCalled = true;
+      if (url.includes('/analyze')) {
         return {
           ok: true,
-          arrayBuffer: async () => Buffer.from('ocr-pdf-buffer')
+          json: async () => ({
+            totalPages: 2,
+            pages: [
+              { pageNumber: 1, text: 'Page 1 text', tables: [], pageClass: 'text' },
+              { pageNumber: 2, text: 'OCR text for page 2', tables: [], pageClass: 'scan' }
+            ]
+          })
         } as any;
       }
       return { ok: false } as any;
@@ -81,32 +53,31 @@ describe('extractPages', () => {
 
     const pages = await extractPages(Buffer.from('pdf-buffer'));
     
-    expect(fallbackCalled).toBe(true);
     expect(pages.length).toBe(2);
     expect(pages[0].text).toBe('Page 1 text');
     expect(pages[1].text).toBe('OCR text for page 2');
   });
 
-  it('falls back gracefully if OCR service fails', async () => {
-    let fallbackCalled = false;
+  it('throws error if analysis service fails', async () => {
     global.fetch = mock(async (url: string) => {
-      if (url.includes('/ocr-pdf')) {
-        fallbackCalled = true;
+      if (url.includes('/analyze')) {
         return {
           ok: false,
           status: 500,
-          statusText: 'Internal Server Error'
+          text: async () => 'Internal Server Error'
         } as any;
       }
       return { ok: false } as any;
     }) as any;
 
-    const pages = await extractPages(Buffer.from('pdf-buffer'));
+    let err: any;
+    try {
+      await extractPages(Buffer.from('pdf-buffer'));
+    } catch(e) {
+      err = e;
+    }
     
-    expect(fallbackCalled).toBe(true);
-    // Because fallback failed, the second page remains blank and is skipped.
-    expect(pages.length).toBe(1);
-    expect(pages[0].text).toBe('Page 1 text');
+    expect(err).toBeDefined();
+    expect(err.message).toContain('Document analysis failed');
   });
 });
-

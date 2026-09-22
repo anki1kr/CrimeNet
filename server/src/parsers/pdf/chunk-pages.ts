@@ -15,6 +15,8 @@
 
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { registerParser } from '../registry.ts';
+import { createAndAnchorArtifact } from '../../utils/artifact.js';
+import prisma from '../../lib/db.js';
 import { extractPages } from './extract-pages.ts';
 import type { FileParser, PageText, ParsedChunk, ParserOptions } from '../types.ts';
 
@@ -102,6 +104,25 @@ const pdfParser: FileParser = {
 
   async parse(buffer: Buffer, opts: ParserOptions): Promise<ParsedChunk[]> {
     const pages = await extractPages(buffer);
+    
+    if (opts.sourceId) {
+      const fullText = pages.map(p => p.text).join('\n\n');
+      const fullTables = pages.flatMap(p => p.tables || []);
+      
+      await createAndAnchorArtifact(opts.sourceId, 'OCR_TEXT', fullText, 'document-analysis-service', '1.0');
+      if (fullTables.length > 0) {
+        await createAndAnchorArtifact(opts.sourceId, 'TABLE_JSON', JSON.stringify(fullTables, null, 2), 'document-analysis-service', '1.0');
+      }
+      
+      const hasLowConfidence = pages.some(p => (p as any).confidence !== undefined && (p as any).confidence < 0.7);
+      if (hasLowConfidence) {
+        await prisma.evidenceFile.update({
+          where: { id: opts.sourceId },
+          data: { processingStatus: 'NEEDS_REVIEW' }
+        });
+      }
+    }
+    
     return chunkPages(pages, opts);
   },
 };

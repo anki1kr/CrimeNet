@@ -1,36 +1,15 @@
-/**
- * Image parser — handles JPEG and PNG files.
- *
- * Pipeline:
- *   1. Tesseract.js OCR — extracts printed/handwritten text.
- *   2. OpenAI Vision — detects faces, generates a semantic description.
- *   3. RecursiveCharacterTextSplitter — chunks the embedding text.
- *
- * Face-detection metadata (`containsFace`, `faceCount`, `imageDescription`)
- * is embedded in every chunk's metadata so the Inngest pipeline can create
- * `FaceEmbedding` Postgres rows without re-running detection.
- *
- * Self-registers for `image/jpeg` and `image/png` on import.
- */
-
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
-import { registerParser } from '../registry.ts';
-import { extractImageText } from './extract-image-text.ts';
-import type { FileParser, ParsedChunk, ParserOptions } from '../types.ts';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
+import { registerParser } from '../registry.js';
+import type { FileParser, ParsedChunk, ParserOptions } from '../types.js';
+import { env } from '../../env.js';
+import { createAndAnchorArtifact } from '../../utils/artifact.js';
+import prisma from '../../lib/db.js';
 
 const DEFAULT_CHUNK_SIZE    = 1_000;
 const DEFAULT_CHUNK_OVERLAP = 100;
 
-const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'] as const;
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'] as const;
 type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number];
-
-// ---------------------------------------------------------------------------
-// Core parser implementation
-// ---------------------------------------------------------------------------
 
 const imageParser: FileParser = {
   mimeTypes: [...IMAGE_MIME_TYPES],
@@ -40,48 +19,65 @@ const imageParser: FileParser = {
     const chunkOverlap = opts.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
     const mimeType     = (opts.mimeType ?? 'image/jpeg') as ImageMimeType;
 
-    // --- Extraction ----------------------------------------------------
-    const result = await extractImageText(buffer, mimeType);
+    if (!env.DOCUMENT_ANALYSIS_SERVICE_URL) {
+      throw new Error('DOCUMENT_ANALYSIS_SERVICE_URL required for image parsing');
+    }
 
-    // --- Chunking ----------------------------------------------------------
+    const formData = new FormData();
+    formData.append('file', new Blob([buffer as any], { type: mimeType }), opts.fileName || 'image.img');
+
+    const res = await fetch(`${env.DOCUMENT_ANALYSIS_SERVICE_URL}/analyze`, {
+      method: 'POST',
+      headers: { 'x-internal-service-key': env.INTERNAL_SERVICE_KEY },
+      body: formData
+    });
+
+    if (!res.ok) {
+      throw new Error(`Image analysis failed: ${res.status}`);
+    }
+
+    const result = await res.json() as { pages: any[] };
+    const text = result.pages[0]?.text?.trim() || '';
+
+    if (opts.sourceId && text) {
+      await createAndAnchorArtifact(opts.sourceId, 'OCR_TEXT', text, 'document-analysis-service', '1.0');
+      
+      const confidence = result.pages[0]?.confidence ?? 1.0;
+      if (confidence < 0.7) {
+        await prisma.evidenceFile.update({
+          where: { id: opts.sourceId },
+          data: { processingStatus: 'NEEDS_REVIEW' }
+        });
+      }
+    }
+
     const splitter = new RecursiveCharacterTextSplitter({ chunkSize, chunkOverlap });
-    const texts    = await splitter.splitText(result.embeddingText);
+    const texts = text ? await splitter.splitText(text) : [];
 
     const chunks: ParsedChunk[] = [];
 
     for (let chunkIndex = 0; chunkIndex < texts.length; chunkIndex++) {
-      const text = texts[chunkIndex]!.trim();
-      if (text.length === 0) continue;
-
+      const chunkText = texts[chunkIndex]!.trim();
+      const startOffset = text.indexOf(chunkText);
+      const endOffset = startOffset >= 0 ? startOffset + chunkText.length : undefined;
       chunks.push({
-        text,
+        text: chunkText,
         metadata: {
-          page:       1, // images are treated as a single-page document
-          totalPages: 1,
-          chunkIndex,
-          fileName:   opts.fileName,
-          mimeType,
+          page: 1, totalPages: 1, chunkIndex,
+          fileName: opts.fileName, mimeType,
+          startOffset, endOffset,
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
-          // Image-specific — used by the Inngest pipeline to create FaceEmbedding rows
-          containsFace:     result.containsFace,
-          faceCount:        result.faceCount,
-          imageDescription: result.description,
         },
       });
     }
 
-    // If chunking produced nothing (very short text), emit one chunk from
-    // the description so the image is still indexed.
     if (chunks.length === 0) {
       chunks.push({
-        text: result.embeddingText || result.description || 'Uploaded image.',
+        text: 'Image with no extractable text.',
         metadata: {
           page: 1, totalPages: 1, chunkIndex: 0,
           fileName: opts.fileName, mimeType,
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
-          containsFace:     result.containsFace,
-          faceCount:        result.faceCount,
-          imageDescription: result.description,
         },
       });
     }
@@ -90,5 +86,4 @@ const imageParser: FileParser = {
   },
 };
 
-// Self-register both MIME types on import.
 registerParser(imageParser);
