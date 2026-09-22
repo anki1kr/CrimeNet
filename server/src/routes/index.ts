@@ -24,6 +24,7 @@ import { healthRouter, readyRouter } from './health.routes.js';
 import { caseRouter } from './case.routes.js';
 import { policeStationRouter } from './police-station.routes.js';
 import { entityResolutionRouter } from './entity-resolution.routes.js';
+import { peopleRouter } from './people.routes.js';
 import { faceRecognitionRouter } from './face-recognition.routes.js';
 import { graphRouter } from './graph.routes.js';
 import { mapRouter } from './map.routes.js';
@@ -48,6 +49,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/cases', caseExportRouter);
   app.use('/api/police-stations', policeStationRouter);
   app.use('/api/entity-resolution', entityResolutionRouter);
+  app.use('/api/people', peopleRouter);
   app.use('/api/faces', faceRecognitionRouter);
   app.use('/api/graph', graphRouter);
   app.use('/api/map', mapRouter);

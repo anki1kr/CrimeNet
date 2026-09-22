@@ -36,6 +36,16 @@ model Person {
   resolutionCandidatesAs       EntityResolutionCandidate[] @relation("CandidatePerson")
   resolutionCandidatesAsSource EntityResolutionCandidate[] @relation("SourcePerson")
 
+  nameNormalized   String?
+  phoneticKeyLat   String?
+  phoneticKeyIndic String?
+  mergedIntoId     String?
+  mergedInto       Person?  @relation("PersonMergedInto", fields: [mergedIntoId], references: [id])
+  mergedFrom       Person[] @relation("PersonMergedInto")
+
+  mergesAsSource PersonMerge[] @relation("MergeSourcePerson")
+  mergesAsTarget PersonMerge[] @relation("MergeTargetPerson")
+
   @@index([status])
   @@map("person")
 }
@@ -144,4 +154,22 @@ model Location {
 
   @@index([h3Index])
   @@map("location")
+}
+
+model PersonMerge {
+  id             String    @id @default(cuid())
+  sourceId       String
+  sourcePerson   Person    @relation("MergeSourcePerson", fields: [sourceId], references: [id])
+  targetId       String
+  targetPerson   Person    @relation("MergeTargetPerson", fields: [targetId], references: [id])
+  mergedById     String
+  mergedBy       User      @relation(fields: [mergedById], references: [id])
+  reason         String?
+  sourceSnapshot Json
+  mergedAt       DateTime  @default(now())
+  undoneAt       DateTime?
+
+  @@index([targetId])
+  @@index([sourceId])
+  @@map("person_merge")
 }

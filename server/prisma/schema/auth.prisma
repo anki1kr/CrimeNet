@@ -114,6 +114,7 @@ model User {
   warrantApprovals1   WarrantRequest[]            @relation("WarrantApprover1")
   warrantApprovals2   WarrantRequest[]            @relation("WarrantApprover2")
   warrantRevocations  WarrantRequest[]            @relation("WarrantRevoker")
+  personMerges        PersonMerge[]
 
   @@map("user")
 }

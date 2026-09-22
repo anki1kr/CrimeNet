@@ -36,17 +36,18 @@ model Case {
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
-  evidenceFiles       EvidenceFile[]
-  personLinks         PersonCase[]
-  callRecords         CallRecord[]
-  transactions        Transaction[]
-  coOccurrences       CoOccurrence[]
-  narrativeEmbeddings CaseNarrativeEmbedding[]
-  caseExports         CaseExport[]
-  warrantAccesses     WarrantAccess[]
-  warrantRequests     WarrantRequest[]
-  assignments         CaseAssignment[]
-  breakGlassGrants    BreakGlassGrant[]
+  evidenceFiles              EvidenceFile[]
+  personLinks                PersonCase[]
+  callRecords                CallRecord[]
+  transactions               Transaction[]
+  coOccurrences              CoOccurrence[]
+  narrativeEmbeddings        CaseNarrativeEmbedding[]
+  caseExports                CaseExport[]
+  warrantAccesses            WarrantAccess[]
+  warrantRequests            WarrantRequest[]
+  assignments                CaseAssignment[]
+  breakGlassGrants           BreakGlassGrant[]
+  entityResolutionCandidates EntityResolutionCandidate[]
 
   @@unique([policeStationId, firNumber, firYear])
   @@index([policeStationId])

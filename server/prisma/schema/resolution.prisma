@@ -13,6 +13,12 @@ enum ResolutionMatchMethod {
   FACE_EMBEDDING
 }
 
+enum ResolutionTier {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 enum ResolutionStatus {
   PENDING
   CONFIRMED
@@ -34,7 +40,14 @@ model EntityResolutionCandidate {
   reviewedById      String?
   reviewedBy        User?                 @relation(fields: [reviewedById], references: [id])
   reviewedAt        DateTime?
-  createdAt         DateTime              @default(now())
+
+  caseId         String?
+  case           Case?           @relation(fields: [caseId], references: [id])
+  explanation    Json?
+  tier           ResolutionTier?
+  decisionReason String?
+
+  createdAt DateTime @default(now())
 
   @@index([status])
   @@index([candidatePersonId])

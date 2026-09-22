@@ -61,6 +61,23 @@ def extract_entities(req: ExtractRequest, key: str = Depends(verify_internal_key
     
     return ExtractResponse(entities=merged_entities, relations=relations)
 
+
+class TransliterateRequest(BaseModel):
+    text: str
+
+@app.post("/transliterate")
+def transliterate(req: TransliterateRequest, key: str = Depends(verify_internal_key)):
+    import re
+    from indic_transliteration import sanscript
+    from indic_transliteration.sanscript import transliterate as indic_transliterate
+    
+    text = req.text
+    if re.search(r"[ऀ-ॿ]", text):
+        transliterated = indic_transliterate(text, sanscript.DEVANAGARI, sanscript.ITRANS)
+        return {"text": transliterated.lower()}
+    
+    return {"text": text.lower()}
+
 @app.get("/readyz")
 def readyz():
     return {"status": "ok"}
