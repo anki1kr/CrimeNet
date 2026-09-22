@@ -1,68 +1,197 @@
 /**
- * REST Client to the standalone Ledger Service (which mimics Hyperledger Fabric Gateway)
+ * Ledger Service v2 client — production-ready with timeouts, retries,
+ * idempotency keys, and a simple circuit breaker.
+ *
+ * Anchor failures are NEVER blocking — the intake pipeline proceeds even if
+ * the ledger service is unavailable. A SecurityAlert is raised and an Inngest
+ * retry is queued via the OutboxEvent table.
  */
 import { env } from '../env.js';
 import { serviceHeaders } from '../utils/service-headers.js';
 
-// Hardcoding the mock ledger service URL for local dev
-const LEDGER_URL = 'http://127.0.0.1:3002';
+const LEDGER_URL = env.LEDGER_SERVICE_URL;
+const TIMEOUT_MS = 5000;
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 300;
 
-export async function anchorHashOnLedger(resourceType: string, resourceId: string, hash: string, anchorType = 'EVIDENCE'): Promise<string> {
-  const res = await fetch(`${LEDGER_URL}/anchor-hash`, {
-    method: 'POST',
-      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ resourceType, resourceId, hash, anchorType }),
-  });
-  
-  if (!res.ok) {
-    throw new Error(`Ledger anchor failed: ${await res.text()}`);
+// Simple in-process circuit breaker: open after 3 consecutive failures,
+// half-open after 30 s. Rejects immediately when open.
+let failureCount = 0;
+let circuitOpenAt: number | null = null;
+const CIRCUIT_FAILURE_THRESHOLD = 3;
+const CIRCUIT_OPEN_MS = 30_000;
+
+function isCircuitOpen(): boolean {
+  if (circuitOpenAt === null) return false;
+  if (Date.now() - circuitOpenAt > CIRCUIT_OPEN_MS) {
+    // Half-open: allow one request through
+    circuitOpenAt = null;
+    failureCount = 0;
+    return false;
   }
-  
-  const data = await res.json() as any;
-  return data.txId;
+  return true;
 }
 
-export async function verifyHashOnLedger(resourceType: string, resourceId: string, hash: string): Promise<boolean> {
-  const res = await fetch(`${LEDGER_URL}/verify-hash`, {
-    method: 'POST',
-      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ resourceType, resourceId, hash }),
-  });
-  
-  if (!res.ok) {
-    if (res.status === 404) return false;
-    throw new Error(`Ledger verify failed: ${await res.text()}`);
-  }
-  
-  const data = await res.json() as any;
-  return data.verified;
+function recordSuccess() {
+  failureCount = 0;
+  circuitOpenAt = null;
 }
 
-export async function grantWarrantOnLedger(caseId: string, resource: string, grantedToId: string, warrantHash: string, expiresAt?: Date): Promise<string> {
-  const res = await fetch(`${LEDGER_URL}/grant-access`, {
-    method: 'POST',
-      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ caseId, resource, grantedToId, warrantHash, expiresAt: expiresAt?.toISOString() }),
-  });
-  
-  if (!res.ok) {
-    throw new Error(`Ledger grant failed: ${await res.text()}`);
+function recordFailure() {
+  failureCount++;
+  if (failureCount >= CIRCUIT_FAILURE_THRESHOLD) {
+    circuitOpenAt = Date.now();
   }
-  
-  const data = await res.json() as any;
-  return data.txId;
 }
 
-export async function verifyWarrantOnLedger(caseId: string, resource: string, userId: string): Promise<boolean> {
+async function fetchWithTimeout(url: string, opts: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...opts, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchWithRetry(url: string, opts: RequestInit): Promise<Response> {
+  if (isCircuitOpen()) {
+    throw new Error('Ledger service circuit breaker is OPEN — skipping request');
+  }
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      if (attempt > 0) await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt));
+      const res = await fetchWithTimeout(url, opts);
+      recordSuccess();
+      return res;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  recordFailure();
+  throw lastErr;
+}
+
+export interface AnchorPayload {
+  type: string;
+  resourceType: string;
+  resourceId?: string | null;
+  version?: number;
+  payloadHash: string;
+  idempotencyKey?: string;
+}
+
+export interface AnchorResponse {
+  status: 'anchored' | 'duplicate' | 'tamper';
+  seq: number;
+  id: string;
+  entryHash: string;
+}
+
+/**
+ * Anchor a payload hash on the ledger chain.
+ * Returns null instead of throwing on network failures (caller decides how to handle).
+ */
+export async function anchorOnLedger(payload: AnchorPayload): Promise<AnchorResponse | null> {
+  try {
+    const res = await fetchWithRetry(`${LEDGER_URL}/anchor`, {
+      method: 'POST',
+      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 409) {
+      const data = await res.json() as any;
+      throw new Error(`TAMPER_DETECTED: ${data.error}`);
+    }
+
+    if (!res.ok) {
+      throw new Error(`Ledger anchor failed: ${res.status} ${await res.text()}`);
+    }
+
+    return await res.json() as AnchorResponse;
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('TAMPER_DETECTED')) throw err;
+    // Network / timeout / circuit-open failures return null
+    return null;
+  }
+}
+
+export interface WarrantVerifyResult {
+  hasAccess: boolean;
+  warrantId?: string;
+  ledgerEntrySeq?: number;
+  expiresAt?: string;
+  reason?: string;
+}
+
+/** Verify an active warrant from the ledger service (with 60s in-process cache). */
+const warrantCache = new Map<string, { result: WarrantVerifyResult; cachedAt: number }>();
+const CACHE_TTL_MS = 60_000;
+
+export async function verifyWarrantOnLedger(
+  caseId: string, resource: string, userId: string
+): Promise<WarrantVerifyResult> {
+  const key = `${caseId}:${resource}:${userId}`;
+  const cached = warrantCache.get(key);
+  if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+    return cached.result;
+  }
+
   const params = new URLSearchParams({ caseId, resource, userId });
-  const res = await fetch(`${LEDGER_URL}/verify-warrant?${params.toString()}`, {
-      headers: serviceHeaders(),
+  const res = await fetchWithRetry(`${LEDGER_URL}/warrant/verify?${params}`, {
+    headers: serviceHeaders(),
   });
-  
+
   if (!res.ok) {
-    throw new Error(`Ledger verify warrant failed: ${await res.text()}`);
+    throw new Error(`Ledger warrant verify failed: ${res.status}`);
   }
-  
-  const data = await res.json() as any;
-  return data.hasAccess;
+
+  const result = await res.json() as WarrantVerifyResult;
+  warrantCache.set(key, { result, cachedAt: Date.now() });
+  return result;
+}
+
+/** Invalidate the warrant cache for a specific key (call after grant/revoke). */
+export function invalidateWarrantCache(caseId: string, resource: string, userId: string) {
+  warrantCache.delete(`${caseId}:${resource}:${userId}`);
+}
+
+export async function grantWarrantOnLedger(opts: {
+  caseId: string;
+  resource: string;
+  grantedToId: string;
+  grantedById: string;
+  legalBasis?: string;
+  orderReference?: string;
+  expiresAt?: Date;
+  ledgerEntrySeq?: number;
+}): Promise<{ id: string; grantedAt: string }> {
+  const res = await fetchWithRetry(`${LEDGER_URL}/warrant/grant`, {
+    method: 'POST',
+    headers: serviceHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      ...opts,
+      expiresAt: opts.expiresAt?.toISOString(),
+    }),
+  });
+  if (!res.ok) throw new Error(`Ledger grant-warrant failed: ${res.status} ${await res.text()}`);
+  return await res.json() as any;
+}
+
+export async function revokeWarrantOnLedger(warrantId: string): Promise<void> {
+  const res = await fetchWithRetry(`${LEDGER_URL}/warrant/revoke/${warrantId}`, {
+    method: 'POST',
+    headers: serviceHeaders(),
+  });
+  if (!res.ok) throw new Error(`Ledger revoke-warrant failed: ${res.status}`);
+}
+
+export async function getProofFromLedger(entryId: string): Promise<unknown> {
+  const res = await fetchWithRetry(`${LEDGER_URL}/anchor/proof/${entryId}`, {
+    headers: serviceHeaders(),
+  });
+  if (!res.ok) throw new Error(`Ledger proof fetch failed: ${res.status}`);
+  return res.json();
 }

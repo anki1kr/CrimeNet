@@ -102,13 +102,18 @@ model User {
   auditLogs           AuditLog[]
   entityReviews       EntityResolutionCandidate[]
   caseExports         CaseExport[]
-  warrantsGranted     WarrantAccess[]
+  warrantsGranted     WarrantAccess[]              @relation("WarrantGrantedTo")
   caseAssignments     CaseAssignment[]
   breakGlassGrants    BreakGlassGrant[]
   grantedAssignments  CaseAssignment[]            @relation("GrantedBy")
   notifiedBreakGlass  BreakGlassGrant[]           @relation("NotifiedSupervisor")
   securityAlerts      SecurityAlert[]
   ackedAlerts         SecurityAlert[]             @relation("AlertAckBy")
+  // Warrant workflow relations
+  warrantRequests     WarrantRequest[]            @relation("WarrantRequester")
+  warrantApprovals1   WarrantRequest[]            @relation("WarrantApprover1")
+  warrantApprovals2   WarrantRequest[]            @relation("WarrantApprover2")
+  warrantRevocations  WarrantRequest[]            @relation("WarrantRevoker")
 
   @@map("user")
 }

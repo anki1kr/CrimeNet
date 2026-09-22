@@ -1,0 +1,107 @@
+import express from 'express';
+import type { Pool } from 'pg';
+import { PostgresChainProvider } from '../chain.js';
+import type { AnchorInput } from '../chain.js';
+
+const VALID_TYPES = new Set([
+  'EVIDENCE_HASH', 'AUDIT_BATCH', 'GRAPH_SNAPSHOT',
+  'WARRANT_GRANT', 'WARRANT_REVOKE', 'ARTIFACT_HASH',
+  'ER_DECISION', 'EXPORT_MANIFEST',
+]);
+
+export function createAnchorRouter(pool: Pool) {
+  const router = express.Router();
+  const chain = new PostgresChainProvider(pool);
+
+  router.post('/', async (req, res) => {
+    const { type, resourceType, resourceId, version, payloadHash } = req.body as AnchorInput;
+    if (!type || !VALID_TYPES.has(type)) {
+      return res.status(400).json({ error: 'Invalid type. Must be one of: ' + [...VALID_TYPES].join(', ') });
+    }
+    if (!resourceType) return res.status(400).json({ error: 'resourceType is required' });
+    if (!payloadHash || !/^[0-9a-f]{64}$/i.test(payloadHash)) {
+      return res.status(400).json({ error: 'payloadHash must be a 64-char hex SHA-256 digest' });
+    }
+    try {
+      const result = await chain.anchor({ type, resourceType, resourceId, version, payloadHash });
+      if (result.status === 'tamper') {
+        return res.status(409).json({
+          error: 'TAMPER_DETECTED: A different payloadHash was already anchored for this resource/version.',
+          existingSeq: result.existingSeq,
+        });
+      }
+      return res.status(result.status === 'anchored' ? 201 : 200).json({
+        status: result.status, seq: result.seq, id: result.id, entryHash: result.entryHash,
+      });
+    } catch (err: any) {
+      console.error('[anchor] Error:', err.message);
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.get('/proof/:id', async (req, res) => {
+    try {
+      const proof = await chain.proof(req.params.id as string);
+      if (!proof) return res.status(404).json({ error: 'Entry not found' });
+      return res.json(proof);
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.get('/verify-chain', async (req, res) => {
+    const fromSeq = parseInt(String(req.query['fromSeq'] ?? '1'), 10);
+    const toSeq = parseInt(String(req.query['toSeq'] ?? fromSeq + 999), 10);
+    if (isNaN(fromSeq) || isNaN(toSeq) || toSeq < fromSeq) {
+      return res.status(400).json({ error: 'fromSeq and toSeq must be valid integers with toSeq >= fromSeq' });
+    }
+    if (toSeq - fromSeq > 10000) {
+      return res.status(400).json({ error: 'Range too large. Max 10000 entries per request.' });
+    }
+    try {
+      const result = await chain.verifyChain(fromSeq, toSeq);
+      return res.json(result);
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.get('/tx-history', async (req, res) => {
+    const limit = Math.min(parseInt(String(req.query['limit'] ?? '50'), 10), 100);
+    const page = Math.max(parseInt(String(req.query['page'] ?? '1'), 10), 1);
+    const offset = (page - 1) * limit;
+    try {
+      const result = await pool.query(
+        'SELECT seq, id, type, resource_type, resource_id, entry_hash, created_at FROM ledger_entry ORDER BY seq DESC LIMIT $1 OFFSET $2',
+        [limit, offset]
+      );
+      const countResult = await pool.query('SELECT COUNT(*) FROM ledger_entry');
+      return res.json({
+        transactions: result.rows,
+        total: parseInt(countResult.rows[0].count, 10),
+        page, limit,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/checkpoint', async (req, res) => {
+    const { fromSeq, toSeq } = req.body as { fromSeq: number; toSeq: number };
+    if (!fromSeq || !toSeq || toSeq < fromSeq) {
+      return res.status(400).json({ error: 'fromSeq and toSeq required, toSeq >= fromSeq' });
+    }
+    if (toSeq - fromSeq > 10000) {
+      return res.status(400).json({ error: 'Checkpoint range too large (max 10000)' });
+    }
+    try {
+      const { buildCheckpoint } = await import('../chain.js');
+      const cp = await buildCheckpoint(pool, fromSeq, toSeq);
+      return res.status(201).json(cp);
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  return router;
+}

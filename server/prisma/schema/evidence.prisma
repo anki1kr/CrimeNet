@@ -54,6 +54,7 @@ model EvidenceFile {
 
   artifacts           EvidenceArtifact[]
   stageLogs           EvidenceStageLog[]
+  warrantOrderFor     WarrantRequest[]
 
   // reverse relations from edges/embeddings that cite this file as their
   // provenance — intentionally NOT an exhaustive many-to-many; each edge

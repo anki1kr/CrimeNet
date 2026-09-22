@@ -33,6 +33,7 @@ import { caseExportRouter } from './case-export.routes.js';
 import { auditRouter } from './audit.routes.js';
 import { ledgerRouter } from './ledger.routes.js';
 import { crossCaseSearchRouter } from './cross-case-search.routes.js';
+import { warrantRouter } from './warrant.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -55,4 +56,5 @@ export function registerRoutes(app: Express): void {
   app.use('/api/cross-case-search', crossCaseSearchRouter);
   app.use('/api/audit', auditRouter);
   app.use('/api/ledger', ledgerRouter);
+  app.use('/api/warrants', warrantRouter);
 }
