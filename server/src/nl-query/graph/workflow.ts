@@ -1,4 +1,14 @@
-import { StateGraph, END, START, MemorySaver, Command } from '@langchain/langgraph';
+/**
+ * LangGraph workflow for the agentic NL-query pipeline.
+ *
+ * P16 changes:
+ * - Replaced MemorySaver with PrismaCheckpointer — approvals survive restarts.
+ * - submitChatQuery passes caseId/userId through config.configurable so the
+ *   checkpointer can store them for thread ownership checks.
+ * - resumeChatQuery verifies thread.userId === caller before resuming.
+ */
+
+import { StateGraph, END, START, Command } from '@langchain/langgraph';
 import { QueryGraphAnnotation, type QueryGraphState, type AgenticNlQueryResponse } from './state.js';
 import {
   loadMemory,
@@ -16,8 +26,9 @@ import {
   routeGenerateCypher,
 } from './nodes.js';
 import { addMessage } from '../memory.service.js';
+import { PrismaCheckpointer } from '../prisma-checkpointer.js';
 
-const checkpointer = new MemorySaver();
+const checkpointer = new PrismaCheckpointer();
 
 const workflow = new StateGraph(QueryGraphAnnotation)
   .addNode('loadMemory', loadMemory)
@@ -33,12 +44,12 @@ const workflow = new StateGraph(QueryGraphAnnotation)
   .addEdge('loadMemory', 'analyzeIntent')
   .addConditionalEdges('analyzeIntent', routeIntent, {
     'retrieve': 'retrieve',
-    'validateProposal': 'validateProposal'
+    'validateProposal': 'validateProposal',
   })
   .addEdge('retrieve', 'generateCypher')
   .addConditionalEdges('generateCypher', routeGenerateCypher, {
     'executeCypher': 'executeCypher',
-    [END]: END
+    [END]: END,
   })
   .addConditionalEdges('executeCypher', shouldRetryCypher, {
     'generateCypher': 'generateCypher',
@@ -48,7 +59,7 @@ const workflow = new StateGraph(QueryGraphAnnotation)
   .addConditionalEdges('proposeWrite', routeProposal, {
     'executeWrite': 'executeWrite',
     'cancelWrite': 'cancelWrite',
-    [END]: END
+    [END]: END,
   })
   .addEdge('executeWrite', END)
   .addEdge('cancelWrite', END);
@@ -57,9 +68,9 @@ export const agenticNlQueryApp = workflow.compile({ checkpointer });
 
 // Legacy entrypoint for non-chat requests (just generates a threadId)
 export async function executeAgenticNlQuery(
-  caseId: string, 
-  userId: string, 
-  question: string
+  caseId: string,
+  userId: string,
+  question: string,
 ): Promise<AgenticNlQueryResponse> {
   const { randomUUID } = await import('crypto');
   const threadId = randomUUID();
@@ -71,16 +82,19 @@ export async function executeAgenticNlQuery(
 }
 
 export async function submitChatQuery(
-  caseId: string, 
-  userId: string, 
+  caseId: string,
+  userId: string,
   question: string,
   threadId: string,
-  initialState: Partial<QueryGraphState> = {}
+  initialState: Partial<QueryGraphState> = {},
 ) {
-  const config = { configurable: { thread_id: threadId } };
-  
+  // Pass caseId + userId through configurable so PrismaCheckpointer stores them
+  const config = { configurable: { thread_id: threadId, caseId, userId } };
+
   const stateUpdate = {
-    caseId, userId, question,
+    caseId,
+    userId,
+    question,
     ...initialState,
     cypherAttempts: 0,
     cypherError: null,
@@ -94,21 +108,23 @@ export async function submitChatQuery(
     intent: null,
     proposal: null,
     proposalStatus: null,
-    results: []
+    results: [],
   };
 
   await agenticNlQueryApp.invoke(stateUpdate, config);
-  
-  const snapshot = await agenticNlQueryApp.getState(config); 
+
+  const snapshot = await agenticNlQueryApp.getState(config);
   if (snapshot.next && snapshot.next.length > 0) {
     return { threadId, pendingApproval: snapshot.tasks[0]?.interrupts[0]?.value };
   }
-  
-  
+
   const finalState = snapshot.values as QueryGraphState;
-  
+
   if (finalState.cypherError) {
-    throw new Error(`Failed to execute generated Cypher query. The question may be too complex or ambiguously worded. Previous error: ${finalState.cypherError}`);
+    throw new Error(
+      `Failed to execute generated Cypher query. The question may be too complex. ` +
+      `Previous error: ${finalState.cypherError}`,
+    );
   }
 
   await addMessage(caseId, userId, 'user', question);
@@ -132,11 +148,26 @@ export async function submitChatQuery(
   } as AgenticNlQueryResponse;
 }
 
-export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject', user: { id: string, role: string, policeStationId?: string }) {
+export async function resumeChatQuery(
+  threadId: string,
+  decision: 'approve' | 'reject',
+  user: { id: string; role: string; policeStationId?: string },
+) {
   const config = { configurable: { thread_id: threadId } };
   const snapshot = await agenticNlQueryApp.getState(config);
-  
+
+  if (!snapshot.next || snapshot.next.length === 0) {
+    throw new Error('Thread is not waiting for approval');
+  }
+
   const currentState = snapshot.values as QueryGraphState;
+
+  // Thread ownership: only the submitting user can resume their thread
+  if (currentState.userId && currentState.userId !== user.id) {
+    throw new Error('Forbidden: You can only resume threads you submitted.');
+  }
+
+  // Station-scope check for inspectors
   if (user.role === 'INSPECTOR') {
     const prisma = (await import('../../lib/db.js')).default;
     const caseRec = await prisma.case.findUnique({ where: { id: currentState.caseId } });
@@ -145,15 +176,19 @@ export async function resumeChatQuery(threadId: string, decision: 'approve' | 'r
     }
   }
 
-  if (!snapshot.next || snapshot.next.length === 0) {
-    throw new Error('Thread is not waiting for approval');
-  }
-
   await agenticNlQueryApp.invoke(new Command({ resume: decision }), config);
-  
+
   const newSnapshot = await agenticNlQueryApp.getState(config);
   const finalState = newSnapshot.values as QueryGraphState;
-  
+
+  // Mark thread resolved in ChatThread table
+  try {
+    const prisma = (await import('../../lib/db.js')).default;
+    await prisma.chatThread.update({
+      where: { id: threadId },
+      data: { status: 'RESOLVED' },
+    });
+  } catch { /* non-fatal */ }
+
   return { results: finalState.results };
 }
-

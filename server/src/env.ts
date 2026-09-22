@@ -145,6 +145,11 @@ export const envSchema = z.object({
   // ── Authorization ─────────────────────────────────────────────────────────────
   // When true, ADMIN role can read/write case content. Default false (separation of duties).
   ADMIN_CASE_ACCESS: stringbool().default(false),
+  // ── Agent safety ─────────────────────────────────────────────────────────────
+  // When true, the agentic NL-query pipeline falls back to free-form Text2Cypher
+  // generation (LLM writes Cypher directly). Default false — the safe typed-tool
+  // path is always used first; Text2Cypher is only the last-resort fallback.
+  AGENT_FREE_CYPHER: stringbool().default(false),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

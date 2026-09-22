@@ -78,10 +78,10 @@ export async function executeFallbackQuery(caseId: string, question: string): Pr
 
     if (bestMatch && bestScore > 0.6) {
       // Execute a safely parameterized Cypher template using the resolved Person ID
-      const cypher = `MATCH (p:Person {id: $personId})-[r]-(neighbor) RETURN type(r) AS relType, neighbor LIMIT 50`;
-      
-      const results = await executeNeo4jCypher(cypher, { personId: bestMatch.id });
-      
+      const cypher = `MATCH (p:Person {id: $personId})-[r]-(neighbor) WHERE r.caseId = $caseId RETURN type(r) AS relType, neighbor LIMIT 50`;
+
+      const results = await executeNeo4jCypher(cypher, { personId: bestMatch.id, caseId });
+
       return {
         cypher,
         results: results as Record<string, unknown>[],

@@ -9,7 +9,8 @@ import { logger } from '../utils/logger.js';
  */
 
 import { ChatOpenAI } from '@langchain/openai';
-import { PromptTemplate } from '@langchain/core/prompts';
+import { PromptTemplate, ChatPromptTemplate } from '@langchain/core/prompts';
+import type { BasePromptTemplate } from '@langchain/core/prompts';
 import { StringOutputParser } from '@langchain/core/output_parsers';
 import { z } from 'zod';
 import { env } from '../env.js';
@@ -69,7 +70,7 @@ export async function runStructuredLlm<T>({
   input,
   context,
 }: {
-  prompt: PromptTemplate | string;
+  prompt: BasePromptTemplate | string;
   schema: z.ZodType<T>;
   input: Record<string, any>;
   context: string;
@@ -102,7 +103,7 @@ export async function runTextLlm({
   input,
   context,
 }: {
-  prompt: PromptTemplate | string;
+  prompt: BasePromptTemplate | string;
   input: Record<string, any>;
   context: string;
 }): Promise<string> {

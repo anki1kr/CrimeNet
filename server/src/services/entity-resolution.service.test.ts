@@ -85,8 +85,9 @@ describe('Entity Resolution v2', () => {
     const merges = await prisma.personMerge.findMany();
     expect(merges.length).toBe(1);
 
-    if (merges.length > 0) {
-      const undoReq = { params: { id: merges[0].id }, session: { user: { id: 'test-user', role: 'SUPERVISOR' } } } as any;
+    const firstMerge = merges[0];
+    if (firstMerge) {
+      const undoReq = { params: { id: firstMerge.id }, session: { user: { id: 'test-user', role: 'SUPERVISOR' } } } as any;
       await erController.undoMerge(undoReq, res);
     }
 

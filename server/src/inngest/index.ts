@@ -6,10 +6,11 @@ import { processEvidence } from './functions/process-evidence.js';
 import { graphProjector } from './functions/graph-projector.js';
 import { graphDriftMonitor } from './functions/graph-drift.js';
 import { computeAnalytics } from './functions/compute-analytics.js';
+import { cleanupExpiredThreads } from './functions/cleanup-expired-threads.js';
 
 // All functions exported as an array for the Inngest serve handler.
 export const functions = [
-  processEvidence, 
+  processEvidence,
   vectorReconciler,
   zoneRiskRecompute,
   auditThreatMonitor,
@@ -17,4 +18,5 @@ export const functions = [
   graphProjector,
   graphDriftMonitor,
   computeAnalytics,
+  cleanupExpiredThreads,
 ];
