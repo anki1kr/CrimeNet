@@ -9,9 +9,9 @@ model PoliceStation {
   state     String
   createdAt DateTime @default(now())
 
-  users        User[]
-  invitedUsers InvitedUser[]
-  cases        Case[]
+  users          User[]
+  invitedUsers   InvitedUser[]
+  cases          Case[]
   importProfiles ImportProfile[]
 
   @@map("police_station")

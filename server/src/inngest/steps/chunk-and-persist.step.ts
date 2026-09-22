@@ -30,7 +30,6 @@ export async function chunkAndPersistStep(input: {
     caseId: input.caseId,
     evidenceFileId: input.evidenceFileId,
     textSnippet: chunk.text,
-    extractedEntities: [], // Default empty until extraction
     recognizedFields: chunk.metadata.recognizedFields || {},
     unrecognizedFields: chunk.metadata.unrecognizedFields || {},
     chunkIndex: i,

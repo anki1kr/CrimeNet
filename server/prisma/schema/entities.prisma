@@ -9,9 +9,9 @@ enum PersonStatus {
 }
 
 enum IdentitySource {
-  CONFIRMED   // investigator-confirmed identity
+  CONFIRMED // investigator-confirmed identity
   FIR_INFERRED // named only via NER on a linked FIR narrative
-  MANUAL      // named manually by an investigator with no face match
+  MANUAL // named manually by an investigator with no face match
 }
 
 model Person {
@@ -22,7 +22,7 @@ model Person {
   gender         String?
   status         PersonStatus    @default(UNIDENTIFIED)
   identitySource IdentitySource?
-  photoR2Key     String?         // representative thumbnail, R2 object key
+  photoR2Key     String? // representative thumbnail, R2 object key
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -44,12 +44,12 @@ model Person {
 // IMEI/IMSI history is tracked in PhoneDeviceHistory -- never overwrite.
 model Phone {
   id        String   @id @default(cuid())
-  number    String   @unique  // E.164 or "SENDER:<alphanum>" for SMS senders
+  number    String   @unique // E.164 or "SENDER:<alphanum>" for SMS senders
   carrier   String?
   createdAt DateTime @default(now())
 
-  callsAsCaller   CallRecord[]        @relation("CallerPhone")
-  callsAsCallee   CallRecord[]        @relation("CalleePhone")
+  callsAsCaller   CallRecord[]         @relation("CallerPhone")
+  callsAsCallee   CallRecord[]         @relation("CalleePhone")
   ownershipClaims Ownership[]
   deviceHistory   PhoneDeviceHistory[]
 
@@ -65,7 +65,7 @@ model PhoneDeviceHistory {
   imsi      String?
   firstSeen DateTime
   lastSeen  DateTime
-  source    String   // evidenceFileId or "manual"
+  source    String // evidenceFileId or "manual"
   createdAt DateTime @default(now())
 
   @@unique([phoneId, imei])
@@ -78,7 +78,7 @@ model CellTower {
   id        String   @id @default(cuid())
   cellId    String
   lac       String
-  mcc       String   @default("404")  // 404/405 for India
+  mcc       String   @default("404") // 404/405 for India
   mnc       String?
   lat       Float?
   lng       Float?
@@ -94,7 +94,7 @@ model CellTower {
 
 model Vehicle {
   id          String   @id @default(cuid())
-  plateNumber String   @unique  // normalised Indian format
+  plateNumber String   @unique // normalised Indian format
   vehicleType String?
   createdAt   DateTime @default(now())
 
@@ -108,11 +108,11 @@ model BankAccount {
   accountNumber String
   bankName      String
   ifsc          String
-  holderName    String?  // statement holder name (from import)
+  holderName    String? // statement holder name (from import)
   createdAt     DateTime @default(now())
 
-  transactionsSent     Transaction[]  @relation("FromAccount")
-  transactionsReceived Transaction[]  @relation("ToAccount")
+  transactionsSent     Transaction[]   @relation("FromAccount")
+  transactionsReceived Transaction[]   @relation("ToAccount")
   ownershipClaims      Ownership[]
   paymentHandles       PaymentHandle[]
 
@@ -136,7 +136,7 @@ model Location {
   name      String?
   latitude  Float
   longitude Float
-  h3Index   String?  // resolution ~8-9, for zone aggregation
+  h3Index   String? // resolution ~8-9, for zone aggregation
   createdAt DateTime @default(now())
 
   coOccurrences       CoOccurrence[]

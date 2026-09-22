@@ -102,7 +102,7 @@ model User {
   auditLogs           AuditLog[]
   entityReviews       EntityResolutionCandidate[]
   caseExports         CaseExport[]
-  warrantsGranted     WarrantAccess[]              @relation("WarrantGrantedTo")
+  warrantsGranted     WarrantAccess[]             @relation("WarrantGrantedTo")
   caseAssignments     CaseAssignment[]
   breakGlassGrants    BreakGlassGrant[]
   grantedAssignments  CaseAssignment[]            @relation("GrantedBy")

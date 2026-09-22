@@ -46,15 +46,15 @@ model CallRecord {
   calleePhone      Phone                 @relation("CalleePhone", fields: [calleePhoneId], references: [id])
   // CDR enrichment fields
   callType         CallType              @default(OTHER)
-  direction        String?               // "MO" | "MT"
-  targetMsisdn     String?               // E.164 of the CDR subject (target subscriber)
-  imei             String?               // IMEI of target subscriber's device
-  imsi             String?               // IMSI of target subscriber
+  direction        String? // "MO" | "MT"
+  targetMsisdn     String? // E.164 of the CDR subject (target subscriber)
+  imei             String? // IMEI of target subscriber's device
+  imsi             String? // IMSI of target subscriber
   firstCellId      String?
   lastCellId       String?
   lac              String?
   roamingCircle    String?
-  rawRowHash       String                // sha256 of canonical raw row -- for deduplication
+  rawRowHash       String // sha256 of canonical raw row -- for deduplication
   occurredAt       DateTime
   durationSeconds  Int?
   sourceEvidenceId String?
@@ -83,12 +83,12 @@ model Transaction {
   // Transaction enrichment fields
   mode             TransactionMode       @default(OTHER)
   direction        TransactionDirection  @default(DEBIT)
-  referenceNo      String?               // UTR / RRN / NEFT ref
+  referenceNo      String? // UTR / RRN / NEFT ref
   narration        String?
   balanceAfter     Decimal?              @db.Decimal(14, 2)
   currency         String                @default("INR")
-  counterpartyRaw  String?               // unresolved counterparty name/VPA
-  rawRowHash       String                // sha256 of canonical raw row
+  counterpartyRaw  String? // unresolved counterparty name/VPA
+  rawRowHash       String // sha256 of canonical raw row
   occurredAt       DateTime
   sourceEvidenceId String?
   sourceEvidence   EvidenceFile?         @relation(fields: [sourceEvidenceId], references: [id])

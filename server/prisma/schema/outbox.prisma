@@ -1,10 +1,10 @@
 model OutboxEvent {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   topic       String
   payload     Json
-  status      String   @default("PENDING") // PENDING, SENT, FAILED
-  attempts    Int      @default(0)
-  availableAt DateTime @default(now())
+  status      String    @default("PENDING") // PENDING, SENT, FAILED
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now())
   sentAt      DateTime?
 
   @@index([status, availableAt])

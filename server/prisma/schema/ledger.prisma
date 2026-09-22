@@ -12,13 +12,13 @@
 // Stores only the metadata needed to request a proof; never stores hashes or
 // chain state (those live exclusively in the ledger service database).
 model LedgerAnchor {
-  id            String           @id @default(cuid())
-  ledgerSeq     BigInt?          // seq from ledger_entry in ledger-service db
-  ledgerEntryId String?          // UUID id from ledger_entry.id
-  resourceType  String           // e.g. "EvidenceFile", "AuditLog", "WarrantRequest"
-  resourceId    String?          // null for batch/snapshot anchors
-  anchorType    String           // EVIDENCE_HASH | AUDIT_BATCH | GRAPH_SNAPSHOT | WARRANT_GRANT | WARRANT_REVOKE | ARTIFACT_HASH | ER_DECISION | EXPORT_MANIFEST
-  anchoredAt    DateTime         @default(now())
+  id            String   @id @default(cuid())
+  ledgerSeq     BigInt? // seq from ledger_entry in ledger-service db
+  ledgerEntryId String? // UUID id from ledger_entry.id
+  resourceType  String // e.g. "EvidenceFile", "AuditLog", "WarrantRequest"
+  resourceId    String? // null for batch/snapshot anchors
+  anchorType    String // EVIDENCE_HASH | AUDIT_BATCH | GRAPH_SNAPSHOT | WARRANT_GRANT | WARRANT_REVOKE | ARTIFACT_HASH | ER_DECISION | EXPORT_MANIFEST
+  anchoredAt    DateTime @default(now())
 
   warrantRequests WarrantRequest[]
 
@@ -52,37 +52,37 @@ enum WarrantStatus {
 // Ledger anchoring happens AFTER approval — the ledger entry ref is stored in
 // ledgerAnchorId once the warrant grant is anchored.
 model WarrantRequest {
-  id                   String          @id @default(cuid())
-  caseId               String
-  case                 Case            @relation(fields: [caseId], references: [id])
-  resource             WarrantResource
-  requestedById        String
-  requestedBy          User            @relation("WarrantRequester", fields: [requestedById], references: [id])
-  legalBasis           String          // Statutory provision or court order text
-  orderReference       String?         // Court order number
-  orderEvidenceFileId  String?         // FK to an uploaded court order file
-  orderEvidenceFile    EvidenceFile?   @relation(fields: [orderEvidenceFileId], references: [id])
-  status               WarrantStatus   @default(PENDING)
+  id                  String          @id @default(cuid())
+  caseId              String
+  case                Case            @relation(fields: [caseId], references: [id])
+  resource            WarrantResource
+  requestedById       String
+  requestedBy         User            @relation("WarrantRequester", fields: [requestedById], references: [id])
+  legalBasis          String // Statutory provision or court order text
+  orderReference      String? // Court order number
+  orderEvidenceFileId String? // FK to an uploaded court order file
+  orderEvidenceFile   EvidenceFile?   @relation(fields: [orderEvidenceFileId], references: [id])
+  status              WarrantStatus   @default(PENDING)
   // First approver
-  approvedById         String?
-  approvedBy           User?           @relation("WarrantApprover1", fields: [approvedById], references: [id])
-  approvedAt           DateTime?
+  approvedById        String?
+  approvedBy          User?           @relation("WarrantApprover1", fields: [approvedById], references: [id])
+  approvedAt          DateTime?
   // Second approver (RESTRICTED cases)
-  approvedBy2Id        String?
-  approvedBy2          User?           @relation("WarrantApprover2", fields: [approvedBy2Id], references: [id])
-  approvedBy2At        DateTime?
+  approvedBy2Id       String?
+  approvedBy2         User?           @relation("WarrantApprover2", fields: [approvedBy2Id], references: [id])
+  approvedBy2At       DateTime?
   // Revocation
-  revokedById          String?
-  revokedBy            User?           @relation("WarrantRevoker", fields: [revokedById], references: [id])
-  revokedAt            DateTime?
-  revokedReason        String?
-  expiresAt            DateTime?
+  revokedById         String?
+  revokedBy           User?           @relation("WarrantRevoker", fields: [revokedById], references: [id])
+  revokedAt           DateTime?
+  revokedReason       String?
+  expiresAt           DateTime?
   // Ledger reference (populated after anchoring)
-  ledgerAnchorId       String?
-  ledgerAnchor         LedgerAnchor?   @relation(fields: [ledgerAnchorId], references: [id])
-  createdAt            DateTime        @default(now())
+  ledgerAnchorId      String?
+  ledgerAnchor        LedgerAnchor?   @relation(fields: [ledgerAnchorId], references: [id])
+  createdAt           DateTime        @default(now())
 
-  warrantAccess        WarrantAccess?  @relation("WarrantAccessRequest")
+  warrantAccess WarrantAccess? @relation("WarrantAccessRequest")
 
   @@index([caseId])
   @@index([requestedById])

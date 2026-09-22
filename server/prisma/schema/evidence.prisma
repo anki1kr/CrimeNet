@@ -29,44 +29,46 @@ enum ProcessingStatus {
 }
 
 model EvidenceFile {
-  id                  String             @id @default(cuid())
+  id                  String              @id @default(cuid())
   caseId              String
-  case                Case               @relation(fields: [caseId], references: [id])
+  case                Case                @relation(fields: [caseId], references: [id])
   originalFileName    String
   declaredMimeType    String
   detectedMimeType    String
   sizeBytes           BigInt
   sha256Hash          String
   sha512Hash          String
-  processingStatus    ProcessingStatus   @default(UPLOADED)
+  processingStatus    ProcessingStatus    @default(UPLOADED)
   processingError     String?
-  storageKey          String             @unique
+  storageKey          String              @unique
   scanStatus          String?
   scanEngine          String?
   scanVersion         String?
-  origin              EvidenceOrigin     @default(UPLOAD)
+  origin              EvidenceOrigin      @default(UPLOAD)
   sourceType          EvidenceSourceType?
   suggestedSourceType EvidenceSourceType?
   classification      String?
   uploadedById        String?
-  uploadedAt          DateTime           @default(now())
-  ledgerTxId          String?            // AnchorEvidenceHash tx id
-  importSummary       Json?              // set after import/commit; presence = idempotent guard
-  importProfileId     String?            // which ImportProfile was used
+  uploadedAt          DateTime            @default(now())
+  ledgerTxId          String? // AnchorEvidenceHash tx id
+  importSummary       Json? // set after import/commit; presence = idempotent guard
+  importProfileId     String? // which ImportProfile was used
 
-  artifacts           EvidenceArtifact[]
-  stageLogs           EvidenceStageLog[]
-  warrantOrderFor     WarrantRequest[]
+  artifacts       EvidenceArtifact[]
+  stageLogs       EvidenceStageLog[]
+  warrantOrderFor WarrantRequest[]
 
   // reverse relations from edges/embeddings that cite this file as provenance
-  callRecords     CallRecord[]
-  transactions    Transaction[]
-  coOccurrences   CoOccurrence[]
-  associations    FamilyOrAssociate[]
-  ownerships      Ownership[]
-  proximities     PhysicalProximity[]
-  faceEmbeddings  FaceEmbedding[]
-  narrativeEmbeds CaseNarrativeEmbedding[]
+  callRecords        CallRecord[]
+  transactions       Transaction[]
+  coOccurrences      CoOccurrence[]
+  associations       FamilyOrAssociate[]
+  ownerships         Ownership[]
+  proximities        PhysicalProximity[]
+  faceEmbeddings     FaceEmbedding[]
+  narrativeEmbeds    CaseNarrativeEmbedding[]
+  extractedEntities  ExtractedEntity[]
+  extractedRelations ExtractedRelation[]
 
   @@unique([caseId, sha256Hash])
   @@index([caseId])
@@ -102,4 +104,38 @@ model EvidenceArtifact {
 
   @@index([evidenceFileId])
   @@map("evidence_artifact")
+}
+
+model ExtractedEntity {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  chunkId        String?
+  label          String
+  text           String
+  normalized     String?
+  start          Int
+  end            Int
+  confidence     Float?
+  source         String
+
+  @@index([evidenceFileId])
+  @@index([chunkId])
+  @@map("extracted_entity")
+}
+
+model ExtractedRelation {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  chunkId        String?
+  subject        String
+  predicate      String
+  object         String
+  confidence     Float?
+  evidenceSpan   String?
+
+  @@index([evidenceFileId])
+  @@index([chunkId])
+  @@map("extracted_relation")
 }

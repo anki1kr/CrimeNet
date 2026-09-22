@@ -3,6 +3,7 @@ import { registerParser } from '../registry.js';
 import type { FileParser, ParsedChunk, ParserOptions } from '../types.js';
 import { env } from '../../env.js';
 import { createAndAnchorArtifact } from '../../utils/artifact.js';
+import { extractStructuredFields } from '../doc/extract-structured-fields.js';
 import prisma from '../../lib/db.js';
 
 const DEFAULT_CHUNK_SIZE    = 1_000;

@@ -18,6 +18,7 @@ import { registerParser } from '../registry.ts';
 import { createAndAnchorArtifact } from '../../utils/artifact.js';
 import prisma from '../../lib/db.js';
 import { extractPages } from './extract-pages.ts';
+import { extractStructuredFields } from '../doc/extract-structured-fields.js';
 import type { FileParser, PageText, ParsedChunk, ParserOptions } from '../types.ts';
 
 // ---------------------------------------------------------------------------
@@ -46,6 +47,7 @@ const PDF_MIME_TYPE = 'application/pdf' as const;
 export async function chunkPages(
   pages: PageText[],
   opts: Partial<ParserOptions> = {},
+  structFields?: { recognizedFields: any, unrecognizedFields: any }
 ): Promise<ParsedChunk[]> {
   const chunkSize = opts.chunkSize ?? DEFAULT_CHUNK_SIZE;
   const chunkOverlap = opts.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
@@ -104,9 +106,10 @@ const pdfParser: FileParser = {
 
   async parse(buffer: Buffer, opts: ParserOptions): Promise<ParsedChunk[]> {
     const pages = await extractPages(buffer);
+    const fullText = pages.map(p => p.text).join('\n\n');
+    const struct = extractStructuredFields(fullText);
     
     if (opts.sourceId) {
-      const fullText = pages.map(p => p.text).join('\n\n');
       const fullTables = pages.flatMap(p => p.tables || []);
       
       await createAndAnchorArtifact(opts.sourceId, 'OCR_TEXT', fullText, 'document-analysis-service', '1.0');
@@ -123,7 +126,10 @@ const pdfParser: FileParser = {
       }
     }
     
-    return chunkPages(pages, opts);
+    return chunkPages(pages, opts, {
+      recognizedFields: struct.recognizedFields,
+      unrecognizedFields: struct.unrecognizedFields
+    });
   },
 };
 

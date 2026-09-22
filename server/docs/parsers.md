@@ -19,3 +19,10 @@ Endpoints:
 - `POST /analyze`: Multilingual OCR and document structuring. Handles password-protected PDFs via `qpdf`.
 - `POST /enhance-image`: Safe image enhancement using classical computer vision operations (OpenCV).
 - `POST /convert`: Converts MS Office files to PDF, sanitizes SVG with `defusedxml` and rasterizes them using `cairosvg`.
+
+
+## FIR Document Parsing
+Before the document is chunked, the `extractStructuredFields` utility parses the entire narrative text for statutory FIR numbering and key fields (e.g. `1. District`, `4. FIR No.`, `Occurrence of offence`, `Accused Particulars`). 
+This parses English, Hindi, Marathi, and Gujarati variants of the forms.
+The extracted fields track explicit character offsets (`startOffset`, `endOffset`) matching the exact positions in the raw text. 
+These mappings are carried directly into the `metadata` of the chunk which encompasses those offsets, and later persisted to `CaseNarrativeEmbedding`.
