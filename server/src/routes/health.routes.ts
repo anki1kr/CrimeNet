@@ -21,7 +21,7 @@ import neo4jDriver from '../graph/neo4j.client.js';
 import { r2Client } from '../lib/r2.js';
 import { HeadBucketCommand } from '@aws-sdk/client-s3';
 import { env } from '../env.js';
-import { pinecone } from '../lib/pinecone.js';
+import { Pinecone } from '@pinecone-database/pinecone';
 
 const healthRouter = Router();
 const readyRouter = Router();
@@ -59,7 +59,8 @@ readyRouter.get('/', async (_req, res) => {
   }
 
   try {
-    await pinecone.describeIndex(env.PINECONE_INDEX_NAME);
+    const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
+    await pc.describeIndex(env.PINECONE_INDEX_NAME);
     services['vector_store'] = 'ok';
   } catch (err) {
     services['vector_store'] = `error: ${err instanceof Error ? err.message : String(err)}`;

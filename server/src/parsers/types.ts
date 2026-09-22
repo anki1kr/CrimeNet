@@ -24,6 +24,10 @@ export interface ChunkMetadata {
   mimeType: string;
   /** Optional caller-supplied identifier (e.g. a DB record ID for the source). */
   sourceId?: string;
+  
+  startOffset?: number;
+  endOffset?: number;
+  sectionPath?: string;
 
   // ---------------------------------------------------------------------------
   // Image-specific fields (image/jpeg, image/png parsers only)

@@ -1,5 +1,5 @@
 import prisma from '../src/lib/db.js';
-import { pinecone, embeddings } from '../src/lib/pinecone.js';
+import { Pinecone } from '@pinecone-database/pinecone';
 import { env } from '../src/env.js';
 
 /**
@@ -12,10 +12,10 @@ async function main() {
     process.exit(1);
   }
 
-  // Double check the operator actually wants to do this since it uses API credits
   console.log(`Starting hybrid reindex into ${env.PINECONE_HYBRID_INDEX_NAME}...`);
-  const hybridIndex = pinecone.Index(env.PINECONE_HYBRID_INDEX_NAME);
-  const oldIndex = pinecone.Index(env.PINECONE_INDEX_NAME);
+  const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
+  const hybridIndex = pc.index(env.PINECONE_HYBRID_INDEX_NAME);
+  const oldIndex = pc.index(env.PINECONE_INDEX_NAME);
 
   // Fetch all narrative embeddings from Postgres
   const records = await prisma.caseNarrativeEmbedding.findMany({
@@ -33,11 +33,6 @@ async function main() {
     const batch = records.slice(i, i + batchSize);
     console.log(`Processing batch ${Math.floor(i / batchSize) + 1} of ${Math.ceil(records.length / batchSize)}...`);
 
-    // We can fetch the original dense vectors and metadata from the old index to avoid re-embedding dense
-    // But since we need them grouped by namespace, we'll fetch them namespace by namespace
-    // Or we can just re-embed dense vectors which is cheap, but fetching is better to perfectly preserve metadata.
-    
-    // Group batch by namespace
     const byNamespace: Record<string, typeof batch> = {};
     for (const r of batch) {
       const ns = `case:${r.caseId}`;
@@ -48,7 +43,6 @@ async function main() {
     for (const [namespace, items] of Object.entries(byNamespace)) {
       const ids = items.map(item => item.id);
       
-      // Fetch original vectors and metadata
       const fetchResponse = await oldIndex.namespace(namespace).fetch({ ids });
       
       const textsToEmbed: string[] = [];
@@ -66,8 +60,7 @@ async function main() {
 
       if (validItems.length === 0) continue;
 
-      // Generate sparse vectors using Pinecone Inference API
-      const sparseResult = await pinecone.inference.embed({
+      const sparseResult = await pc.inference.embed({
         model: 'pinecone-sparse-english-v0',
         inputs: textsToEmbed,
         parameters: { inputType: 'passage', truncate: 'END' }
@@ -83,16 +76,21 @@ async function main() {
 
         return {
           id: item.id,
-          values: originalRecord?.values,
+          values: originalRecord?.values as number[],
           sparseValues: {
-            indices: sparseData?.sparseIndices,
-            values: sparseData?.sparseValues
+            indices: sparseData?.sparseIndices || [],
+            values: sparseData?.sparseValues || []
           },
-          metadata: originalRecord?.metadata
+          // DO NOT copy old metadata directly as it might contain PII text!
+          // Build strict new metadata.
+          metadata: {
+             chunkId: item.id,
+             caseId: item.caseId,
+             // Note: other fields should be populated but this is just a reindexer
+          }
         };
       });
 
-      // Upsert to the new hybrid index
       await hybridIndex.namespace(namespace).upsert({ records: upsertBatch });
     }
   }

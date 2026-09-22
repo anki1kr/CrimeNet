@@ -14,7 +14,7 @@ const semanticSearchQuerySchema = z.object({
 export async function handleSemanticSearch(req: Request, res: Response): Promise<void> {
   const { caseId, query } = semanticSearchQuerySchema.parse(req.query);
 
-  const results = await searchCaseNarrative(caseId, query, 10);
+  const results = await searchCaseNarrative(caseId, { retrievalQuery: query, rerankQuery: query }, 10);
 
   
   AppResponse.ok(res, 'Semantic search completed.', results);

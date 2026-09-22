@@ -1,0 +1,66 @@
+import { env } from '../env.js';
+import crypto from 'node:crypto';
+
+export interface EmbeddingProvider {
+  model: string;
+  dim: number;
+  embed(texts: string[]): Promise<number[][]>;
+}
+
+export class OpenAIEmbeddingProvider implements EmbeddingProvider {
+  public model: string;
+  public dim: number;
+  private apiKey: string;
+  private baseUrl: string;
+
+  constructor() {
+    this.model = env.EMBEDDING_MODEL || 'text-embedding-3-small';
+    this.dim = env.EMBEDDING_DIM || 1536;
+    this.apiKey = env.OPENAI_API_KEY;
+    this.baseUrl = env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+  }
+
+  async embed(texts: string[]): Promise<number[][]> {
+    if (!texts || texts.length === 0) return [];
+
+    // Simple batching strategy to avoid going over OpenAI limits
+    const BATCH_SIZE = 100;
+    const results: number[][] = [];
+
+    for (let i = 0; i < texts.length; i += BATCH_SIZE) {
+      const batch = texts.slice(i, i + BATCH_SIZE);
+      
+      const response = await fetch(`${this.baseUrl}/embeddings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.apiKey}`
+        },
+        body: JSON.stringify({
+          input: batch,
+          model: this.model,
+          dimensions: this.dim
+        })
+      });
+
+      if (!response.ok) {
+        const err = await response.text();
+        throw new Error(`OpenAI Embedding API failed: ${response.status} ${err}`);
+      }
+
+      const data = await response.json() as any;
+      
+      // Ensure results are in the same order
+      data.data.sort((a: any, b: any) => a.index - b.index);
+      for (const item of data.data) {
+        results.push(item.embedding);
+      }
+    }
+
+    return results;
+  }
+}
+
+export function computeContentHash(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}

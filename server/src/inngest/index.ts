@@ -21,8 +21,6 @@ import {
   chunkSourceFile,
   extractEntitiesFromChunks,
   saveChunksToPg,
-  embedAndIndexChunks,
-  markChunksSynced,
 } from '../services/process-source.service.js';
 
 import { resolveExtractedPersons } from '../services/entity-resolution.service.js';
@@ -240,18 +238,8 @@ export const processSource = inngest.createFunction(
     );
 
     // -------------------------------------------------------------------------
-    // Step 3: Embed and index in Pinecone
+    // Step 3: Vectors will be synced by the vector-reconciler cron task automatically.
     // -------------------------------------------------------------------------
-    await step.run('embed-and-index', () =>
-      embedAndIndexChunks({ chunks: chunksWithEntities, savedRows, caseId, evidenceFileId }),
-    );
-
-    // -------------------------------------------------------------------------
-    // Step 4: Confirm sync in Postgres
-    // -------------------------------------------------------------------------
-    await step.run('mark-synced', () =>
-      markChunksSynced(savedRows.map((r) => r.id)),
-    );
 
     // -------------------------------------------------------------------------
     // Step 5: Anchor Evidence File to Ledger
@@ -281,7 +269,7 @@ export const processSource = inngest.createFunction(
   },
 );
 
-import { pineconeUpsert } from './pinecone-upsert.js';
+import { vectorReconciler } from './vector-reconciler.js';
 import { zoneRiskRecompute } from './zone-risk-recompute.js';
 import { auditThreatMonitor } from './audit-threat-monitor.js';
 import { verifyAuditChain } from './audit-verify.js';
@@ -289,7 +277,7 @@ import { verifyAuditChain } from './audit-verify.js';
 // All functions exported as an array for the Inngest serve handler.
 export const functions = [
   processSource, 
-  pineconeUpsert, 
+  vectorReconciler,
   zoneRiskRecompute,
   auditThreatMonitor,
   verifyAuditChain

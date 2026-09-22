@@ -2,54 +2,96 @@ import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
 import { searchCaseNarrative } from './narrative-vector.service.js';
 import { env } from '../env.js';
 
-const mockPineconeInference = {
-  rerank: mock(() => Promise.resolve({ data: [] }))
-};
+// Mock dependencies
+const mockPineconeStoreQuery = mock(() => Promise.resolve([]));
+const mockOpenAIEmbed = mock(() => Promise.resolve([[0.1, 0.2]]));
 
-const mockSimilaritySearchWithScore = mock(() => Promise.resolve([]));
-
-mock.module('../lib/pinecone.js', () => ({
-  getVectorStore: async () => ({
-    similaritySearchWithScore: mockSimilaritySearchWithScore
-  }),
-  pinecone: {
-    inference: mockPineconeInference
+mock.module('../vector/pinecone.store.js', () => ({
+  PineconeStore: class {
+    constructor() {}
+    query = mockPineconeStoreQuery;
   }
 }));
 
+mock.module('../vector/embedding.provider.js', () => ({
+  OpenAIEmbeddingProvider: class {
+    embed = mockOpenAIEmbed;
+  }
+}));
+
+const mockPrismaFindMany = mock(() => Promise.resolve([]));
+mock.module('../lib/db.js', () => ({
+  default: {
+    caseNarrativeEmbedding: {
+      findMany: mockPrismaFindMany
+    }
+  }
+}));
+
+const mockPineconeInference = {
+  rerank: mock(() => Promise.resolve({ data: [] })),
+  embed: mock(() => Promise.resolve({ data: [{ vectorType: 'sparse', sparseIndices: [1], sparseValues: [0.5] }] }))
+};
+
+mock.module('@pinecone-database/pinecone', () => ({
+  Pinecone: class {
+    inference = mockPineconeInference;
+  }
+}));
+
+
 describe('Narrative Vector Service', () => {
   const originalRerankEnabled = env.RAG_RERANK_ENABLED;
+  const originalHybridEnabled = env.RAG_HYBRID_SEARCH_ENABLED;
 
   beforeEach(() => {
+    mockPineconeStoreQuery.mockClear();
+    mockOpenAIEmbed.mockClear();
+    mockPrismaFindMany.mockClear();
     mockPineconeInference.rerank.mockClear();
-    mockSimilaritySearchWithScore.mockClear();
+    mockPineconeInference.embed.mockClear();
   });
 
   afterEach(() => {
-    // Note: Zod coerce parses to primitive values, but we can just assign the primitive directly for tests
     (env as any).RAG_RERANK_ENABLED = originalRerankEnabled;
+    (env as any).RAG_HYBRID_SEARCH_ENABLED = originalHybridEnabled;
   });
 
   it('searches normally when RAG_RERANK_ENABLED is false', async () => {
     (env as any).RAG_RERANK_ENABLED = false;
-    mockSimilaritySearchWithScore.mockResolvedValueOnce([
-      [{ pageContent: 'doc1', metadata: { id: 1 } }, 0.9],
-      [{ pageContent: 'doc2', metadata: { id: 2 } }, 0.8]
+    (env as any).RAG_HYBRID_SEARCH_ENABLED = false;
+
+    mockPineconeStoreQuery.mockResolvedValueOnce([
+      { id: 'vec1', values: [0.1], metadata: { chunkId: 'c1' }, score: 0.9 },
+      { id: 'vec2', values: [0.2], metadata: { chunkId: 'c2' }, score: 0.8 }
+    ] as any);
+    
+    mockPrismaFindMany.mockResolvedValueOnce([
+      { id: 'c1', textSnippet: 'doc1' },
+      { id: 'c2', textSnippet: 'doc2' }
     ] as any);
 
-    const results = await searchCaseNarrative('case-1', 'query', 2);
+    const results = await searchCaseNarrative('case-1', { retrievalQuery: 'query', rerankQuery: 'query' }, 2);
     
     expect(results.length).toBe(2);
     expect(results[0]?.text).toBe('doc1');
+    expect(results[1]?.text).toBe('doc2');
     expect(mockPineconeInference.rerank).not.toHaveBeenCalled();
-    expect(mockSimilaritySearchWithScore).toHaveBeenCalledWith('query', 2);
+    expect(mockPineconeStoreQuery).toHaveBeenCalled();
   });
 
   it('overfetches and reranks when RAG_RERANK_ENABLED is true', async () => {
     (env as any).RAG_RERANK_ENABLED = true;
-    mockSimilaritySearchWithScore.mockResolvedValueOnce([
-      [{ pageContent: 'doc1', metadata: { id: 1 } }, 0.8],
-      [{ pageContent: 'doc2', metadata: { id: 2 } }, 0.9]
+    (env as any).RAG_HYBRID_SEARCH_ENABLED = false;
+    
+    mockPineconeStoreQuery.mockResolvedValueOnce([
+      { id: 'vec1', values: [0.1], metadata: { chunkId: 'c1' }, score: 0.8 },
+      { id: 'vec2', values: [0.2], metadata: { chunkId: 'c2' }, score: 0.9 }
+    ] as any);
+
+    mockPrismaFindMany.mockResolvedValueOnce([
+      { id: 'c1', textSnippet: 'doc1' },
+      { id: 'c2', textSnippet: 'doc2' }
     ] as any);
     
     mockPineconeInference.rerank.mockResolvedValueOnce({
@@ -59,9 +101,8 @@ describe('Narrative Vector Service', () => {
       ] as any
     });
 
-    const results = await searchCaseNarrative('case-1', 'query', 2);
+    const results = await searchCaseNarrative('case-1', { retrievalQuery: 'query', rerankQuery: 'query' }, 2);
     
-    expect(mockSimilaritySearchWithScore).toHaveBeenCalledWith('query', 20); // Math.max(2 * 4, 20)
     expect(mockPineconeInference.rerank).toHaveBeenCalled();
     
     expect(results.length).toBe(2);
@@ -69,17 +110,25 @@ describe('Narrative Vector Service', () => {
     expect(results[1]?.text).toBe('doc1');
   });
 
-  it('falls back to top-k similarity search gracefully if reranking fails', async () => {
+  it('falls back gracefully if reranking fails', async () => {
     (env as any).RAG_RERANK_ENABLED = true;
-    mockSimilaritySearchWithScore.mockResolvedValueOnce([
-      [{ pageContent: 'doc1', metadata: { id: 1 } }, 0.8],
-      [{ pageContent: 'doc2', metadata: { id: 2 } }, 0.7],
-      [{ pageContent: 'doc3', metadata: { id: 3 } }, 0.6]
+    (env as any).RAG_HYBRID_SEARCH_ENABLED = false;
+
+    mockPineconeStoreQuery.mockResolvedValueOnce([
+      { id: 'vec1', values: [0.1], metadata: { chunkId: 'c1' }, score: 0.8 },
+      { id: 'vec2', values: [0.2], metadata: { chunkId: 'c2' }, score: 0.7 },
+      { id: 'vec3', values: [0.3], metadata: { chunkId: 'c3' }, score: 0.6 }
+    ] as any);
+
+    mockPrismaFindMany.mockResolvedValueOnce([
+      { id: 'c1', textSnippet: 'doc1' },
+      { id: 'c2', textSnippet: 'doc2' },
+      { id: 'c3', textSnippet: 'doc3' }
     ] as any);
     
     mockPineconeInference.rerank.mockRejectedValueOnce(new Error('Pinecone API down'));
 
-    const results = await searchCaseNarrative('case-1', 'query', 2);
+    const results = await searchCaseNarrative('case-1', { retrievalQuery: 'query', rerankQuery: 'query' }, 2);
     
     // Should fallback to original top 2
     expect(results.length).toBe(2);

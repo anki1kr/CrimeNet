@@ -25,7 +25,6 @@
     "@langchain/core": "^1.2.10",
     "@langchain/langgraph": "^1.4.15",
     "@langchain/openai": "^1.5.13",
-    "@langchain/pinecone": "^1.0.3",
     "@langchain/textsplitters": "^1.0.1",
     "@pinecone-database/pinecone": "^9.0.0",
     "@prisma/adapter-pg": "^7.10.0",

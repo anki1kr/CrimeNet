@@ -23,10 +23,12 @@ model FaceEmbedding {
   identitySource     IdentitySource?
   pineconeSyncedAt   DateTime? // null = "processing" state, honestly surfaced in UI
   createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   @@index([personId])
   @@index([policeStationId])
   @@index([status])
+  @@index([pineconeSyncedAt, updatedAt])
   @@map("face_embedding")
 }
 
@@ -37,12 +39,26 @@ model CaseNarrativeEmbedding {
   evidenceFileId     String?
   evidenceFile       EvidenceFile? @relation(fields: [evidenceFileId], references: [id])
   textSnippet        String
-  extractedEntities  Json? // ExtractedEntity[] from the NER service — null until Step 1.5 completes; see nlp/ner-client.service.ts
+  
+  // Vector specific tracking
+  chunkIndex         Int
+  page               Int?
+  contentHash        String
+  embeddingModel     String
+  embeddingDim       Int
+  startOffset        Int?
+  endOffset          Int?
+  sectionPath        String?
+
+  extractedEntities  Json? // ExtractedEntity[] from the NER service â€” null until Step 1.5 completes; see nlp/ner-client.service.ts
   recognizedFields   Json? // Extracted label:value mappings that match CanonicalFieldName
   unrecognizedFields Json? // Extracted label:value mappings that don't map to a known field
   pineconeSyncedAt   DateTime?
   createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   @@index([caseId])
+  @@index([evidenceFileId])
+  @@index([pineconeSyncedAt, updatedAt])
   @@map("case_narrative_embedding")
 }

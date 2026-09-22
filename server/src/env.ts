@@ -52,10 +52,17 @@ export const envSchema = z.object({
   ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().min(1, 'ALLOWED_GOOGLE_WORKSPACE_DOMAIN is required'),
   ALLOWED_EMAIL_DOMAINS: z.string().optional(),
 
-  // ── Pinecone ──────────────────────────────────────────────────────────────────
+  // ── Pinecone ───────────────────────────────────────────────────────────────
   PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
   PINECONE_INDEX_NAME: z.string().min(1, 'PINECONE_INDEX_NAME is required'),
   PINECONE_FACE_INDEX_NAME: z.string().min(1, 'PINECONE_FACE_INDEX_NAME is required').default('crimenet-face-index'),
+  
+
+  EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+  EMBEDDING_DIM: z.coerce.number().default(1536),
+  OPENAI_BASE_URL: z.string().optional(),
+  FACE_MATCH_ENGINE: z.string().default('insightface'),
+  FACE_MATCH_ENGINE_VERSION: z.string().default('0.7.3'),
 
   // ── Face Recognition Service ──
   FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),
@@ -115,7 +122,7 @@ export const envSchema = z.object({
   RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
   RAG_RERANK_TOP_N: z.coerce.number().int().default(5),
 
-  // ── Hybrid Search ────────────────────────────────────────────────
+  // ── Hybrid Search ──────────────────────────────────────────────────────────
   PINECONE_HYBRID_INDEX_NAME: z.string().optional(),
   RAG_HYBRID_SEARCH_ENABLED: stringbool().default(false),
   RAG_HYBRID_ALPHA: z.coerce.number().default(0.5),

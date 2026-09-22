@@ -10,13 +10,10 @@
 import { randomUUID } from 'crypto';
 import { downloadFromR2 } from '../lib/r2.js';
 import { rawChunk } from '../parsers/index.js';
-import { addDocumentsToNamespace } from '../lib/pinecone.js';
 import {
   batchCreateNarrativeEmbeddings,
-  markEmbeddingsSynced,
 } from '../repositories/narrative-embedding.repository.js';
 import type { ParsedChunk } from '../parsers/types.js';
-import type { Document } from '@langchain/core/documents';
 
 // ---------------------------------------------------------------------------
 // Step 1: Download from R2 and chunk
@@ -118,7 +115,9 @@ export interface SavedEmbeddingRow {
 export async function saveChunksToPg(
   input: SaveChunksInput,
 ): Promise<SavedEmbeddingRow[]> {
-  const rows = input.chunks.map((chunk) => ({
+  const { computeContentHash } = await import('../vector/embedding.provider.js');
+  const { env } = await import('../env.js');
+  const rows = input.chunks.map((chunk, i) => ({
     id:             randomUUID(), // PG PK = Pinecone vector ID
     caseId:         input.caseId,
     evidenceFileId: input.evidenceFileId,
@@ -126,8 +125,14 @@ export async function saveChunksToPg(
     extractedEntities: chunk.metadata.extractedEntities,
     recognizedFields: chunk.metadata.recognizedFields,
     unrecognizedFields: chunk.metadata.unrecognizedFields,
-    // extractedRelations has the same Pinecone-only gap as extractedEntities did, but nothing
-    // reads it from Postgres yet — deferred until a consumer needs it.
+    chunkIndex:     i,
+    page:           chunk.metadata.page,
+    contentHash:    computeContentHash(chunk.text),
+    embeddingModel: env.EMBEDDING_MODEL || 'text-embedding-3-small',
+    embeddingDim:   env.EMBEDDING_DIM || 1536,
+    startOffset:    chunk.metadata.startOffset,
+    endOffset:      chunk.metadata.endOffset,
+    sectionPath:    chunk.metadata.sectionPath,
   }));
 
   const created = await batchCreateNarrativeEmbeddings(rows);
@@ -137,73 +142,4 @@ export async function saveChunksToPg(
     textSnippet: row.textSnippet,
     chunkIndex:  i,
   }));
-}
-
-// ---------------------------------------------------------------------------
-// Step 3: Embed and index in Pinecone
-// ---------------------------------------------------------------------------
-
-export interface IndexChunksInput {
-  chunks: ParsedChunk[];
-  savedRows: SavedEmbeddingRow[];
-  caseId: string;
-  evidenceFileId: string;
-}
-
-/**
- * Converts chunks + their PG IDs into LangChain Documents and upserts them
- * into Pinecone under the `case:{caseId}` namespace.
- *
- * Pinecone namespace strategy: every file belonging to the same `Case`
- * lands in the same namespace so semantic search is naturally scoped to
- * an investigation — additional evidence uploaded later is automatically
- * included without re-indexing.
- */
-export async function embedAndIndexChunks(
-  input: IndexChunksInput,
-): Promise<void> {
-  const namespace = `case:${input.caseId}`;
-
-  const documents: Document[] = input.chunks.map((chunk) => ({
-    pageContent: chunk.text,
-    metadata: {
-      page:           chunk.metadata.page,
-      totalPages:     chunk.metadata.totalPages,
-      chunkIndex:     chunk.metadata.chunkIndex,
-      fileName:       chunk.metadata.fileName,
-      mimeType:       chunk.metadata.mimeType,
-      caseId:         input.caseId,
-      evidenceFileId: input.evidenceFileId,
-      // Image-specific (undefined for non-image chunks)
-      ...(chunk.metadata.containsFace !== undefined && {
-        containsFace:     chunk.metadata.containsFace,
-        faceCount:        chunk.metadata.faceCount,
-        imageDescription: chunk.metadata.imageDescription,
-      }),
-      // NLP-specific
-      ...(chunk.metadata.extractedEntities && {
-        extractedEntities: JSON.stringify(chunk.metadata.extractedEntities),
-      }),
-      ...(chunk.metadata.extractedRelations && {
-        extractedRelations: JSON.stringify(chunk.metadata.extractedRelations),
-      }),
-    },
-  }));
-
-  const ids = input.savedRows.map((r) => r.id);
-
-  await addDocumentsToNamespace({ namespace, documents, ids });
-}
-
-// ---------------------------------------------------------------------------
-// Step 4: Mark embeddings as synced
-// ---------------------------------------------------------------------------
-
-/**
- * Stamps `pineconeSyncedAt` on each `CaseNarrativeEmbedding` row to
- * confirm the vectors are live in Pinecone. This is the final step that
- * transitions the row from "processing" to "synced" in the UI.
- */
-export async function markChunksSynced(ids: string[]): Promise<void> {
-  await markEmbeddingsSynced(ids);
 }

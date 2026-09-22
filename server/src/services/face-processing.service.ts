@@ -4,7 +4,6 @@ import { serviceHeaders } from '../utils/service-headers.js';
 import { downloadFromR2 } from '../lib/r2.js';
 import prisma from '../lib/db.js';
 import { inngest } from '../inngest/client.js';
-import { faceUpsertEvent } from '../inngest/pinecone-upsert.js';
 import { matchFace } from '../face-recognition/face-match.service.js';
 import { resolveNewFaceIdentity } from '../face-recognition/face-identity-resolution.service.js';
 import FormData from 'form-data';
@@ -90,16 +89,8 @@ export async function processFaceEmbeddings(
     });
   }
 
-  // Trigger pinecone upsert Inngest event first, so vectors exist
-  await inngest.send(
-    faceUpsertEvent.create({
-      faces: createdFaces,
-    })
-  );
-
-  // We perform face matching *after* vector is upserted, but we don't have to wait for the event.
-  // Wait, if we use Pinecone query, the vector must be indexed. That takes a few seconds.
-  // Actually, we can just query Pinecone directly with the extracted 512-d vector right now!
+  // The vector-reconciler cron will automatically sync createdFaces to Pinecone within 5 minutes.
+  // We perform face matching using the raw 512-d vector right now.
   for (const face of createdFaces) {
     // For admin role in background task, we can use unscoped search or scope to station
     const candidates = await matchFace(face.embedding, 'INSPECTOR', policeStationId);

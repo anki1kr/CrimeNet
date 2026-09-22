@@ -24,6 +24,16 @@ export interface CreateNarrativeEmbeddingInput {
   evidenceFileId: string;
   /** The text snippet that was embedded. Stored for audit / display purposes. */
   textSnippet: string;
+  
+  chunkIndex: number;
+  page?: number | null;
+  contentHash: string;
+  embeddingModel: string;
+  embeddingDim: number;
+  startOffset?: number | null;
+  endOffset?: number | null;
+  sectionPath?: string | null;
+
   extractedEntities?: ExtractedEntity[];
   recognizedFields?: any;
   unrecognizedFields?: any;
@@ -49,12 +59,20 @@ export async function batchCreateNarrativeEmbeddings(
       caseId:        r.caseId,
       evidenceFileId: r.evidenceFileId,
       textSnippet:   r.textSnippet,
+      chunkIndex:    r.chunkIndex,
+      page:          r.page,
+      contentHash:   r.contentHash,
+      embeddingModel: r.embeddingModel,
+      embeddingDim:  r.embeddingDim,
+      startOffset:   r.startOffset,
+      endOffset:     r.endOffset,
+      sectionPath:   r.sectionPath,
       extractedEntities: r.extractedEntities !== undefined
         // Prisma's Json field expects InputJsonValue, not a typed array subtype.
         // The runtime value is identical — only the static type differs.
         ? (r.extractedEntities as unknown as Prisma.InputJsonValue)
         : undefined,
-      pineconeSyncedAt: null, // null = "processing" — honest UI state
+      pineconeSyncedAt: null, // null = "processing" â€” honest UI state
       recognizedFields: r.recognizedFields !== undefined ? r.recognizedFields : undefined,
       unrecognizedFields: r.unrecognizedFields !== undefined ? r.unrecognizedFields : undefined,
     })),

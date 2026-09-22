@@ -210,7 +210,7 @@ export async function executeNlQuery(caseId: string, question: string, crossCase
     return { cypher: '', results: [], ragContext: [], mode: 'llm', clarificationNeeded };
   }
 
-  const ragResults = await searchCaseNarrative(caseId, question, 5);
+  const ragResults = await searchCaseNarrative(caseId, { retrievalQuery: question, rerankQuery: question }, 5);
   const ragContextText = ragResults.map((r, i) => `[Doc ${i + 1}] ${r.text}`).join('\n\n');
 
   const params: Record<string, any> = { caseId };
