@@ -19,7 +19,6 @@ nlQueryRouter.post('/',
 // POST /api/nl-query/chat — graph write proposal; case access in controller
 nlQueryRouter.post('/chat',
   withAudit('RAG_QUERY', 'nl-query'),requirePermission('graph', 'proposeWrite'),
-  uploadSingleFile,
   asyncHandler(handleChatQuery),
 );
 

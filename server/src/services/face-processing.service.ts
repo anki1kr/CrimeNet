@@ -1,7 +1,7 @@
 import { AppError } from '../types/app-error.js';
 import { env } from '../env.js';
 import { serviceHeaders } from '../utils/service-headers.js';
-import { downloadFromR2 } from '../lib/r2.js';
+import { downloadAsBuffer } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
 import { inngest } from '../inngest/client.js';
 import { matchFace } from '../face-recognition/face-match.service.js';
@@ -14,7 +14,7 @@ export async function processFaceEmbeddings(
   policeStationId: string,
   fileName?: string
 ) {
-  const buffer = await downloadFromR2(r2ObjectKey);
+  const buffer = await downloadAsBuffer(r2ObjectKey);
 
   // Extract candidate hint from filename if present
   let hintedPersonIds: string[] = [];

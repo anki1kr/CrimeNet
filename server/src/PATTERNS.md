@@ -147,7 +147,7 @@ const chunks = await step.run('chunk-source', () =>
 
 // ❌ Wrong — inline logic belongs in a service
 const chunks = await step.run('chunk-source', async () => {
-  const buffer = await downloadFromR2(r2ObjectKey);
+  const buffer = await downloadAsBuffer(r2ObjectKey);
   return rawChunk({ buffer, fileName, mimeType });
 });
 ```
@@ -199,10 +199,10 @@ await addDocumentsToNamespace({
 const r2ObjectKey = `cases/${caseId}/evidence/${evidenceFileId}${ext}`;
 
 // Upload (sync in controller — fail fast)
-const key = await uploadToR2(r2ObjectKey, buffer, mimeType);
+const key = await uploadStream(r2ObjectKey, buffer, mimeType);
 
 // Download (in Inngest steps — async, retried automatically)
-const buffer = await downloadFromR2(r2ObjectKey);
+const buffer = await downloadAsBuffer(r2ObjectKey);
 ```
 
 **Current status:** Cloudflare R2 is the active storage backend (`lib/r2.ts`).
@@ -211,8 +211,8 @@ const buffer = await downloadFromR2(r2ObjectKey);
 **To switch to Cloudinary temporarily (if R2 keys are unavailable):**
 1. Add Cloudinary vars to `.env`, comment out R2 vars.
 2. Re-create `lib/cloudinary.ts` with matching function signatures.
-3. In `controllers/evidence.controller.ts`: swap `uploadToR2` → `uploadToCloudinary`.
-4. In `services/process-source.service.ts`: swap `downloadFromR2` → `downloadFromCloudinary`.
+3. In `controllers/evidence.controller.ts`: swap `uploadStream` → `uploadToCloudinary`.
+4. In `services/process-source.service.ts`: swap `downloadAsBuffer` → `downloadFromCloudinary`.
 5. No other files need to change.
 
 - Object keys follow: `cases/{caseId}/evidence/{evidenceFileId}{.ext}`.

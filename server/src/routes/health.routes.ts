@@ -18,10 +18,9 @@ import { withAudit } from '../middleware/audit.middleware.js';
 import { Router } from 'express';
 import prisma from '../lib/db.js';
 import neo4jDriver from '../graph/neo4j.client.js';
-import { r2Client } from '../lib/r2.js';
-import { HeadBucketCommand } from '@aws-sdk/client-s3';
 import { env } from '../env.js';
 import { Pinecone } from '@pinecone-database/pinecone';
+import { S3Client, HeadBucketCommand } from '@aws-sdk/client-s3';
 
 const healthRouter = Router();
 const readyRouter = Router();
@@ -51,8 +50,8 @@ readyRouter.get('/', async (_req, res) => {
   }
 
   try {
-    const s3 = r2Client;
-    await s3.send(new HeadBucketCommand({ Bucket: env.R2_BUCKET_NAME }));
+    const s3 = new S3Client({ endpoint: env.S3_ENDPOINT, region: env.S3_REGION, credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY } });
+    await s3.send(new HeadBucketCommand({ Bucket: env.S3_BUCKET }));
     services['object_store'] = 'ok';
   } catch (err) {
     services['object_store'] = `error: ${err instanceof Error ? err.message : String(err)}`;

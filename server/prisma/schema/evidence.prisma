@@ -53,6 +53,7 @@ model EvidenceFile {
   ledgerTxId          String? // AnchorEvidenceHash tx id (Module I.2)
 
   artifacts           EvidenceArtifact[]
+  stageLogs           EvidenceStageLog[]
 
   // reverse relations from edges/embeddings that cite this file as their
   // provenance — intentionally NOT an exhaustive many-to-many; each edge
@@ -69,6 +70,21 @@ model EvidenceFile {
   @@unique([caseId, sha256Hash])
   @@index([caseId])
   @@map("evidence_file")
+}
+
+model EvidenceStageLog {
+  id             String       @id @default(cuid())
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation(fields: [evidenceFileId], references: [id])
+  stage          String
+  status         String
+  startedAt      DateTime
+  finishedAt     DateTime?
+  error          String?
+  metrics        Json?
+
+  @@index([evidenceFileId, stage])
+  @@map("evidence_stage_log")
 }
 
 model EvidenceArtifact {

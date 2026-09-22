@@ -10,7 +10,7 @@ import { getPresignedDownloadUrl } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
 
 export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
-  const caseId = req.params.caseId;
+  const caseId = req.params.caseId as string;
   if (!caseId) {
     throw AppError.badRequest(400, 'caseId is required');
   }
@@ -81,7 +81,7 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
 }
 
 export async function getEvidenceCases(req: Request, res: Response): Promise<void> {
-  const caseId = req.params.caseId;
+  const caseId = req.params.caseId as string;
   const items = await prisma.evidenceFile.findMany({
     where: { caseId },
     orderBy: { uploadedAt: 'desc' },
@@ -92,7 +92,7 @@ export async function getEvidenceCases(req: Request, res: Response): Promise<voi
 }
 
 export async function getEvidenceDetails(req: Request, res: Response): Promise<void> {
-  const id = req.params.id;
+  const id = req.params.id as string;
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id },
     include: { artifacts: true }
@@ -106,7 +106,7 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
 }
 
 export async function downloadEvidence(req: Request, res: Response): Promise<void> {
-  const id = req.params.id;
+  const id = req.params.id as string;
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id }
   });
@@ -126,7 +126,7 @@ export async function previewEvidence(req: Request, res: Response): Promise<void
 }
 
 export async function verifyEvidence(req: Request, res: Response): Promise<void> {
-  const id = req.params.id;
+  const id = req.params.id as string;
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id }
   });

@@ -58,3 +58,9 @@ export async function getPresignedDownloadUrl(key: string, expiresInSeconds = 36
 
   return getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
 }
+export async function downloadAsBuffer(key: string): Promise<Buffer> {
+  const stream = await downloadStream(key);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}

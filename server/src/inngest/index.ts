@@ -24,7 +24,7 @@ import {
 } from '../services/process-source.service.js';
 
 import { resolveExtractedPersons } from '../services/entity-resolution.service.js';
-import { downloadFromR2 } from '../lib/r2.js';
+import { downloadAsBuffer } from '../storage/object-store.js';
 
 export const processSource = inngest.createFunction(
   {
@@ -51,7 +51,7 @@ export const processSource = inngest.createFunction(
       const { importCdrFile } = await import('../services/cdr-import.service.js');
       
       const summary = await step.run('import-cdr', async () => {
-        const buffer = await downloadFromR2(r2ObjectKey);
+        const buffer = await downloadAsBuffer(r2ObjectKey);
         return importCdrFile(buffer, caseId, evidenceFileId);
       });
 
@@ -75,7 +75,7 @@ export const processSource = inngest.createFunction(
       const { importTransactionFile } = await import('../services/transaction-import.service.js');
       
       const summary = await step.run('import-bank-statement', async () => {
-        const buffer = await downloadFromR2(r2ObjectKey);
+        const buffer = await downloadAsBuffer(r2ObjectKey);
         return importTransactionFile(buffer, caseId, evidenceFileId);
       });
 

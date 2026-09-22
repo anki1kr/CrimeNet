@@ -31,7 +31,7 @@ evidenceRouter.use(requireAuth);
 evidenceRouter.post('/cases/:caseId',
   withAudit('EVIDENCE_UPLOAD', 'evidence'), uploadLimiter,
   requirePermission('evidence', 'upload', {
-    caseResolver: (req) => Promise.resolve(req.params.caseId),
+    caseResolver: (req) => Promise.resolve(req.params.caseId as string),
   }),
   asyncHandler(uploadEvidenceCases),
 );
@@ -39,7 +39,7 @@ evidenceRouter.post('/cases/:caseId',
 evidenceRouter.get('/cases/:caseId',
   withAudit('READ', 'evidence'),
   requirePermission('evidence', 'read', {
-    caseResolver: (req) => Promise.resolve(req.params.caseId),
+    caseResolver: (req) => Promise.resolve(req.params.caseId as string),
   }),
   asyncHandler(getEvidenceCases),
 );

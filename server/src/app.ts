@@ -12,8 +12,8 @@ import { registerRoutes } from './routes/index.js';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { validateOrigin, rateLimitGlobal } from './middleware/perimeter.middleware.js';
-
 import { auditContextMiddleware } from './middleware/audit-context.middleware.js';
+import { startOutboxRelay } from './outbox-relay.js';
 
 export const app = express();
 
@@ -37,7 +37,7 @@ app.use(
 app.use(validateOrigin);
 app.use(rateLimitGlobal);
 
-// Auth Limiter: We rely on express-rate-limit here for generic auth spam.
+// Auth Limiter
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -58,6 +58,9 @@ app.use('/api/inngest', serve({ client: inngest, functions, signKey: env.INNGEST
 registerRoutes(app);
 
 app.use(errorHandler);
+
+// Start the relay
+startOutboxRelay();
 
 const server = app.listen(env.PORT, () => {
   logger.info(`CrimeNet server listening on PORT ${env.PORT}`);

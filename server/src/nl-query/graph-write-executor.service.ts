@@ -2,7 +2,7 @@ import neo4jDriver from '../graph/neo4j.client.js';
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import type { WriteProposal } from './query-graph.service.js';
-import { downloadFromR2 } from '../lib/r2.js';
+import { downloadAsBuffer } from '../storage/object-store.js';
 import { importCdrFile } from '../services/cdr-import.service.js';
 import { importTransactionFile } from '../services/transaction-import.service.js';
 
@@ -172,7 +172,7 @@ async function executeImportCsv(proposal: Extract<WriteProposal, { type: 'Import
     const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
     if (!e) throw new Error(`Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
     
-    const buffer = await downloadFromR2(e.r2ObjectKey);
+    const buffer = await downloadAsBuffer(e.storageKey);
     let result;
     
     if (proposal.format === 'CDR') {

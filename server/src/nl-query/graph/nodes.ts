@@ -158,8 +158,8 @@ export async function proposeWrite(state: QueryGraphState) {
 
   if (proposal.type === 'LinkPersonToEvidence') {
     resolvedNames[proposal.personId] = (await fetchPersonName(proposal.personId)) || 'Unknown Person';
-    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { r2ObjectKey: true } });
-    resolvedNames[proposal.evidenceFileId] = ef?.r2ObjectKey ? ef.r2ObjectKey.split('/').pop() || ef.r2ObjectKey : 'Unknown File';
+    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { storageKey: true } });
+    resolvedNames[proposal.evidenceFileId] = ef?.storageKey ? ef.storageKey.split('/').pop() || ef.storageKey : 'Unknown File';
   } else if (proposal.type === 'LinkPersonToPerson') {
     resolvedNames[proposal.personAId] = (await fetchPersonName(proposal.personAId)) || 'Unknown Person A';
     resolvedNames[proposal.personBId] = (await fetchPersonName(proposal.personBId)) || 'Unknown Person B';
@@ -176,8 +176,8 @@ export async function proposeWrite(state: QueryGraphState) {
       resolvedNames[proposal.assetId] = v?.plateNumber || 'Unknown Vehicle';
     }
   } else if (proposal.type === 'ImportCsv') {
-    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { r2ObjectKey: true } });
-    resolvedNames[proposal.evidenceFileId] = ef?.r2ObjectKey ? ef.r2ObjectKey.split('/').pop() || ef.r2ObjectKey : 'Unknown File';
+    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { storageKey: true } });
+    resolvedNames[proposal.evidenceFileId] = ef?.storageKey ? ef.storageKey.split('/').pop() || ef.storageKey : 'Unknown File';
   }
 
   const decision = interrupt({

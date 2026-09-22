@@ -9,7 +9,7 @@ import prisma from '../lib/db.js';
 import { env } from '../env.js';
 import { uploadStream } from '../storage/object-store.js';
 import { AppError } from '../types/app-error.js';
-import { logger } from '../lib/logger.js';
+import { logger } from '../utils/logger.js';
 import type { EvidenceSourceType } from '../generated/prisma/enums.js';
 
 type OriginType = 'UPLOAD' | 'CHAT' | 'BULK';
@@ -125,7 +125,7 @@ export async function ingest({
   });
 
   const headBuffer = await magicBytesPromise;
-  let detectedMime = declaredMime;
+  let detectedMime = 'application/octet-stream';
   
   if (headBuffer.length > 0) {
     const typeInfo = await fileTypeFromBuffer(headBuffer);
@@ -142,6 +142,10 @@ export async function ingest({
     if (!headBuffer.includes(0x00)) {
       detectedMime = declaredMime; // assume text if no null bytes
     }
+  }
+
+  if (detectedMime !== declaredMime) {
+    throw AppError.badRequest(400, `Type spoofing detected: declared ${declaredMime}, but detected ${detectedMime}`);
   }
 
   const ext = extname(fileName).toLowerCase();

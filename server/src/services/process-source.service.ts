@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from 'crypto';
-import { downloadFromR2 } from '../lib/r2.js';
+import { downloadAsBuffer } from '../storage/object-store.js';
 import { rawChunk } from '../parsers/index.js';
 import {
   batchCreateNarrativeEmbeddings,
@@ -33,7 +33,7 @@ export interface ChunkSourceInput {
 export async function chunkSourceFile(
   input: ChunkSourceInput,
 ): Promise<ParsedChunk[]> {
-  const buffer = await downloadFromR2(input.r2ObjectKey);
+  const buffer = await downloadAsBuffer(input.r2ObjectKey);
 
   return rawChunk({
     buffer,

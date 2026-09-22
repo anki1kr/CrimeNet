@@ -32,8 +32,8 @@ mock.module('../lib/db.js', () => ({
   }
 }));
 
-mock.module('../lib/r2.js', () => ({
-  downloadFromR2: async () => Buffer.from('fake-image-bytes')
+mock.module('../storage/object-store.js', () => ({
+  downloadAsBuffer: async () => Buffer.from('fake-image-bytes')
 }));
 
 mock.module('../inngest/client.js', () => ({
