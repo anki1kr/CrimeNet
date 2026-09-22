@@ -137,3 +137,44 @@ export async function verifyEvidence(req: Request, res: Response): Promise<void>
 
   AppResponse.ok(res, 'Verification triggered (placeholder)', { verified: true, originalHash: evidence.sha256Hash });
 }
+
+export async function reprocessEvidence(req: Request, res: Response): Promise<void> {
+  const id = req.params.id as string;
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id }
+  });
+
+  if (!evidence) throw AppError.notFound(404, 'Evidence not found');
+
+  // We re-queue it by inserting into outbox
+  await prisma.outboxEvent.create({
+    data: {
+      topic: 'evidence.received',
+      payload: {
+        evidenceFileId: evidence.id,
+        caseId: evidence.caseId,
+        storageKey: evidence.storageKey,
+        mimeType: evidence.detectedMimeType,
+        fileName: evidence.originalFileName,
+        origin: evidence.origin
+      }
+    }
+  });
+
+  await prisma.evidenceFile.update({
+    where: { id },
+    data: { processingStatus: 'QUEUED' }
+  });
+
+  AppResponse.accepted(res, 'Evidence queued for reprocessing', { evidenceId: id });
+}
+
+export async function getEvidenceTimeline(req: Request, res: Response): Promise<void> {
+  const id = req.params.id as string;
+  const timeline = await prisma.evidenceStageLog.findMany({
+    where: { evidenceFileId: id },
+    orderBy: { startedAt: 'asc' }
+  });
+
+  AppResponse.ok(res, 'Evidence timeline retrieved', { timeline });
+}

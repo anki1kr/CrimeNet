@@ -1,0 +1,35 @@
+import { runStage } from '../steps/run-stage.js';
+import { anchorOriginalStep } from '../steps/anchor-original.step.js';
+import { chunkAndPersistStep } from '../steps/chunk-and-persist.step.js';
+import { extractEntitiesStep } from '../steps/extract-entities.step.js';
+import { embedAndIndexStep } from '../steps/embed-index.step.js';
+import { linkEntitiesStep } from '../steps/link-entities.step.js';
+
+export async function documentPipeline({ event, step }: any) {
+  const { evidenceFileId, caseId, storageKey, mimeType, fileName } = event.data;
+
+  // 1. Anchor Original in Ledger
+  await runStage(step, 'ANCHOR_ORIGINAL', evidenceFileId, async () => {
+    await anchorOriginalStep({ evidenceFileId });
+  });
+
+  // 2. Chunk and Persist to Postgres
+  await runStage(step, 'PERSIST_CHUNKS', evidenceFileId, async () => {
+    await chunkAndPersistStep({ evidenceFileId, caseId, storageKey, fileName, mimeType });
+  });
+
+  // 3. NLP Analysis & Extraction
+  await runStage(step, 'ANALYZE', evidenceFileId, async () => {
+    await extractEntitiesStep({ evidenceFileId });
+  });
+
+  // 4. Entity Linking / Resolution
+  await runStage(step, 'LINK_ENTITIES', evidenceFileId, async () => {
+    await linkEntitiesStep({ evidenceFileId, caseId });
+  });
+
+  // 5. Embed and Index (Pinecone)
+  await runStage(step, 'EMBED_INDEX', evidenceFileId, async () => {
+    await embedAndIndexStep({ evidenceFileId, caseId });
+  });
+}

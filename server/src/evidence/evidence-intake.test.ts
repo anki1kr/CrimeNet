@@ -82,18 +82,17 @@ describe('Evidence Intake Service', () => {
 
   it('processes a generated 20MB stream without flat memory buffering', async () => {
     // Generate a stream of 2MB to avoid timeouts but prove streaming
+    let bytesRead = 0;
     const stream = new Readable({
       read(size) {
-        if (this.bytesRead >= 2 * 1024 * 1024) {
+        if (bytesRead >= 2 * 1024 * 1024) {
           this.push(null);
         } else {
           this.push(Buffer.alloc(Math.min(size, 65536), 'A'));
-          this.bytesRead = (this.bytesRead || 0) + size;
+          bytesRead += size;
         }
       }
     });
-    (stream as any).bytesRead = 0;
-
     let success = false;
     try {
       await ingest({
