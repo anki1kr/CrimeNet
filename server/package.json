@@ -33,15 +33,15 @@
     "@opentelemetry/resources": "^2.11.0",
     "@opentelemetry/sdk-node": "^0.222.0",
     "@opentelemetry/semantic-conventions": "^1.43.0",
-    "@pinecone-database/pinecone": "^9.0.0",
-    "@prisma/adapter-pg": "^7.10.0",
-    "@prisma/client": "^7.10.0",
+    "@pinecone-database/pinecone": "9.0.0",
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
     "@types/archiver": "^8.0.0",
     "@types/busboy": "^1.5.4",
     "@types/pdfkit": "^0.17.6",
     "@types/qrcode": "^1.5.6",
     "archiver": "^8.0.0",
-    "better-auth": "^1.7.2",
+    "better-auth": "1.7.2",
     "busboy": "^1.6.0",
     "chardet": "^2.2.0",
     "cloudinary": "^2.11.0",
@@ -88,6 +88,7 @@
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "graph:constraints": "bun src/graph/schema/apply-constraints.ts",
-    "graph:rebuild": "bun scripts/graph-rebuild.ts"
+    "graph:rebuild": "bun scripts/graph-rebuild.ts",
+    "bootstrap:admin": "bun scripts/bootstrap-admin.ts"
   }
 }

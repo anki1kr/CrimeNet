@@ -10,6 +10,18 @@ import { logger } from './utils/logger.js';
 
 import { z } from 'zod';
 import 'dotenv/config';
+import * as fs from 'fs';
+
+const rawEnv = { ...process.env };
+for (const key of Object.keys(rawEnv)) {
+  if (key.endsWith('_FILE') && rawEnv[key]) {
+    try {
+      rawEnv[key.replace('_FILE', '')] = fs.readFileSync(rawEnv[key]!, 'utf8').trim();
+    } catch (err) {
+      console.warn(`Failed to read secret from ${rawEnv[key]}`);
+    }
+  }
+}
 
 export const stringbool = () => z.enum(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']).transform(val => ['true', '1', 'yes', 'on'].includes(val.toLowerCase())).or(z.boolean());
 
@@ -202,7 +214,7 @@ export const envSchema = z.object({
 });
 
 // Parse once — throws a ZodError with a clear message if validation fails.
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema.safeParse(rawEnv);
 
 if (!parsed.success) {
   logger.error('❌ Invalid environment variables:');

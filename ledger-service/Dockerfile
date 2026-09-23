@@ -1,11 +1,16 @@
-FROM oven/bun:1-alpine as builder
+FROM node:20-alpine AS builder
 WORKDIR /app
-COPY package.json bun.lockb* ./
-RUN bun install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
+RUN npm run build
 
-FROM oven/bun:1-alpine
+FROM node:20-alpine AS runner
 WORKDIR /app
-COPY --from=builder /app /app
-EXPOSE 3002
-CMD ["bun", "run", "index.ts"]
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+USER node
+ENV NODE_ENV=production
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["node", "dist/index.js", "--healthcheck"]
+CMD ["node", "dist/index.js"]

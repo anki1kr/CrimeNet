@@ -1,0 +1,190 @@
+version: "3.8"
+
+networks:
+  frontend:
+    internal: true
+  backend:
+    internal: true
+  data:
+    internal: true
+  proxy:
+    internal: false
+
+services:
+  # ======== Reverse Proxy (Exposes 443 only) ========
+  traefik:
+    image: traefik:v3.0
+    command:
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.websecure.address=:443"
+      # TLS and HSTS configs
+      - "--entrypoints.websecure.http.tls=true"
+      - "--entrypoints.websecure.http.tls.minVersion=VersionTLS12"
+      - "--entrypoints.websecure.http.middlewares=hsts@file,limit@file"
+    ports:
+      - "443:443"
+    networks:
+      - proxy
+      - frontend
+      - backend
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik-dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+    restart: unless-stopped
+
+  # ======== Client (Next.js) ========
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    networks:
+      - frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=https://api.crimenet.local
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.client.rule=Host(`crimenet.local`)"
+      - "traefik.http.routers.client.entrypoints=websecure"
+      - "traefik.http.routers.client.tls=true"
+    restart: on-failure:3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # ======== Server (Bun/Express) ========
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    networks:
+      - frontend
+      - backend
+      - data
+    secrets:
+      - db_password
+      - internal_service_key
+    environment:
+      # Use files for secrets
+      - DATABASE_URL_FILE=/run/secrets/db_password
+      - INTERNAL_SERVICE_KEY_FILE=/run/secrets/internal_service_key
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`api.crimenet.local`)"
+      - "traefik.http.routers.api.entrypoints=websecure"
+      - "traefik.http.routers.api.tls=true"
+    restart: on-failure:3
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # ======== Ledger Service ========
+  ledger-service:
+    build:
+      context: ./ledger-service
+      dockerfile: Dockerfile
+    networks:
+      - backend
+    restart: unless-stopped
+
+  # ======== Python Microservices ========
+  ner-service:
+    build:
+      context: ./ner-service
+      dockerfile: Dockerfile
+    networks:
+      - backend
+    restart: unless-stopped
+
+  face-service:
+    build:
+      context: ./face-recognition-service
+      dockerfile: Dockerfile
+    networks:
+      - backend
+    restart: unless-stopped
+
+  doc-service:
+    build:
+      context: ./document-analysis-service
+      dockerfile: Dockerfile
+    networks:
+      - backend
+    restart: unless-stopped
+
+  # ======== Data Layer ========
+  postgres:
+    image: pgvector/pgvector:pg15
+    networks:
+      - data
+    environment:
+      - POSTGRES_USER=root
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+      - POSTGRES_DB=crimenet
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-db-users.sql:/docker-entrypoint-initdb.d/init-db-users.sql:ro
+    secrets:
+      - db_password
+    restart: always
+
+  neo4j:
+    image: neo4j:5-community
+    networks:
+      - data
+    environment:
+      - NEO4J_AUTH=neo4j/password
+    volumes:
+      - neo4jdata:/data
+    restart: always
+
+  minio:
+    image: minio/minio
+    command: server /data
+    networks:
+      - data
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - miniodata:/data
+    restart: always
+
+  clamav:
+    image: clamav/clamav
+    networks:
+      - backend
+    restart: always
+
+  chrony:
+    image: cturra/ntp
+    networks:
+      - backend
+    environment:
+      - NTP_SERVERS=time.nplindia.org
+    restart: always
+    
+  inngest:
+    image: inngest/inngest
+    networks:
+      - backend
+      - data
+    command: ["inngest", "start"]
+    environment:
+      - INNGEST_EVENT_KEY=local
+      - INNGEST_SIGNING_KEY=local
+    restart: always
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  internal_service_key:
+    file: ./secrets/internal_service_key.txt
+
+volumes:
+  pgdata:
+  neo4jdata:
+  miniodata:

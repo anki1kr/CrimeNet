@@ -1,8 +1,6 @@
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
-import { Resource } from '@opentelemetry/resources';
-import { SEMRESATTRS_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import { trace, context, propagation } from '@opentelemetry/api';
 import promClient from 'prom-client';
 import type { Request, Response, NextFunction } from 'express';
@@ -76,9 +74,6 @@ export const metrics = {
 Object.values(metrics).forEach(metric => register.registerMetric(metric));
 
 export const telemetrySdk = new NodeSDK({
-  resource: new Resource({
-    [SEMRESATTRS_SERVICE_NAME]: 'crimenet-server',
-  }),
   instrumentations: [
     new HttpInstrumentation(),
     new ExpressInstrumentation(),

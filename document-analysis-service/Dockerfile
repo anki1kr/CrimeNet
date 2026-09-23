@@ -1,32 +1,15 @@
-FROM python:3.11-slim
-
-RUN useradd -m -s /bin/bash appuser
-
+FROM python:3.11-slim AS builder
 WORKDIR /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    tesseract-ocr \
-    tesseract-ocr-eng \
-    tesseract-ocr-hin \
-    tesseract-ocr-guj \
-    tesseract-ocr-mar \
-    ocrmypdf \
-    ghostscript \
-    qpdf \
-    libreoffice \
-    libcairo2 \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+FROM python:3.11-slim AS runner
+WORKDIR /app
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
 COPY . .
-
-RUN chown -R appuser:appuser /app
-USER appuser
-
-EXPOSE 8000
-
+# Add weights here if necessary (placeholder)
+USER 1001:1001
+ENV PYTHONUNBUFFERED=1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

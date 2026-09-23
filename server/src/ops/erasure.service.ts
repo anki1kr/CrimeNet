@@ -113,10 +113,12 @@ export async function executeErasure(requestId: string) {
       await tx.evidenceFile.updateMany({
         where: { caseId },
         data: {
-          originalName: '[ERASED]',
-          mimeType: 'application/octet-stream',
+          originalFileName: '[ERASED]',
+          declaredMimeType: 'application/octet-stream',
+          detectedMimeType: 'application/octet-stream',
           storageKey: `erased-${certHash}`,
-          hash: certHash
+          sha256Hash: certHash,
+          sha512Hash: certHash
         }
       });
 

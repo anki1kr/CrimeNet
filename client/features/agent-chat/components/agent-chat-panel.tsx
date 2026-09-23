@@ -127,10 +127,10 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
                     })}
                   </div>
 
-                  {msg.ambiguousNames?.length > 0 && (
+                  {(msg.ambiguousNames?.length ?? 0) > 0 && (
                     <div className="flex gap-1 mt-1 flex-wrap">
                       <span className="text-[10px] text-muted-foreground mr-1">Clarify:</span>
-                      {msg.ambiguousNames.map((name: string, i: number) => (
+                      {msg.ambiguousNames!.map((name: string, i: number) => (
                         <Badge key={i} variant="secondary" className="text-[10px] cursor-pointer hover:bg-muted-foreground/20">{name}</Badge>
                       ))}
                     </div>

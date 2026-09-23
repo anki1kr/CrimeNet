@@ -17,12 +17,12 @@ erasureRouter.post('/request', requireAuth, requireStepUpMfa, requirePermission(
 
 // 2. Approve erasure
 erasureRouter.post('/:id/approve', requireAuth, requireStepUpMfa, requirePermission('system', 'config'), asyncHandler(async (req, res) => {
-  const result = await approveErasure(req.params.id, req.session!.user.id, req.session!.user.role);
+  const result = await approveErasure(String(req.params.id), req.session!.user.id, req.session!.user.role as string);
   return AppResponse.ok(res, 'Erasure approved', result);
 }));
 
 // 3. Execute erasure
 erasureRouter.post('/:id/execute', requireAuth, requireStepUpMfa, requirePermission('system', 'config'), asyncHandler(async (req, res) => {
-  const result = await executeErasure(req.params.id);
+  const result = await executeErasure(String(req.params.id));
   return AppResponse.ok(res, 'Erasure executed', result);
 }));

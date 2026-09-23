@@ -1,7 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { useCan } from './use-can';
-import { vi } from 'vitest';
 
 vi.mock('@/lib/api/client', () => ({
   apiClient: {
