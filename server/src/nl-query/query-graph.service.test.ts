@@ -15,7 +15,11 @@ process.env.GATEWAY_SECRET_TOKEN = 'test';
 
 
 const mockPrisma = {
-  person: { findUnique: mock(() => Promise.resolve(null)) },
+  person: { findUnique: mock(() => Promise.resolve({ caseId: 'CASE_123', fullName: 'Test', aliases: [] })) },
+  caseNarrativeEmbedding: {
+    count: mock(() => Promise.resolve(10)),
+    findMany: mock(() => Promise.resolve([]))
+  },
   evidenceFile: { findUnique: mock(() => Promise.resolve(null)) },
   chatThread: { 
     update: mock(() => Promise.resolve({})),
@@ -27,7 +31,15 @@ const mockPrisma = {
 mock.module('../lib/db.js', () => ({ default: mockPrisma }));
 
 // Mock LLM harness
-const mockRunStructuredLlm = mock(() => Promise.resolve({ intent: 'read', proposal: null }));
+const mockRunStructuredLlm = mock(() => Promise.resolve({ 
+  intent: 'NARRATIVE', 
+  proposal: null, 
+  answer: 'MATCH', 
+  citations: {},
+  grade: 'CORRECT',
+  score: 1.0,
+  correctedAnswer: 'MATCH'
+}));
 const mockRunTextLlm = mock(() => Promise.resolve('MATCH (n) RETURN n'));
 
 mock.module('../lib/llm-harness.js', () => ({
@@ -104,12 +116,12 @@ describe('query-graph write proposal', () => {
     const res = await submitChatQuery('case-1', 'user-1', 'Who is John?', 'thread-read');
 
     expect('pendingApproval' in res).toBeFalse();
-    expect(res.results[0]?.message).toContain('could not be answered by the available tools');
+    expect(res.results[0]?.answer).toContain('MATCH');
   });
 
   it('rejects a proposal referencing a non-existent Person ID before reaching interrupt', async () => {
     mockRunStructuredLlm.mockResolvedValueOnce({
-      intent: 'write',
+      intent: 'WRITE',
       proposal: {
         type: 'LinkPersonToPerson',
         personAId: 'bad-1',
@@ -138,7 +150,7 @@ describe('query-graph write proposal', () => {
 
   it('interrupts for a valid write proposal, and resume with reject aborts', async () => {
     mockRunStructuredLlm.mockResolvedValueOnce({
-      intent: 'write',
+      intent: 'WRITE',
       proposal: {
         type: 'LinkPersonToPerson',
         personAId: 'p-1',
@@ -158,7 +170,7 @@ describe('query-graph write proposal', () => {
 
   it('interrupts for a valid write proposal, and resume with approve calls executeWrite', async () => {
     mockRunStructuredLlm.mockResolvedValueOnce({
-      intent: 'write',
+      intent: 'WRITE',
       proposal: {
         type: 'LinkPersonToEvidence',
         personId: 'p-1',
@@ -190,7 +202,7 @@ describe('query-graph write proposal', () => {
   it('thread ownership: only the submitter can resume', async () => {
     // 1. Submit as user-owner
     mockRunStructuredLlm.mockResolvedValueOnce({
-      intent: 'write',
+      intent: 'WRITE',
       proposal: {
         type: 'LinkPersonToPerson',
         personAId: 'p-1',
@@ -216,7 +228,7 @@ describe('query-graph write proposal', () => {
   it('approval survives process restart (persist checkpoint, re-read, resume)', async () => {
     // 1. Submit — stores checkpoint in DB via real PrismaCheckpointer
     mockRunStructuredLlm.mockResolvedValueOnce({
-      intent: 'write',
+      intent: 'WRITE',
       proposal: {
         type: 'LinkPersonToPerson',
         personAId: 'p-1',

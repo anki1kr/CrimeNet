@@ -71,6 +71,7 @@
     "test": "bun test --isolate --preload ./test/setup.ts",
     "typecheck": "tsc --noEmit",
     "check:size": "bun scripts/check-file-size.ts",
+    "eval:rag": "bun test ./scripts/eval-rag.ts",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
     "graph:constraints": "bun src/graph/schema/apply-constraints.ts",

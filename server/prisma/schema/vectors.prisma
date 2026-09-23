@@ -42,6 +42,7 @@ model CaseNarrativeEmbedding {
 
   // Vector specific tracking
   chunkIndex         Int
+  parentChunkId      String?
   page               Int?
   contentHash        String
   embeddingModel     String

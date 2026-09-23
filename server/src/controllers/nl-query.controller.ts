@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { logAuditAction } from '../audit/audit.service.js';
-import { executeNlQuery } from '../nl-query/cypher-generator.service.js';
 import { executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../nl-query/query-graph.service.js';
 import busboy from 'busboy';
 import { ingest } from '../evidence/evidence-intake.service.js';
@@ -19,10 +18,10 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
   if (agentic) {
     result = await executeAgenticNlQuery(caseId, userId || 'system', question);
   } else {
-    result = await executeNlQuery(caseId, question, !!crossCase);
+    result = await executeAgenticNlQuery(caseId, userId || 'system', question); // Force agentic for now
   }
 
-  const metadata: Record<string, any> = { question, cypher: result.cypher };
+  const metadata: Record<string, any> = { question, cypher: (result as any).cypher };
   if ('ragGrade' in result) {
     const agenticResult = result as any;
     metadata.ragGrade = agenticResult.ragGrade;
@@ -98,7 +97,7 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
   const sessionUser = (req as any).session?.user;
   if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
 
-  const { agenticNlQueryApp } = await import('../nl-query/graph/workflow.js');
+  const { agenticNlQueryApp } = await import('../nl-query/query-graph.service.js');
   const snapshot = await agenticNlQueryApp.getState({ configurable: { thread_id: threadId } });
   const threadState = snapshot.values as any;
 

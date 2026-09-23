@@ -1,8 +1,6 @@
 import { Annotation } from '@langchain/langgraph';
 import { z } from 'zod';
-import type { SemanticSearchResult } from '../../vector-search/narrative-vector.service.js';
-import type { NlQueryResponse } from '../cypher-generator.service.js';
-
+import type { RetrievedChunk } from './retriever.js';
 export type WriteProposal = 
   | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
   | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'CO_OCCURRED_WITH'; reasoning: string }
@@ -39,34 +37,36 @@ export const WriteProposalSchema = z.union([
     reasoning: z.string().min(1, 'Reasoning is required')
   })
 ]);
-
-export const QueryGraphAnnotation = Annotation.Root({
+export const RagGraphAnnotation = Annotation.Root({
   caseId: Annotation<string>(),
   userId: Annotation<string>(),
   question: Annotation<string>(),
   recentMessages: Annotation<{ role: 'user' | 'assistant'; content: string }[]>(),
   longTermMemories: Annotation<string[]>(),
-  ragContext: Annotation<SemanticSearchResult[]>(),
+  
+  // Analyzer output
+  intent: Annotation<'LOOKUP' | 'NARRATIVE' | 'GRAPH' | 'HYBRID' | 'WRITE' | 'SMALLTALK' | null>(),
+  standaloneQuestion: Annotation<string | null>(),
+  extractedEntities: Annotation<Record<string, unknown>[]>(),
+  
+  // Retrieval output
+  ragContext: Annotation<RetrievedChunk[]>(),
+  graphFacts: Annotation<string[]>(),
+  hypotheticalDocument: Annotation<string | null>(),
+  smallCaseMode: Annotation<boolean>(),
+  
+  // CRAG output
   ragGrade: Annotation<'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null>(),
   ragContextUsed: Annotation<boolean>(),
-  hypotheticalDocument: Annotation<string | null>(),
-  clarificationNeeded: Annotation<string | null>(),
-  cypherParams: Annotation<Record<string, unknown> | null>(),
-  cypher: Annotation<string | null>(),
-  cypherError: Annotation<string | null>(),
-  cypherAttempts: Annotation<number>(),
+  correctionRounds: Annotation<number>(),
+  
+  // Final output
   results: Annotation<Record<string, unknown>[]>(),
-  intent: Annotation<'read' | 'write' | null>(),
-  proposal: Annotation<WriteProposal | null>(),
+  groundednessScore: Annotation<number | null>(),
+  
+  // Legacy write outputs
+  writeProposal: Annotation<WriteProposal | null>(),
   proposalStatus: Annotation<'pending' | 'approved' | 'rejected' | null>(),
-  attachment: Annotation<{ evidenceFileId: string; r2ObjectKey: string; mimeType: string } | null>(),
 });
 
-export type QueryGraphState = typeof QueryGraphAnnotation.State;
-
-export interface AgenticNlQueryResponse extends NlQueryResponse {
-  ragGrade: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null;
-  ragContextUsed: boolean;
-  cypherAttempts: number;
-  hypotheticalDocument: string | null;
-}
+export type RagGraphState = typeof RagGraphAnnotation.State;

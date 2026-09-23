@@ -1,2 +1,4 @@
-export * from './graph/workflow.js';
-export * from './graph/state.js';
+export * from '../rag/workflow.js';
+export * from '../rag/state.js';
+export { agenticRagApp as agenticNlQueryApp } from '../rag/workflow.js';
+export * from '../rag/state.js';

@@ -117,7 +117,8 @@ export const envSchema = z.object({
   // ── LLM Harness (nl-query agentic pipeline) ─────────────────────
   LLM_MAX_RETRIES: z.string().optional().default('2').transform((v) => parseInt(v, 10)).pipe(z.number().int().min(0).max(5)),
   LLM_TIMEOUT_MS: z.string().optional().default('20000').transform((v) => parseInt(v, 10)).pipe(z.number().int().min(1000)),
-  RAG_PIPELINE_MODE: z.enum(['legacy', 'agentic']).optional().default('legacy'),
+  RAG_PIPELINE_MODE: z.enum(['legacy', 'agentic']).default('agentic'),
+  RAG_LONGCONTEXT_TOKENS: z.string().optional().default('100000'),
 
   // ── mem0 (conversational memory for nl-query) ───────────────────
   MEM0_API_KEY: z.string().min(1, 'MEM0_API_KEY is required'),
