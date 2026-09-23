@@ -6,14 +6,12 @@ import prisma from '../lib/db.js';
 import { inngest } from '../inngest/client.js';
 import {
   detectTransactionAnomalies,
-  detectCallBursts,
 } from '../graph/anomaly/anomaly-detection.service.js';
 import {
   explainCentrality,
   explainCommunity,
   explainLinkPrediction,
   explainTransactionAnomaly,
-  explainCallBurstAnomaly,
 } from '../explainability/graph-explainer.service.js';
 
 // ── Analytics Polling Helper ──────────────────────────────────────────────────
@@ -121,15 +119,13 @@ export async function getAnomalies(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const [rawTxnAnomalies, rawCallBursts] = await Promise.all([
+  const [rawTxnAnomalies] = await Promise.all([
     detectTransactionAnomalies(caseId),
-    detectCallBursts(caseId),
   ]);
 
   const transactionAnomalies = rawTxnAnomalies.map(explainTransactionAnomaly);
-  const callBursts = rawCallBursts.map(explainCallBurstAnomaly);
 
-  AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies, callBursts });
+  AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies });
 }
 
 // ── Edges ────────────────────────────────────────────────────────────────────

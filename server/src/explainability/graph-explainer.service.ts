@@ -1,7 +1,7 @@
 import type { CentralityResult } from '../graph/analytics/centrality.service.js';
 import type { CommunityMember } from '../graph/analytics/community.service.js';
 import type { LinkPrediction } from '../graph/analytics/link-prediction.service.js';
-import type { TransactionAnomaly, CallBurstAnomaly } from '../graph/anomaly/anomaly-detection.service.js';
+import type { TransactionAnomaly } from '../graph/anomaly/anomaly-detection.service.js';
 
 export interface Explained<T> {
   data: T;
@@ -78,13 +78,4 @@ export function explainTransactionAnomaly(result: TransactionAnomaly): Explained
   };
 }
 
-/**
- * Generates human-readable explanations for call burst anomalies.
- */
-export function explainCallBurstAnomaly(result: CallBurstAnomaly): Explained<CallBurstAnomaly> {
-  const hours = ((result.windowEnd.getTime() - result.windowStart.getTime()) / (1000 * 60 * 60)).toFixed(1);
-  return {
-    data: result,
-    explanation: `Anomalous burst of ${result.callCount} calls over a ${hours}-hour window (avg ${result.callsPerHour.toFixed(1)} calls/hr).`,
-  };
-}
+

@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from 'bun:test';
-import { detectTransactionAnomalies, detectCallBursts } from './anomaly-detection.service.js';
+import { detectTransactionAnomalies } from './anomaly-detection.service.js';
 import prisma from '../../lib/db.js';
 
 // Mock the Prisma DB module
@@ -64,31 +64,5 @@ describe('Anomaly Detection', () => {
         });
     });
 
-    describe('detectCallBursts', () => {
-        it('identifies call burst within window', async () => {
-            const phone = { number: '555-1234' };
-            // 5 calls within 1 hour threshold (e.g. 5 calls in 30 mins)
-            const calls = [
-                { id: '1', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T10:00:00Z') },
-                { id: '2', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T10:05:00Z') },
-                { id: '3', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T10:10:00Z') },
-                { id: '4', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T10:15:00Z') },
-                { id: '5', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T10:20:00Z') },
-                // A later call outside the burst
-                { id: '6', callerPhoneId: 'p1', callerPhone: phone, occurredAt: new Date('2025-01-01T12:00:00Z') },
-            ];
-            (prisma.callRecord.findMany as any).mockResolvedValue(calls);
-
-            const result = await detectCallBursts('case-1', 1, 5); // 1 hour window, 5 threshold
-            expect(result.length).toBe(1);
-            expect(result[0]!.callCount).toBe(5);
-            expect(result[0]!.phoneId).toBe('p1');
-        });
-        
-        it('returns empty array if no calls', async () => {
-            (prisma.callRecord.findMany as any).mockResolvedValue([]);
-            const result = await detectCallBursts('case-1');
-            expect(result).toEqual([]);
-        });
-    });
 });
+
