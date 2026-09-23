@@ -194,6 +194,16 @@ export const envSchema = z.object({
   // ── Operations & Retention ──────────────────────────────────────────────────
   RETENTION_DRY_RUN: stringbool().default(true),
   AUDIT_RETENTION_DAYS: z.string().default('180'),
+
+  // ── X1 Need-to-Know Engine ────────────────────────────────────────────────
+  BLIND_HIT_INCLUDE_RESTRICTED: stringbool().default(false),
+  CROSS_SCOPE_DAILY_BUDGET: z.string().optional().default('50').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1).max(500)),
+  ACCESS_VIEW_DEFAULT_HOURS: z.string().optional().default('72').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1)),
+  ACCESS_DOWNLOAD_DEFAULT_HOURS: z.string().optional().default('24').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1)),
+  SLA_URGENT_MINUTES: z.string().optional().default('10').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1)),
+  SLA_ROUTINE_MINUTES: z.string().optional().default('60').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1)),
+  EXCLUDE_REQUESTER_CHAIN: stringbool().default(true),
+  AUTO_APPROVE_SAME_DISTRICT_VIEW: stringbool().default(true),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

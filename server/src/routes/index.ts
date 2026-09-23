@@ -35,7 +35,6 @@ import { semanticSearchRouter } from './semantic-search.routes.js';
 import { caseExportRouter } from './case-export.routes.js';
 import { auditRouter } from './audit.routes.js';
 import { ledgerRouter } from './ledger.routes.js';
-import { crossCaseSearchRouter } from './cross-case-search.routes.js';
 import { warrantRouter } from './warrant.routes.js';
 import { memoryRouter } from './memory.routes.js';
 import { preferencesRouter } from './preferences.routes.js';
@@ -44,6 +43,7 @@ import { offenceRouter } from './offence.routes.js';
 import { meRouter } from './me.routes.js';
 
 import { erasureRouter } from './erasure.routes.js';
+import { accessRouter, inquiryRouter, crossScopeSearchRouter2 } from './access.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -66,7 +66,6 @@ export function registerRoutes(app: Express): void {
   app.use('/api/map', mapRouter);
   app.use('/api/nl-query', nlQueryRouter);
   app.use('/api/semantic-search', semanticSearchRouter);
-  app.use('/api/cross-case-search', crossCaseSearchRouter);
   app.use('/api/audit', auditRouter);
   app.use('/api/ledger', ledgerRouter);
   app.use('/api/warrants', warrantRouter);
@@ -76,4 +75,8 @@ export function registerRoutes(app: Express): void {
   app.use('/api', memoryRouter);
   app.use('/api', preferencesRouter);
   app.use('/api/me', meRouter);
+  // X1 Need-to-Know routes
+  app.use('/api/inquiries', inquiryRouter);
+  app.use('/api/search', crossScopeSearchRouter2);
+  app.use('/api/access-requests', accessRouter);
 }

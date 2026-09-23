@@ -2,12 +2,13 @@
 // ORG STRUCTURE
 // ============================================================================
 model PoliceStation {
-  id        String   @id @default(cuid())
-  name      String
-  code      String   @unique
-  district  String
-  state     String
-  createdAt DateTime @default(now())
+  id                 String   @id @default(cuid())
+  name               String
+  code               String   @unique
+  district           String
+  state              String
+  dutyOfficerContact String?  // Phone/email for duty desk (X1 urgent notifications)
+  createdAt          DateTime @default(now())
 
   users          User[]
   invitedUsers   InvitedUser[]

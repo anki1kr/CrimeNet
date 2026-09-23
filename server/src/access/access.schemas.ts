@@ -1,0 +1,49 @@
+/**
+ * X1 Need-to-Know Engine — Zod schemas.
+ * All request/response body shapes live here.
+ */
+import { z } from 'zod';
+
+export const PurposeCodeEnum = z.enum([
+  'ACTIVE_INVESTIGATION',
+  'INTELLIGENCE_GATHERING',
+  'COURT_PROCEEDINGS',
+  'INTER_AGENCY_SHARING',
+  'SUPERVISORY_REVIEW',
+  'AUDIT',
+]);
+
+export const UrgencyEnum = z.enum(['ROUTINE', 'URGENT']);
+export const AccessLevelEnum = z.enum(['VIEW', 'DOWNLOAD']);
+export const AccessItemDecisionEnum = z.enum(['APPROVED', 'APPROVED_AS_VIEW', 'DENIED', 'INFO_REQUESTED']);
+
+export const createInquirySchema = z.object({
+  reason: z.string().min(10).max(500),
+  supervisorId: z.string().cuid().optional(),
+  daysValid: z.number().int().min(1).max(7).default(3),
+});
+
+export const crossScopeSearchSchema = z.object({
+  query: z.string().min(2).max(500),
+  purposeCode: PurposeCodeEnum,
+  linkedCaseId: z.string().cuid(),  // requester's own assigned case
+  inquiryId: z.string().cuid().optional(), // optional PI session
+});
+
+export const requestItemSchema = z.object({
+  evidenceFileId: z.string().cuid(),
+  requestedLevel: AccessLevelEnum,
+});
+
+export const createAccessRequestSchema = z.object({
+  linkedCaseId: z.string().cuid(),
+  purposeCode: PurposeCodeEnum,
+  justification: z.string().min(20).max(2000),
+  urgency: UrgencyEnum.default('ROUTINE'),
+  items: z.array(requestItemSchema).min(1).max(20),
+});
+
+export const decideItemSchema = z.object({
+  decision: AccessItemDecisionEnum,
+  reason: z.string().max(1000).optional(),
+});

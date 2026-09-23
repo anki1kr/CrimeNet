@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RBAC Permission Matrix — resource x action x role.
  *
  * Key design rules (P04):
@@ -28,6 +28,10 @@ export const POLICY_MATRIX: PolicyMatrix = {
     caseExport:       { write: { scope: 'assignment' } },
     // Cross-case search — INSPECTORs are the primary users of this feature
     crossCaseSearch:  { read: { scope: 'assignment' } },
+    // X1 Need-to-Know
+    accessRequest:    { read: { scope: 'assignment' }, write: { scope: 'assignment' } },
+    accessGrant:      { read: { scope: 'assignment' } },
+    inquiry:          { write: { scope: 'assignment' } },
   },
 
   SUPERVISOR: {
@@ -48,6 +52,10 @@ export const POLICY_MATRIX: PolicyMatrix = {
     auditLog:         { read: { scope: 'station' } },
     crossCaseSearch:  { read: { scope: 'station' } },
     policeStation:    { manage: { scope: 'station' } },
+    // X1 Need-to-Know
+    accessRequest:    { read: { scope: 'station' }, write: { scope: 'station' } },
+    accessGrant:      { read: { scope: 'station' }, write: { scope: 'station' } },
+    inquiry:          { write: { scope: 'station' } },
   },
 
   ANALYST: {

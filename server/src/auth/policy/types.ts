@@ -37,7 +37,10 @@ export type Resource =
   | 'cdr'
   | 'crossCaseSearch'
   | 'money'    // money-trail tracer (P22-A)
-  | 'offence'; // offence catalogue (P22-D)
+  | 'offence'  // offence catalogue (P22-D)
+  | 'accessRequest'  // X1 access request management
+  | 'accessGrant'    // X1 grant management
+  | 'inquiry';       // X1 preliminary inquiry
 
 // Actions
 export type Action =

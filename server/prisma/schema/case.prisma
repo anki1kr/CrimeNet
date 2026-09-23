@@ -54,6 +54,9 @@ model Case {
   graphVersion               Int                         @default(0)
   faceClusters               FaceCluster[]
   offenceSections            OffenceSectionOnCase[]
+  // X1 Need-to-Know back-relations
+  linkedAccessRequests       AccessRequest[]  @relation("LinkedAccessCase")
+  caseAccessGrants           AccessGrant[]    @relation("CaseAccessGrant")
 
   @@unique([policeStationId, firNumber, firYear])
   @@index([policeStationId])

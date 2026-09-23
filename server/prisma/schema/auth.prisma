@@ -116,6 +116,14 @@ model User {
   warrantRevocations  WarrantRequest[]            @relation("WarrantRevoker")
   personMerges        PersonMerge[]
   unmaskLogs          PersonUnmaskLog[]
+  // X1 Need-to-Know relations
+  accessRequests      AccessRequest[]        @relation("AccessRequester")
+  accessGrants        AccessGrant[]          @relation("AccessGrantee")
+  revokedGrants       AccessGrant[]          @relation("GrantRevoker")
+  approvalSteps       ApprovalStep[]         @relation("ApprovalStepApprover")
+  itemDecisions       AccessRequestItem[]    @relation("ItemDecider")
+  preliminaryInquiries PreliminaryInquiry[]
+  supervisedInquiries PreliminaryInquiry[]   @relation("InquirySupervisor")
 
   @@map("user")
 }

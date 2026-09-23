@@ -1,0 +1,173 @@
+/**
+ * X1 Access Grant Service — THE enforcement function.
+ *
+ * resolveEvidenceAccess(user, evidenceId, level) is called by every
+ * evidence endpoint (download, preview, details) before serving data.
+ * It returns a grant record or throws 403.
+ *
+ * buildEvidenceScope(user) returns a Prisma where-clause that limits
+ * queries to evidence the user is entitled to see.
+ */
+import prisma from '../lib/db.js';
+import { AppError } from '../types/app-error.js';
+import { env } from '../env.js';
+import { logAuditAction } from '../audit/audit.service.js';
+import type { CaseUser } from '../auth/case-access.service.js';
+import { resolveCaseAccess } from '../auth/case-access.service.js';
+
+export type AccessLevel = 'VIEW' | 'DOWNLOAD';
+
+export interface EvidenceAccessResult {
+  allowed: boolean;
+  via: 'case-assignment' | 'access-grant' | 'break-glass' | 'denied';
+  grantId?: string;
+}
+
+/**
+ * Core enforcement function. Called on every evidence read.
+ * Throws AppError.forbidden(403) when access is denied.
+ */
+export async function resolveEvidenceAccess(
+  user: CaseUser,
+  evidenceFileId: string,
+  level: AccessLevel,
+): Promise<EvidenceAccessResult> {
+  // 1. Fetch the evidence file and its case
+  const file = await prisma.evidenceFile.findUnique({
+    where: { id: evidenceFileId },
+    select: { id: true, caseId: true },
+  });
+  if (!file) throw AppError.notFound(404, 'Evidence not found');
+
+  // 2. Check if user has case-level access (assigned case)
+  const caseAccess = await resolveCaseAccess(user, file.caseId, 'read');
+  if (caseAccess.allowed) {
+    await logAuditAction({
+      userId: user.id,
+      action: level === 'DOWNLOAD' ? 'EVIDENCE_DOWNLOAD' : 'EVIDENCE_VIEW',
+      resourceType: 'evidence',
+      resourceId: evidenceFileId,
+      metadata: { via: 'case-assignment', caseId: file.caseId },
+    });
+    return { allowed: true, via: 'case-assignment' };
+  }
+
+  // 3. Check for an active AccessGrant
+  const grant = await prisma.accessGrant.findFirst({
+    where: {
+      userId: user.id,
+      evidenceFileId,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+      // For DOWNLOAD requests, the grant level must be DOWNLOAD
+      level: level === 'DOWNLOAD' ? 'DOWNLOAD' : { in: ['VIEW', 'DOWNLOAD'] },
+    },
+    orderBy: { expiresAt: 'desc' },
+  });
+
+  if (grant) {
+    // Check usage limits
+    if (level === 'DOWNLOAD' && grant.downloadCount >= grant.maxDownloads) {
+      throw AppError.forbidden(403, 'Download limit exceeded for this grant. Request a new access grant.');
+    }
+    if (level === 'VIEW' && grant.viewCount >= grant.maxViews) {
+      throw AppError.forbidden(403, 'View limit exceeded for this grant.');
+    }
+
+    // Increment the appropriate counter
+    if (level === 'DOWNLOAD') {
+      await prisma.accessGrant.update({ where: { id: grant.id }, data: { downloadCount: { increment: 1 } } });
+    } else {
+      await prisma.accessGrant.update({ where: { id: grant.id }, data: { viewCount: { increment: 1 } } });
+    }
+
+    await logAuditAction({
+      userId: user.id,
+      action: level === 'DOWNLOAD' ? 'EVIDENCE_DOWNLOAD' : 'EVIDENCE_VIEW',
+      resourceType: 'evidence',
+      resourceId: evidenceFileId,
+      metadata: { via: 'access-grant', grantId: grant.id },
+    });
+
+    return { allowed: true, via: 'access-grant', grantId: grant.id };
+  }
+
+  // 4. Denied — log and throw
+  await logAuditAction({
+    userId: user.id,
+    action: 'PERMISSION_DENIED',
+    resourceType: 'evidence',
+    resourceId: evidenceFileId,
+    metadata: { requestedLevel: level, reason: 'no-grant' },
+  });
+
+  throw AppError.forbidden(403,
+    'You do not have access to this evidence. Submit an access request via POST /api/access-requests.'
+  );
+}
+
+/**
+ * Returns a Prisma `where` clause that scopes evidence queries to files
+ * the user is authorized to see (via case assignment OR active grants).
+ * Used in search, RAG, graph, face search to filter results.
+ */
+export async function buildEvidenceScope(user: CaseUser): Promise<Record<string, unknown>> {
+  // Get accessible case IDs (from case-access service logic)
+  const { buildCaseScope } = await import('../auth/case-access.service.js');
+  const caseWhere = await buildCaseScope(user);
+
+  // Get granted evidence IDs
+  const activeGrants = await prisma.accessGrant.findMany({
+    where: {
+      userId: user.id,
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    select: { evidenceFileId: true },
+  });
+  const grantedEvidenceIds = activeGrants
+    .map(g => g.evidenceFileId)
+    .filter((id): id is string => id !== null);
+
+  if (grantedEvidenceIds.length === 0) {
+    // No extra grants — just case scope
+    return { case: caseWhere };
+  }
+
+  return {
+    OR: [
+      { case: caseWhere },
+      { id: { in: grantedEvidenceIds } },
+    ],
+  };
+}
+
+/**
+ * Revoke an access grant. Can be called by:
+ * - The originating case owner
+ * - A SUPERVISOR at the originating station
+ * - An ADMIN
+ */
+export async function revokeGrant(
+  grantId: string,
+  revokedById: string,
+  reason?: string,
+): Promise<void> {
+  const grant = await prisma.accessGrant.findUniqueOrThrow({ where: { id: grantId } });
+  if (grant.revokedAt) {
+    throw AppError.conflict(409, 'Grant is already revoked');
+  }
+
+  await prisma.accessGrant.update({
+    where: { id: grantId },
+    data: { revokedAt: new Date(), revokedById },
+  });
+
+  await logAuditAction({
+    userId: revokedById,
+    action: 'ACCESS_GRANT_REVOKED',
+    resourceType: 'access_grant',
+    resourceId: grantId,
+    metadata: { reason, targetUserId: grant.userId },
+  });
+}

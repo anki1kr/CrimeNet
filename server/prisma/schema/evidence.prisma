@@ -70,6 +70,10 @@ model EvidenceFile {
   extractedEntities  ExtractedEntity[]
   extractedRelations ExtractedRelation[]
 
+  // X1 Need-to-Know back-relations
+  accessRequestItems AccessRequestItem[]
+  accessGrants       AccessGrant[]
+
   @@unique([caseId, sha256Hash])
   @@index([caseId])
   @@map("evidence_file")

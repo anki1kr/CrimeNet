@@ -10,6 +10,8 @@ import { ingest } from '../evidence/evidence-intake.service.js';
 import type { EvidenceSourceType } from '../generated/prisma/enums.js';
 import { getPresignedDownloadUrl } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
+import { resolveEvidenceAccess } from '../access/access-grant.service.js';
+import type { Role } from '../auth/policy/types.js';
 
 export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
@@ -95,6 +97,15 @@ export async function getEvidenceCases(req: Request, res: Response): Promise<voi
 
 export async function getEvidenceDetails(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
+  const sessionUser = req.session?.user as Record<string, unknown>;
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as Role,
+    policeStationId: sessionUser.policeStationId as string | undefined,
+  };
+
+  await resolveEvidenceAccess(user, id, 'VIEW');
+
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id },
     include: { artifacts: true }
@@ -109,22 +120,44 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
 
 export async function downloadEvidence(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
-  const evidence = await prisma.evidenceFile.findUnique({
-    where: { id }
-  });
+  const sessionUser = req.session?.user as Record<string, unknown>;
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as Role,
+    policeStationId: sessionUser.policeStationId as string | undefined,
+  };
 
+  // X1 enforcement: resolveEvidenceAccess throws 403 if access is denied
+  await resolveEvidenceAccess(user, id, 'DOWNLOAD');
+
+  const evidence = await prisma.evidenceFile.findUnique({ where: { id } });
   if (!evidence) {
     throw AppError.notFound(404, 'Evidence not found');
   }
 
   const url = await getPresignedDownloadUrl(evidence.storageKey, 3600);
-  
   AppResponse.ok(res, 'Download URL generated', { url });
 }
 
 export async function previewEvidence(req: Request, res: Response): Promise<void> {
-  // Essentially the same as download for now, UI can render inline
-  await downloadEvidence(req, res);
+  const id = req.params.id as string;
+  const sessionUser = req.session?.user as Record<string, unknown>;
+  const user = {
+    id: sessionUser.id as string,
+    role: sessionUser.role as Role,
+    policeStationId: sessionUser.policeStationId as string | undefined,
+  };
+
+  // X1 enforcement: VIEW level
+  await resolveEvidenceAccess(user, id, 'VIEW');
+
+  const evidence = await prisma.evidenceFile.findUnique({ where: { id } });
+  if (!evidence) {
+    throw AppError.notFound(404, 'Evidence not found');
+  }
+
+  const url = await getPresignedDownloadUrl(evidence.storageKey, 900);
+  AppResponse.ok(res, 'Preview URL generated', { url });
 }
 
 export async function verifyEvidence(req: Request, res: Response): Promise<void> {
