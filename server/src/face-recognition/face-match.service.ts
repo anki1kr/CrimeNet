@@ -1,63 +1,101 @@
 import { searchFacesScoped } from '../vector-search/face-vector.service.js';
 import prisma from '../lib/db.js';
 import type { Role } from '../auth/rbac.policy.js';
-import { classifyConfidence, type ConfidenceTier } from '../entity-resolution/resolution-confidence.js';
-
-/**
- * Threshold boundaries for face-embedding cosine similarity scores.
- * See entity-resolution/resolution-confidence.ts for why these differ from
- * the text-match thresholds in entity-resolution.service.ts.
- */
-const FACE_MATCH_THRESHOLDS = { high: 0.85, medium: 0.65 } as const;
-
-/** Minimum score to surface any face candidate at all — equal to FACE_MATCH_THRESHOLDS.medium. */
-const MATCH_THRESHOLD = FACE_MATCH_THRESHOLDS.medium;
+import { getFaceTier, type ConfidenceTier } from './calibration.service.js';
 
 export interface FaceCandidate {
-  faceEmbeddingId: string;
-  person: Awaited<ReturnType<typeof prisma.faceEmbedding.findMany<{ include: { person: true } }>>>[number]['person'];
+  person: any; // Awaited<ReturnType<typeof prisma.person.findUnique>>
   score: number;
   confidenceTier: ConfidenceTier;
+  topEmbeddings: string[];
 }
 
 export async function matchFace(
   embedding: number[],
   role: Role,
-  policeStationId?: string | null
+  policeStationId?: string | null,
+  probeFaceId?: string
 ): Promise<FaceCandidate[]> {
   // Query Pinecone
-  const results = await searchFacesScoped(embedding, role, policeStationId, 5);
+  const results = await searchFacesScoped(embedding, role, policeStationId, 20); // fetch more to allow for filtering
   
   if (!results.matches || results.matches.length === 0) {
     return [];
   }
 
-  const highConfidenceMatches = results.matches.filter(m => m.score && m.score >= MATCH_THRESHOLD);
-  if (highConfidenceMatches.length === 0) {
-    return [];
-  }
-
-  const matchedIds = highConfidenceMatches.map(m => m.id);
+  const rawMatches = results.matches;
+  const matchedIds = rawMatches.map(m => m.id);
+  
   const faceRows = await prisma.faceEmbedding.findMany({
     where: { id: { in: matchedIds } },
-    include: { person: true }
+    include: { 
+      person: true,
+      rejectedPairs: true
+    }
   });
 
   const faceRowMap = new Map(faceRows.map(row => [row.id, row]));
 
-  const candidates: FaceCandidate[] = [];
-  for (const match of highConfidenceMatches) {
+  // Group by personId
+  const personMap = new Map<string, {
+    person: any,
+    scores: { faceId: string, score: number }[]
+  }>();
+
+  for (const match of rawMatches) {
+    if (probeFaceId && match.id === probeFaceId) continue; // Exclude self
+    
     const faceRow = faceRowMap.get(match.id);
-    if (faceRow) {
-      const score = match.score!; // Guaranteed above by filter
-      candidates.push({
-        faceEmbeddingId: faceRow.id,
+    if (!faceRow || !faceRow.personId) continue; // Skip if no person
+
+    // Exclude if this face was explicitly rejected for this person
+    const isRejected = faceRow.rejectedPairs.some(rp => rp.personId === faceRow.personId);
+    if (isRejected) continue;
+
+    const personId = faceRow.personId;
+    if (!personMap.has(personId)) {
+      personMap.set(personId, {
         person: faceRow.person,
-        score,
-        confidenceTier: classifyConfidence(score, FACE_MATCH_THRESHOLDS),
+        scores: []
       });
     }
+
+    personMap.get(personId)!.scores.push({
+      faceId: faceRow.id,
+      score: match.score!
+    });
   }
+
+  const candidates: FaceCandidate[] = [];
+  
+  for (const [_, data] of personMap.entries()) {
+    // Sort scores descending
+    data.scores.sort((a, b) => b.score - a.score);
+    
+    // Take top 5 maximum per person (gallery)
+    const top5 = data.scores.slice(0, 5);
+    
+    // Mean of top 2
+    const top2 = top5.slice(0, 2);
+    const aggScore = top2.reduce((acc, curr) => acc + curr.score, 0) / top2.length;
+    
+    const tier = getFaceTier(aggScore);
+    
+    // If we have calibration, and it's below LOW, skip (unless uncalibrated mode allows it)
+    if (tier !== 'UNCALIBRATED' && aggScore < 0.3) {
+      continue; // Basic baseline filter
+    }
+
+    candidates.push({
+      person: data.person,
+      score: aggScore,
+      confidenceTier: tier,
+      topEmbeddings: top5.map(s => s.faceId)
+    });
+  }
+
+  // Sort overall by score descending
+  candidates.sort((a, b) => b.score - a.score);
 
   return candidates;
 }

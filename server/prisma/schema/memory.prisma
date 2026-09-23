@@ -5,19 +5,19 @@ enum ChatThreadStatus {
 }
 
 model ChatThread {
-  id              String            @id // = LangGraph thread_id (UUID)
-  caseId          String
-  userId          String
-  title           String?
-  checkpointData  Json?             // serialized LangGraph checkpoint
-  metadata        Json              @default("{}")
-  status          ChatThreadStatus  @default(ACTIVE)
-  createdAt       DateTime          @default(now())
-  expiresAt       DateTime?         // createdAt + 48 h, enforced at creation (for checkpoint expiration if needed)
-  archivedAt      DateTime?
+  id             String           @id // = LangGraph thread_id (UUID)
+  caseId         String
+  userId         String
+  title          String?
+  checkpointData Json? // serialized LangGraph checkpoint
+  metadata       Json             @default("{}")
+  status         ChatThreadStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+  expiresAt      DateTime? // createdAt + 48 h, enforced at creation (for checkpoint expiration if needed)
+  archivedAt     DateTime?
 
-  messages        ChatMessage[]
-  summary         ThreadSummary?
+  messages ChatMessage[]
+  summary  ThreadSummary?
 
   @@index([caseId])
   @@index([userId])
@@ -26,28 +26,28 @@ model ChatThread {
 }
 
 model ChatMessage {
-  id              String      @id @default(cuid())
-  threadId        String
-  thread          ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  role            String
-  content         String
-  citations       Json?
-  toolCalls       Json?
-  tokenCount      Int         @default(0)
-  createdAt       DateTime    @default(now())
-  redactedAt      DateTime?
-  
+  id         String     @id @default(cuid())
+  threadId   String
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role       String
+  content    String
+  citations  Json?
+  toolCalls  Json?
+  tokenCount Int        @default(0)
+  createdAt  DateTime   @default(now())
+  redactedAt DateTime?
+
   @@index([threadId, createdAt])
   @@map("chat_message")
 }
 
 model ThreadSummary {
-  threadId        String      @id
-  thread          ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  upToMessageId   String
-  summary         String
-  tokenCount      Int         @default(0)
-  
+  threadId      String     @id
+  thread        ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  upToMessageId String
+  summary       String
+  tokenCount    Int        @default(0)
+
   @@map("thread_summary")
 }
 
@@ -60,14 +60,14 @@ enum JournalEntryKind {
 }
 
 model CaseJournalEntry {
-  id          String             @id @default(cuid())
-  caseId      String
-  userId      String
-  kind        JournalEntryKind
-  summary     String
-  refs        Json
-  createdAt   DateTime           @default(now())
-  
+  id        String           @id @default(cuid())
+  caseId    String
+  userId    String
+  kind      JournalEntryKind
+  summary   String
+  refs      Json
+  createdAt DateTime         @default(now())
+
   @@index([caseId, createdAt])
   @@map("case_journal_entry")
 }
@@ -93,45 +93,45 @@ enum FactStatus {
 }
 
 model CaseFact {
-  id              String          @id @default(cuid())
-  caseId          String
-  kind            FactKind
-  content         String
-  sourceType      FactSourceType
-  sourceRef       Json
-  confidence      Float           @default(1.0)
-  status          FactStatus      @default(PROPOSED)
-  validFrom       DateTime?
-  validTo         DateTime?
-  supersededById  String?
-  supersededBy    CaseFact?       @relation("Supersession", fields: [supersededById], references: [id])
-  supersedes      CaseFact[]      @relation("Supersession")
-  expiresAt       DateTime?
-  createdById     String
-  createdAt       DateTime        @default(now())
-  entryHash       String
-  prevHash        String?
+  id             String         @id @default(cuid())
+  caseId         String
+  kind           FactKind
+  content        String
+  sourceType     FactSourceType
+  sourceRef      Json
+  confidence     Float          @default(1.0)
+  status         FactStatus     @default(PROPOSED)
+  validFrom      DateTime?
+  validTo        DateTime?
+  supersededById String?
+  supersededBy   CaseFact?      @relation("Supersession", fields: [supersededById], references: [id])
+  supersedes     CaseFact[]     @relation("Supersession")
+  expiresAt      DateTime?
+  createdById    String
+  createdAt      DateTime       @default(now())
+  entryHash      String
+  prevHash       String?
 
   @@index([caseId, status])
   @@map("case_fact")
 }
 
 model UserPreference {
-  userId            String   @id
-  outputFormat      String   @default("TEXT")
-  language          String   @default("en")
-  defaultCaseScope  String?
+  userId           String  @id
+  outputFormat     String  @default("TEXT")
+  language         String  @default("en")
+  defaultCaseScope String?
 
   @@map("user_preference")
 }
 
 model SavedPlaybook {
   id        String   @id @default(cuid())
-  ownerId   String   // userId or stationId
+  ownerId   String // userId or stationId
   name      String
   steps     Json
   createdAt DateTime @default(now())
-  
+
   @@index([ownerId])
   @@map("saved_playbook")
 }

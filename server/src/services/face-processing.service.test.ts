@@ -4,20 +4,12 @@ import { processFaceEmbeddings } from './face-processing.service.js';
 
 let dbUpdates: any[] = [];
 let dbCreates: any[] = [];
-let dbCases: any[] = [];
+
+let clusteredCaseId: string | null = null;
+let upsertedVectors: any[] = [];
 
 mock.module('../lib/db.js', () => ({
   default: {
-    case: {
-      findMany: async (args: any) => {
-        return dbCases.filter(c => {
-           if (args.where?.firNumber?.contains && c.firNumber.includes(args.where.firNumber.contains)) {
-            return true;
-          }
-          return false;
-        });
-      }
-    },
     faceEmbedding: {
       create: async (args: any) => {
         const row = { id: 'face_123', ...args.data };
@@ -28,6 +20,11 @@ mock.module('../lib/db.js', () => ({
         dbUpdates.push(args.data);
         return { ...args.where, ...args.data };
       }
+    },
+    evidenceFile: {
+      findUnique: async (args: any) => {
+        return { id: args.where.id, caseId: 'case_1' };
+      }
     }
   }
 }));
@@ -36,12 +33,16 @@ mock.module('../storage/object-store.js', () => ({
   downloadAsBuffer: async () => Buffer.from('fake-image-bytes')
 }));
 
-mock.module('../inngest/client.js', () => ({
-  inngest: { send: async () => {} }
+mock.module('../vector-search/face-vector.service.js', () => ({
+  upsertFaceVector: async (id, embedding, meta) => {
+    upsertedVectors.push({ id, embedding, meta });
+  }
 }));
 
-mock.module('../face-recognition/face-identity-resolution.service.js', () => ({
-  resolveNewFaceIdentity: async () => {}
+mock.module('../face-recognition/face-clustering.service.js', () => ({
+  clusterUnknownFaces: async (caseId: string) => {
+    clusteredCaseId = caseId;
+  }
 }));
 
 // We'll control matchFace per test
@@ -57,76 +58,65 @@ describe('processFaceEmbeddings', () => {
   beforeEach(() => {
     dbUpdates = [];
     dbCreates = [];
-    dbCases = [];
+    clusteredCaseId = null;
+    upsertedVectors = [];
     mockCandidates = [];
     global.fetch = mock(async (url: string) => {
       return {
         ok: true,
         json: async () => ({
+          engine: 'test-engine',
+          modelVersion: 'v1',
+          dim: 128,
           faces: [
-            { bbox: [0,0,10,10], det_score: 0.99, embedding: [0.1, 0.2] }
+            { 
+              bbox: [0,0,10,10], 
+              det_score: 0.99, 
+              embedding: [0.1, 0.2], 
+              keypoints: [], 
+              pose: [0,0,0],
+              quality_score: 0.8,
+              quality: {},
+              restored: false
+            }
           ]
         })
       } as any;
     });
   });
 
-  it('surfaces a hinted candidate as PENDING if filename matches pattern', async () => {
-    // Setup a case with a matching FIR prefix and a person
-    dbCases.push({
-      id: 'case_1',
-      firNumber: '1a2b3c4d',
-      policeStationId: 'station_1',
-      personLinks: [{ personId: 'person_hinted', person: { id: 'person_hinted' } }]
-    });
-
-    // Run processing with a filename that has the hint
-    await processFaceEmbeddings('ev_1', 'key', 'station_1', '1a2b3c4d_JohnDoe.jpg');
-
-    // Should have created one face embedding row initially
-    expect(dbCreates.length).toBe(1);
-
-    // Should have updated it with the hinted person as PENDING
-    expect(dbUpdates.length).toBe(1);
-    expect(dbUpdates[0].personId).toBe('person_hinted');
-    expect(dbUpdates[0].status).toBe('PENDING'); // Crucial: NEVER auto-confirm
-  });
-
-  it('prioritizes hinted candidate even if there are other biometric matches', async () => {
-    dbCases.push({
-      id: 'case_1',
-      firNumber: 'hint99',
-      policeStationId: 'station_1',
-      personLinks: [{ personId: 'person_hinted', person: { id: 'person_hinted' } }]
-    });
-
-    // Provide biometric matches: someone else scored higher (0.9), but hinted is present (0.75)
-    mockCandidates = [
-      { person: { id: 'person_other' }, score: 0.9 },
-      { person: { id: 'person_hinted' }, score: 0.75 }
-    ];
-
-    await processFaceEmbeddings('ev_1', 'key', 'station_1', 'hint99_Face.jpg');
-
-    expect(dbUpdates.length).toBe(1);
-    // It should have selected the hinted person over the higher-scoring person
-    expect(dbUpdates[0].personId).toBe('person_hinted');
-    expect(dbUpdates[0].status).toBe('PENDING');
-  });
-
-  it('uses highest scoring biometric match if no filename hint is provided', async () => {
+  it('uses highest scoring biometric match and assigns it', async () => {
     mockCandidates = [
       { person: { id: 'person_other' }, score: 0.9 },
       { person: { id: 'person_lower' }, score: 0.75 }
     ];
 
-    await processFaceEmbeddings('ev_1', 'key', 'station_1', undefined); // no hint
+    await processFaceEmbeddings('ev_1', 'key', 'station_1');
 
-    expect(dbUpdates.length).toBe(1);
+    expect(dbCreates.length).toBe(1);
+    expect(upsertedVectors.length).toBe(1);
+    
     // Picks the best biometric match
+    expect(dbUpdates.length).toBe(1);
     expect(dbUpdates[0].personId).toBe('person_other');
     expect(dbUpdates[0].status).toBe('PENDING');
+
+    // No unmatched faces, so cluster should not run
+    expect(clusteredCaseId).toBeNull();
+  });
+
+  it('calls clusterUnknownFaces if face has no biometric match', async () => {
+    mockCandidates = []; // no match
+
+    await processFaceEmbeddings('ev_1', 'key', 'station_1');
+
+    // Should create embedding row
+    expect(dbCreates.length).toBe(1);
+    
+    // Should NOT update personId
+    expect(dbUpdates.length).toBe(0);
+
+    // Should call clustering logic for the unmatched face's case
+    expect(clusteredCaseId).toBe('case_1');
   });
 });
-
-

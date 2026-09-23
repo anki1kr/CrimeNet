@@ -29,3 +29,13 @@ faceRecognitionRouter.post('/:id/reject',
   withAudit('FACE_MATCH_REJECT', 'face-recognition'),requirePermission('face', 'decide', { caseResolver: faceCaseResolver }),
   asyncHandler(faceController.rejectFaceMatch),
 );
+
+import multer from 'multer';
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+// For searching, we don't need a case resolver since they are searching globally/station-wide.
+faceRecognitionRouter.post('/search',
+  upload.single('image'),
+  requirePermission('case', 'read'), // Generic permission to search
+  asyncHandler(faceController.searchFaces),
+);

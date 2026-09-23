@@ -43,8 +43,9 @@ model Person {
   mergedInto       Person?  @relation("PersonMergedInto", fields: [mergedIntoId], references: [id])
   mergedFrom       Person[] @relation("PersonMergedInto")
 
-  mergesAsSource PersonMerge[] @relation("MergeSourcePerson")
-  mergesAsTarget PersonMerge[] @relation("MergeTargetPerson")
+  mergesAsSource    PersonMerge[]      @relation("MergeSourcePerson")
+  mergesAsTarget    PersonMerge[]      @relation("MergeTargetPerson")
+  rejectedFacePairs RejectedFacePair[]
 
   @@index([status])
   @@map("person")

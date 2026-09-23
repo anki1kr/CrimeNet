@@ -61,7 +61,9 @@ export const envSchema = z.object({
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
   EMBEDDING_DIM: z.coerce.number().default(1536),
   OPENAI_BASE_URL: z.string().optional(),
-  FACE_MATCH_ENGINE: z.string().default('insightface'),
+  FACE_MATCH_ENGINE: z.string().default('opencv_sface'),
+    FACE_MODEL_LICENSE_ACK: stringbool().default(false),
+    FACE_RESTORE: z.enum(['off', 'advisory']).default('off'),
   FACE_MATCH_ENGINE_VERSION: z.string().default('0.7.3'),
 
   // ── Face Recognition Service ──
@@ -183,3 +185,4 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+

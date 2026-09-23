@@ -2,10 +2,10 @@ fastapi==0.110.0
 uvicorn==0.28.0
 pydantic==2.6.3
 insightface==0.7.3
-onnxruntime==1.17.1
+onnxruntime
 opencv-python-headless==4.9.0.80
 numpy<2.0.0
 python-multipart==0.0.9
-torch==2.2.1
-torchvision==0.17.1
+torch
+torchvision
 gfpgan==1.3.8

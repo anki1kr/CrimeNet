@@ -3,10 +3,25 @@ import { env } from '../env.js';
 import { serviceHeaders } from '../utils/service-headers.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
-import { inngest } from '../inngest/client.js';
-import { matchFace } from '../face-recognition/face-match.service.js';
-import { resolveNewFaceIdentity } from '../face-recognition/face-identity-resolution.service.js';
 import FormData from 'form-data';
+import { upsertFaceVector } from '../vector-search/face-vector.service.js';
+import { matchFace } from '../face-recognition/face-match.service.js';
+
+interface PythonFaceResult {
+  engine: string;
+  modelVersion: string;
+  dim: number;
+  faces: Array<{
+    bbox: number[];
+    det_score: number;
+    embedding: number[];
+    keypoints: number[][];
+    pose: number[];
+    quality_score: number;
+    quality: any;
+    restored: boolean;
+  }>;
+}
 
 export async function processFaceEmbeddings(
   evidenceFileId: string,
@@ -16,33 +31,6 @@ export async function processFaceEmbeddings(
 ) {
   const buffer = await downloadAsBuffer(r2ObjectKey);
 
-  // Extract candidate hint from filename if present
-  let hintedPersonIds: string[] = [];
-  if (fileName) {
-    const FILENAME_HINT_PATTERN = /^([A-Za-z0-9_-]+)_[A-Za-z0-9_-]+\.\w+$/;
-    const match = fileName.match(FILENAME_HINT_PATTERN);
-    if (match) {
-      const hint = match[1];
-      const matchingCases = await prisma.case.findMany({
-        where: {
-          firNumber: { contains: hint, mode: 'insensitive' },
-          policeStationId
-        },
-        include: {
-          personLinks: true
-        }
-      });
-      
-      
-      for (const c of matchingCases) {
-        for (const pc of c.personLinks) {
-          hintedPersonIds.push(pc.personId);
-        }
-      }
-    }
-  }
-
-  // Send to Python service
   const formData = new FormData();
   formData.append('file', buffer, { filename: 'image.jpg', contentType: 'image/jpeg' });
 
@@ -54,19 +42,13 @@ export async function processFaceEmbeddings(
 
   if (!res.ok) {
     const errorBody = await res.text();
-    throw AppError.serviceUnavailable(
-      502,
-      `Face recognition service failed: ${errorBody}`
-    );
+    throw AppError.serviceUnavailable(502, `Face recognition service failed: ${errorBody}`);
   }
 
-  const { faces } = (await res.json()) as {
-    faces: Array<{ bbox: number[], det_score: number, embedding: number[] }>
-  };
+  const { engine, modelVersion, dim, faces } = (await res.json()) as PythonFaceResult;
 
   if (!faces || faces.length === 0) return;
 
-  // Postgres-first write path
   const createdFaces = [];
 
   for (const f of faces) {
@@ -77,43 +59,44 @@ export async function processFaceEmbeddings(
         boundingBox: f.bbox,
         detectorConfidence: f.det_score,
         status: 'PENDING',
-        pineconeSyncedAt: null,
+        engine,
+        modelVersion,
+        dim,
+        qualityScore: f.quality_score,
+        quality: f.quality,
+        restored: f.restored,
+        sourceKind: 'PHOTO', // Default to PHOTO, can be dynamic later
+        pineconeSyncedAt: new Date(), // Set as synced since we do it inline
       }
     });
 
-    createdFaces.push({
-      id: row.id,
-      embedding: f.embedding,
+    // Write to vector store inline
+    await upsertFaceVector(row.id, f.embedding, {
       policeStationId,
-      status: row.status,
+      qualityScore: f.quality_score,
     });
+
+    createdFaces.push({ id: row.id, embedding: f.embedding, qualityScore: f.quality_score });
   }
 
-  // The vector-reconciler cron will automatically sync createdFaces to Pinecone within 5 minutes.
-  // We perform face matching using the raw 512-d vector right now.
+  let hasUnmatched = false;
+
+  // After storing all of them, match against known gallery
   for (const face of createdFaces) {
-    // For admin role in background task, we can use unscoped search or scope to station
-    const candidates = await matchFace(face.embedding, 'INSPECTOR', policeStationId);
+    // Only high-quality faces that are NOT restored should trigger automated suggestions, 
+    // but the matching logic in `matchFace` will handle the actual candidate surfacing. 
+    // We just pass it through.
+    const candidates = await matchFace(
+      face.embedding, 
+      'INSPECTOR', 
+      policeStationId, 
+      face.id // passing probeId to exclude self
+    );
     
-    let bestMatchPersonId: string | null = null;
-    
-    if (candidates.length > 0) {
-      // Prioritize candidate if they match the hint
-      const hintedCandidate = candidates.find(c => c.person && hintedPersonIds.includes(c.person.id));
-      if (hintedCandidate) {
-        bestMatchPersonId = hintedCandidate.person!.id;
-      } else {
-        const bestMatch = candidates.sort((a, b) => b.score - a.score)[0];
-        if (bestMatch && bestMatch.person) {
-          bestMatchPersonId = bestMatch.person.id;
-        }
-      }
-    } else if (hintedPersonIds.length > 0) {
-      // If there are no biometric candidates (e.g., person's first photo), surface the hinted person
-      bestMatchPersonId = hintedPersonIds[0] || null;
-    }
-    
-    if (bestMatchPersonId) {
+    if (candidates.length > 0 && candidates[0] && candidates[0].person) {
+      // Pick best
+      const bestMatchPersonId = candidates[0].person.id;
+      
       await prisma.faceEmbedding.update({
         where: { id: face.id },
         data: {
@@ -122,9 +105,18 @@ export async function processFaceEmbeddings(
         },
       });
     } else {
-      // No match -> create new Person and try FIR inference
-      await resolveNewFaceIdentity(face.id, evidenceFileId);
+      hasUnmatched = true;
+    }
+  }
+
+  if (hasUnmatched) {
+    const evidenceFile = await prisma.evidenceFile.findUnique({
+      where: { id: evidenceFileId },
+      select: { caseId: true }
+    });
+    if (evidenceFile) {
+      const { clusterUnknownFaces } = await import('../face-recognition/face-clustering.service.js');
+      await clusterUnknownFaces(evidenceFile.caseId);
     }
   }
 }
-
