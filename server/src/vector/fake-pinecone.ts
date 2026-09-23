@@ -1,44 +1,63 @@
-import type { VectorStore, VectorRecord, VectorQuery } from './vector-store.js';
+import type { VectorStore, VectorRecord, VectorQuery } from '../providers/vector.store.js';
 
-export class FakePineconeStore implements VectorStore {
-  public records: Record<string, VectorRecord> = {};
+/**
+ * In-memory VectorStore implementation for tests.
+ * Implements the VectorStore interface so it can replace Pinecone or pgvector.
+ */
+export class FakeVectorStore implements VectorStore {
+  public data: Record<string, Record<string, VectorRecord>> = {};
 
-  async upsert(namespace: string, records: any): Promise<void> {
-    // Assert SDK 9 shape: we expect a call like .upsert({ records: [...] }) to the actual SDK
-    // Wait, our implementation wraps this in a method `upsert(namespace, records: VectorRecord[])`.
-    // The fake store just simulates our `PineconeStore` or acts as a fake `Pinecone` SDK depending on how it's used.
-    // The instructions say: "Tests with a fake Pinecone index that enforces SDK-9 argument validation (assert records / ids keys) plus a contract test that fails if anyone passes an array."
-    // So this should fake the *SDK*, or we can just make our `FakePineconeStore` test it internally. Let's make it a fake SDK that our `PineconeStore` could use, OR just a fake store that asserts it.
-    throw new Error('Not implemented. Use Fake SDK instead for unit testing.');
+  private ns(namespace: string): Record<string, VectorRecord> {
+    if (!this.data[namespace]) this.data[namespace] = {};
+    return this.data[namespace]!;
   }
-  
+
+  async upsert(namespace: string, records: VectorRecord[]): Promise<void> {
+    const ns = this.ns(namespace);
+    for (const r of records) {
+      ns[r.id] = r;
+    }
+  }
+
   async query(namespace: string, req: VectorQuery): Promise<VectorRecord[]> {
-    return [];
+    const ns = this.ns(namespace);
+    const all = Object.values(ns);
+    // Simple cosine-ish mock: return all records sorted by first value
+    return all.slice(0, req.topK).map(r => ({ ...r, score: 0.9 }));
   }
 
   async fetch(namespace: string, ids: string[]): Promise<VectorRecord[]> {
-    return [];
+    const ns = this.ns(namespace);
+    return ids.map(id => ns[id]).filter(Boolean) as VectorRecord[];
   }
 
-  async delete(namespace: string, ids: string[]): Promise<void> {}
+  async delete(namespace: string, ids: string[]): Promise<void> {
+    const ns = this.ns(namespace);
+    for (const id of ids) delete ns[id];
+  }
 
-  async stats(namespace: string): Promise<any> {}
+  async stats(namespace: string): Promise<any> {
+    const ns = this.ns(namespace);
+    return { totalRecordCount: Object.keys(ns).length };
+  }
 }
 
+/**
+ * Fake Pinecone SDK index that enforces SDK 9 argument validation.
+ * Used to ensure our PineconeStore wrapper passes { records } / { ids } objects
+ * rather than raw arrays.
+ */
 export class FakePineconeIndex {
   public data: Record<string, Record<string, any>> = {};
 
   namespace(ns: string) {
-    if (!this.data[ns]) {
-      this.data[ns] = {};
-    }
-    const nsData = this.data[ns];
+    if (!this.data[ns]) this.data[ns] = {};
+    const nsData = this.data[ns]!;
 
     return {
       upsert: async (args: any) => {
         if (Array.isArray(args)) throw new Error('PineconeArgumentError: array passed instead of { records }');
         if (!args || !args.records) throw new Error('PineconeArgumentError: missing records key');
-        
         for (const r of args.records) {
           nsData[r.id] = r;
         }
@@ -46,7 +65,6 @@ export class FakePineconeIndex {
       fetch: async (args: any) => {
         if (Array.isArray(args)) throw new Error('PineconeArgumentError: array passed instead of { ids }');
         if (!args || !args.ids) throw new Error('PineconeArgumentError: missing ids key');
-
         const result: any = {};
         for (const id of args.ids) {
           if (nsData[id]) result[id] = nsData[id];
@@ -56,13 +74,9 @@ export class FakePineconeIndex {
       deleteMany: async (args: any) => {
         if (Array.isArray(args)) throw new Error('PineconeArgumentError: array passed instead of { ids }');
         if (!args || !args.ids) throw new Error('PineconeArgumentError: missing ids key');
-
-        for (const id of args.ids) {
-          delete nsData[id];
-        }
+        for (const id of args.ids) delete nsData[id];
       },
-      query: async (args: any) => {
-        // Mock query returning nothing for now
+      query: async (_args: any) => {
         return { matches: [] };
       },
       describeIndexStats: async () => {

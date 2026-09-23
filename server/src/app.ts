@@ -62,8 +62,11 @@ app.use(errorHandler);
 // Start the relay
 startOutboxRelay();
 
+import { runStartupSelfCheck } from './utils/startup-check.js';
+
 const server = app.listen(env.PORT, () => {
   logger.info(`CrimeNet server listening on PORT ${env.PORT}`);
+  runStartupSelfCheck();
 });
 
 async function shutdown(signal: string) {

@@ -24,7 +24,7 @@ async function runEval() {
   const startAll = Date.now();
   const latencies = [];
 
-  const useFakes = !isLlmAvailable() || !env.OPENAI_API_KEY;
+  const useFakes = !isLlmAvailable() || !env.LLM_API_KEY;
   if (useFakes) {
     console.log('WARNING: LLM unavailable, using fake simulated pipeline.');
   }

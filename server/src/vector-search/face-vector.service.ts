@@ -1,12 +1,15 @@
-import { PineconeStore } from '../vector/pinecone.store.js';
+import { PineconeStore } from '../providers/pinecone.store.js';
 import type { Role } from '../auth/rbac.policy.js';
 import { env } from '../env.js';
 
+/**
+ * Face vectors always use the dedicated Pinecone face index regardless of VECTOR_STORE setting.
+ * Biometric embeddings are not supported in pgvector in this release.
+ */
 function getFaceStore() {
   return new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
 }
-// Using empty namespace for faces for now, or faces:{engine}:{version}?
-// Prompt: "namespace faces:{engine}:{version} for faces"
+
 const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
 
 export async function upsertFaceVector(
@@ -36,7 +39,7 @@ export async function queryFaceVector(
     filter
   });
   return {
-    matches: records.map(r => ({
+    matches: records.map((r: any) => ({
       id: r.id,
       score: r.score,
       metadata: r.metadata
@@ -57,13 +60,9 @@ export async function searchFacesScoped(
 ) {
   let filter: Record<string, any> | undefined = undefined;
 
-  // Add scope filters
   if (role === 'INSPECTOR' && policeStationId) {
-    filter = {
-      policeStationId: { $eq: policeStationId }
-    };
+    filter = { policeStationId: { $eq: policeStationId } };
   }
 
-  // NOTE: Pinecone limits the metadata payload size, so store minimal identifiers and join with DB
   return queryFaceVector(embedding, topK, filter);
 }

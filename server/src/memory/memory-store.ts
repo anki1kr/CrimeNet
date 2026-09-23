@@ -1,9 +1,9 @@
-import { Pinecone } from '@pinecone-database/pinecone';
 import prisma from '../lib/db.js';
 import { env } from '../env.js';
-
 import crypto from 'node:crypto';
 import type { ChatThreadStatus, FactKind, FactSourceType, FactStatus, JournalEntryKind } from '../generated/prisma/client.js';
+import { getVectorStore } from '../providers/vector-store.factory.js';
+import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 
 export interface MessagePayload {
   role: string;
@@ -36,20 +36,9 @@ export interface MemoryStore {
   searchJournal(caseId: string, query: string, topK?: number): Promise<any[]>;
 }
 
-import { OpenAIEmbeddingProvider } from '../vector/embedding.provider.js';
-
 export class DefaultMemoryStore implements MemoryStore {
-  private pc: Pinecone;
-  private embeddingProvider: OpenAIEmbeddingProvider;
-
-  constructor() {
-    this.pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
-    this.embeddingProvider = new OpenAIEmbeddingProvider();
-  }
-
-  private get index() {
-    return this.pc.index(env.PINECONE_INDEX_NAME);
-  }
+  private store = getVectorStore();
+  private embeddingProvider = new OpenAIEmbeddingProvider();
 
   private async embedText(text: string): Promise<number[]> {
     const vecs = await this.embeddingProvider.embed([text]);
@@ -112,14 +101,10 @@ export class DefaultMemoryStore implements MemoryStore {
   // ── Facts (Semantic Memory) ─────────────────────────────────────────────
 
   async addFact(caseId: string, userId: string, payload: FactPayload): Promise<any> {
-    // 1. Fetch latest fact for hash chaining
-    // Note: This isn't fully concurrency-safe in a real environment without a serialised transaction,
-    // but suffices for this requirement.
     const latestFact = await prisma.caseFact.findFirst({
       where: { caseId },
-      orderBy: { id: 'desc' } // using cuid sorting or we should add an autoincrement ID if we want perfect ordering
+      orderBy: { id: 'desc' }
     });
-    // Let's rely on cuid lexicographical order since we don't have a sequence number
     const prevHash = latestFact?.entryHash || null;
     const entryHash = this.generateHash(payload.content, prevHash || undefined);
 
@@ -137,15 +122,13 @@ export class DefaultMemoryStore implements MemoryStore {
       }
     });
 
-    // 2. Vectorise
+    // Vectorise
     const embedding = await this.embedText(payload.content);
-    await this.index.namespace(`mem:${caseId}`).upsert({
-      records: [{
-        id: `fact:${fact.id}`,
-        values: embedding,
-        metadata: { type: 'fact', factId: fact.id }
-      }]
-    });
+    await this.store.upsert(`mem:${caseId}`, [{
+      id: `fact:${fact.id}`,
+      values: embedding,
+      metadata: { type: 'fact', factId: fact.id }
+    }]);
 
     return fact;
   }
@@ -154,7 +137,6 @@ export class DefaultMemoryStore implements MemoryStore {
     const fact = await prisma.caseFact.findUnique({ where: { id: factId } });
     if (!fact) throw new Error('Fact not found');
 
-    // In a real app we'd verify userId has permission for this caseId
     await prisma.caseFact.update({
       where: { id: factId },
       data: { status }
@@ -163,14 +145,13 @@ export class DefaultMemoryStore implements MemoryStore {
 
   async searchFacts(caseId: string, query: string, topK: number = 5): Promise<any[]> {
     const embedding = await this.embedText(query);
-    const result = await this.index.namespace(`mem:${caseId}`).query({
+    const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,
       topK,
-      filter: { type: 'fact' },
-      includeMetadata: true
+      filter: { type: 'fact' }
     });
 
-    const factIds = result.matches.map(m => m.metadata?.factId as string).filter(Boolean);
+    const factIds = result.map(m => m.metadata?.factId as string).filter(Boolean);
     if (factIds.length === 0) return [];
 
     return prisma.caseFact.findMany({
@@ -190,25 +171,22 @@ export class DefaultMemoryStore implements MemoryStore {
     });
 
     const embedding = await this.embedText(summary);
-    await this.index.namespace(`mem:${caseId}`).upsert({
-      records: [{
-        id: `journal:${entry.id}`,
-        values: embedding,
-        metadata: { type: 'journal', entryId: entry.id }
-      }]
-    });
+    await this.store.upsert(`mem:${caseId}`, [{
+      id: `journal:${entry.id}`,
+      values: embedding,
+      metadata: { type: 'journal', entryId: entry.id }
+    }]);
   }
 
   async searchJournal(caseId: string, query: string, topK: number = 5): Promise<any[]> {
     const embedding = await this.embedText(query);
-    const result = await this.index.namespace(`mem:${caseId}`).query({
+    const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,
       topK,
-      filter: { type: 'journal' },
-      includeMetadata: true
+      filter: { type: 'journal' }
     });
 
-    const entryIds = result.matches.map(m => m.metadata?.entryId as string).filter(Boolean);
+    const entryIds = result.map(m => m.metadata?.entryId as string).filter(Boolean);
     if (entryIds.length === 0) return [];
 
     return prisma.caseJournalEntry.findMany({

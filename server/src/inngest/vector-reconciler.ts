@@ -1,7 +1,7 @@
 import { inngest } from './client.js';
 import prisma from '../lib/db.js';
-import { PineconeStore } from '../vector/pinecone.store.js';
-import { OpenAIEmbeddingProvider } from '../vector/embedding.provider.js';
+import { getVectorStore } from '../providers/vector-store.factory.js';
+import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { env } from '../env.js';
 
 export const vectorReconciler = inngest.createFunction(
@@ -32,7 +32,7 @@ export const vectorReconciler = inngest.createFunction(
       const textsToEmbed = pendingNarratives.map(n => n.textSnippet);
       const embeddings = await provider.embed(textsToEmbed);
 
-      const store = new PineconeStore(); // Defaults to narrative/hybrid index
+      const store = getVectorStore(); // Defaults to narrative/hybrid index
       
       // Group by namespace (caseId)
       const byNamespace: Record<string, any[]> = {};

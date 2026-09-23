@@ -60,7 +60,7 @@ export const envSchema = z.object({
 
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
   EMBEDDING_DIM: z.coerce.number().default(1536),
-  OPENAI_BASE_URL: z.string().optional(),
+  EMBEDDING_BASE_URL: z.string().optional(),
   FACE_MATCH_ENGINE: z.string().default('opencv_sface'),
     FACE_MODEL_LICENSE_ACK: stringbool().default(false),
     FACE_RESTORE: z.enum(['off', 'advisory']).default('off'),
@@ -79,7 +79,19 @@ export const envSchema = z.object({
   INTERNAL_SERVICE_KEY: z.string().min(1, 'INTERNAL_SERVICE_KEY is required'),
 
   // ── OpenAI ───────────────────────────────────────────────────────────────────
-  OPENAI_API_KEY: z.string().min(1, 'OPENAI_API_KEY is required'),
+  LLM_API_KEY: z.string().min(1, 'LLM_API_KEY is required'),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_MODEL_FAST: z.string().default('gpt-4o-mini'),
+  LLM_MODEL_STRONG: z.string().default('gpt-4o'),
+
+  // ── Egress & Data Classification ──────────────────────────────────────────
+  EGRESS_MODE: z.enum(['open', 'restricted', 'airgapped']).default('restricted'),
+  // Comma-separated extra hostnames permitted in restricted/airgapped mode (e.g. local vLLM host)
+  EGRESS_ALLOWLIST: z.string().optional(),
+  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: z.string().default('ROUTINE'),
+  VECTOR_STORE: z.enum(['pinecone', 'pgvector', 'qdrant']).default('pinecone'),
+  RERANKER_PROVIDER: z.enum(['pinecone', 'http', 'none']).default('none'),
+  RERANKER_BASE_URL: z.string().optional(),
 
   // ── Storage (S3 / R2) ──────────────────────────────────────────────────────
   S3_ENDPOINT: z.string().url(),

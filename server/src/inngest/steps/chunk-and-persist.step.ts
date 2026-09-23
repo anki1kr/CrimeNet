@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { downloadAsBuffer } from '../../storage/object-store.js';
 import { rawChunk } from '../../parsers/index.js';
 import { batchCreateNarrativeEmbeddings } from '../../repositories/narrative-embedding.repository.js';
-import { computeContentHash } from '../../vector/embedding.provider.js';
+import { computeContentHash } from '../../providers/embedding.provider.js';
 import { env } from '../../env.js';
 
 export async function chunkAndPersistStep(input: {

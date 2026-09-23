@@ -24,7 +24,7 @@ export async function matchFace(
   }
 
   const rawMatches = results.matches;
-  const matchedIds = rawMatches.map(m => m.id);
+  const matchedIds = rawMatches.map((m: any) => m.id);
   
   const faceRows = await prisma.faceEmbedding.findMany({
     where: { id: { in: matchedIds } },

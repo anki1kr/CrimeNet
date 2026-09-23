@@ -2,7 +2,7 @@ import { describe, it, expect, mock, beforeEach } from 'bun:test';
 import { DefaultMemoryStore } from './memory-store.js';
 
 // Mock dependencies
-mock.module('../vector/embedding.provider.js', () => ({
+mock.module('../providers/embedding.provider.js', () => ({
   OpenAIEmbeddingProvider: class {
     async embed(texts: string[]) {
       return texts.map(() => Array(1536).fill(0.1));

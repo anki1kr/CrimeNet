@@ -1,6 +1,6 @@
 import prisma from '../../lib/db.js';
-import { PineconeStore } from '../../vector/pinecone.store.js';
-import { OpenAIEmbeddingProvider } from '../../vector/embedding.provider.js';
+import { getVectorStore } from '../../providers/vector-store.factory.js';
+import { OpenAIEmbeddingProvider } from '../../providers/embedding.provider.js';
 
 export async function embedAndIndexStep(input: { evidenceFileId: string; caseId: string }) {
   const pendingNarratives = await prisma.caseNarrativeEmbedding.findMany({
@@ -20,7 +20,7 @@ export async function embedAndIndexStep(input: { evidenceFileId: string; caseId:
   const textsToEmbed = pendingNarratives.map(n => n.textSnippet);
   const embeddings = await provider.embed(textsToEmbed);
 
-  const store = new PineconeStore(); 
+  const store = getVectorStore(); 
   
   const namespace = `case:${input.caseId}`;
   const records = pendingNarratives.map((row, i) => ({

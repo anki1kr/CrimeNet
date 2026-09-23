@@ -19,14 +19,12 @@ import { env } from '../env.js';
  * Returns a centrally configured ChatOpenAI instance.
  * Applies API keys, timeouts, and max retry limits from the environment.
  */
+import { DefaultLLMProvider } from '../providers/llm.provider.js';
+
+const llmProvider = new DefaultLLMProvider();
+
 export function getHarnessLlm(overrides?: { temperature?: number }) {
-  return new ChatOpenAI({
-    openAIApiKey: env.OPENAI_API_KEY,
-    modelName: 'gpt-4o-mini',
-    temperature: overrides?.temperature ?? 0,
-    maxRetries: env.LLM_MAX_RETRIES,
-    timeout: env.LLM_TIMEOUT_MS,
-  });
+  return llmProvider.getHarnessLlm(overrides);
 }
 
 // ── Circuit Breaker State ──

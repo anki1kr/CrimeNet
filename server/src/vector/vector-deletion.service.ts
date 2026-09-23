@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
-import { PineconeStore } from './pinecone.store.js';
+import { getVectorStore } from '../providers/vector-store.factory.js';
+import { env } from '../env.js';
 
 export async function deleteEvidenceVectors(evidenceFileId: string) {
   // 1. Get all narrative embeddings
@@ -9,8 +10,8 @@ export async function deleteEvidenceVectors(evidenceFileId: string) {
   });
 
   if (chunks.length > 0) {
-    const store = new PineconeStore();
-    // Assuming they all belong to the same caseId, but let's group to be safe
+    const store = getVectorStore();
+    // Group by caseId namespace
     const byNamespace: Record<string, string[]> = {};
     for (const chunk of chunks) {
       const ns = `case:${chunk.caseId}`;
@@ -22,15 +23,16 @@ export async function deleteEvidenceVectors(evidenceFileId: string) {
     }
   }
 
-  // 2. Get all face embeddings
+  // 2. Get all face embeddings – face store is always Pinecone (biometric index)
   const faces = await prisma.faceEmbedding.findMany({
     where: { evidenceFileId },
     select: { id: true }
   });
 
   if (faces.length > 0) {
-    const { env } = await import('../env.js');
     const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
+    // Face vectors always go to the dedicated face store (Pinecone)
+    const { PineconeStore } = await import('../providers/pinecone.store.js');
     const faceStore = new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
     await faceStore.delete(FACE_NAMESPACE, faces.map(f => f.id));
   }
@@ -44,7 +46,7 @@ export async function deleteCaseVectors(caseId: string) {
   });
 
   if (chunks.length > 0) {
-    const store = new PineconeStore();
+    const store = getVectorStore();
     await store.delete(`case:${caseId}`, chunks.map(c => c.id));
   }
 
@@ -61,8 +63,8 @@ export async function deleteCaseVectors(caseId: string) {
       select: { id: true }
     });
     if (faces.length > 0) {
-      const { env } = await import('../env.js');
       const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
+      const { PineconeStore } = await import('../providers/pinecone.store.js');
       const faceStore = new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
       await faceStore.delete(FACE_NAMESPACE, faces.map(f => f.id));
     }

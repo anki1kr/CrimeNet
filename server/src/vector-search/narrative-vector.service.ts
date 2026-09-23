@@ -1,9 +1,9 @@
 import { logger } from '../utils/logger.js';
-import { PineconeStore } from '../vector/pinecone.store.js';
-import { OpenAIEmbeddingProvider } from '../vector/embedding.provider.js';
+import { getVectorStore } from '../providers/vector-store.factory.js';
+import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
+import { getRerankerProvider } from '../providers/reranker.provider.js';
 import { env } from '../env.js';
 import prisma from '../lib/db.js';
-import { Pinecone } from '@pinecone-database/pinecone';
 
 export interface SemanticSearchResult {
   text: string;
@@ -17,9 +17,7 @@ export async function searchCaseNarrative(
   k: number = 5,
 ): Promise<SemanticSearchResult[]> {
   const namespace = `case:${caseId}`;
-  
-  // We use the new pinecone store directly
-  const store = new PineconeStore(env.RAG_HYBRID_SEARCH_ENABLED ? env.PINECONE_HYBRID_INDEX_NAME : env.PINECONE_INDEX_NAME);
+  const store = getVectorStore();
   const embeddingProvider = new OpenAIEmbeddingProvider();
   
   const fetchCount = env.RAG_RERANK_ENABLED ? Math.max(k * 4, 20) : k;
@@ -28,7 +26,9 @@ export async function searchCaseNarrative(
   const [denseVector] = await embeddingProvider.embed([queries.retrievalQuery]);
 
   let sparseVector = undefined;
-  if (env.RAG_HYBRID_SEARCH_ENABLED) {
+  if (env.RAG_HYBRID_SEARCH_ENABLED && env.VECTOR_STORE === 'pinecone') {
+    // Sparse embeddings only supported with Pinecone hybrid index
+    const { Pinecone } = await import('@pinecone-database/pinecone');
     const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
     const sparseResult = await pc.inference.embed({
       model: 'pinecone-sparse-english-v0',
@@ -40,18 +40,15 @@ export async function searchCaseNarrative(
     if (sparseData.vectorType !== 'sparse') throw new Error('Unexpected sparse vector shape');
     
     const alpha = env.RAG_HYBRID_ALPHA;
-    // apply alpha
     const scaledDense = denseVector!.map(v => v * alpha);
-    const scaledSparse = {
+    sparseVector = {
       indices: sparseData.sparseIndices,
       values: sparseData.sparseValues.map(v => v * (1 - alpha))
     };
-
-    sparseVector = scaledSparse;
     denseVector!.splice(0, denseVector!.length, ...scaledDense);
   }
 
-  // 2. Search Pinecone (only gets IDs/Metadata, no text!)
+  // 2. Query vector store
   let rawResults = await store.query(namespace, {
     vector: denseVector!,
     sparse: sparseVector,
@@ -65,53 +62,42 @@ export async function searchCaseNarrative(
   const dbChunks = await prisma.caseNarrativeEmbedding.findMany({
     where: { 
       id: { in: chunkIds },
-      caseId: caseId // extra safety!
+      caseId: caseId
     }
   });
 
   const chunkMap = new Map(dbChunks.map(c => [c.id, c.textSnippet]));
 
-  // Re-map the results to inject text
-  let results = rawResults.map(r => {
-    return {
-      doc: {
-        pageContent: chunkMap.get(r.metadata!.chunkId!) || '',
-        metadata: r.metadata!
-      },
-      score: r.score ?? 0
-    };
-  }).filter(r => r.doc.pageContent !== ''); // Drop if missing in DB
+  let results = rawResults.map(r => ({
+    doc: {
+      pageContent: chunkMap.get(r.metadata!.chunkId as string) || '',
+      metadata: r.metadata!
+    },
+    score: r.score ?? 0
+  })).filter(r => r.doc.pageContent !== '');
 
-  // 4. Rerank using ORIGINAL rerankQuery
+  // 4. Rerank using the configured provider
   if (env.RAG_RERANK_ENABLED && results.length > 0) {
     try {
+      const reranker = getRerankerProvider();
       const documents = results.map(r => r.doc.pageContent);
-      const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
-      const rerankResponse = await pc.inference.rerank({
-        model: env.RAG_RERANK_MODEL,
-        query: queries.rerankQuery, // ORIGINAL question
-        documents,
-        topN: env.RAG_RERANK_TOP_N,
-        returnDocuments: false,
-      });
+      const rankedResults = await reranker.rerank(queries.rerankQuery, documents, env.RAG_RERANK_TOP_N);
 
-      const rerankedResults: any[] = [];
-      for (const ranked of rerankResponse.data) {
+      const rerankedResults: typeof results = [];
+      for (const ranked of rankedResults) {
         const original = results[ranked.index];
         if (original) {
           rerankedResults.push({ doc: original.doc, score: ranked.score });
         }
       }
-      
       results = rerankedResults;
     } catch (error) {
       logger.warn(error, `[narrative-vector] Reranking failed for query "${queries.rerankQuery}":`);
-      // Fallback
       results = results.slice(0, k);
     }
   }
 
-  return results.map(r => ({
+  return results.slice(0, k).map(r => ({
     text: r.doc.pageContent,
     metadata: r.doc.metadata,
     score: r.score,

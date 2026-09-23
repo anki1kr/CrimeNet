@@ -1,4 +1,5 @@
 import { env } from '../env.js';
+import { safeFetch } from '../utils/fetch.js';
 import crypto from 'node:crypto';
 
 export interface EmbeddingProvider {
@@ -16,8 +17,8 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
   constructor() {
     this.model = env.EMBEDDING_MODEL || 'text-embedding-3-small';
     this.dim = env.EMBEDDING_DIM || 1536;
-    this.apiKey = env.OPENAI_API_KEY;
-    this.baseUrl = env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+    this.apiKey = env.LLM_API_KEY;
+    this.baseUrl = env.EMBEDDING_BASE_URL || 'https://api.openai.com/v1';
   }
 
   async embed(texts: string[]): Promise<number[][]> {
@@ -30,7 +31,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
     for (let i = 0; i < texts.length; i += BATCH_SIZE) {
       const batch = texts.slice(i, i + BATCH_SIZE);
       
-      const response = await fetch(`${this.baseUrl}/embeddings`, {
+      const response = await safeFetch(`${this.baseUrl}/embeddings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

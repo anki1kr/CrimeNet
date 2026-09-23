@@ -4,6 +4,7 @@ export type VectorMetadata = {
   chunkId?: string;
   page?: number;
   chunkIndex?: number;
+  text?: string;
   classification?: string;
   embeddingModel?: string;
   engine?: string;
@@ -28,7 +29,7 @@ export interface VectorQuery {
     values: number[];
   };
   topK: number;
-  filter?: Record<string, any>;
+  filter?: Record<string, any> & { textQuery?: string };
 }
 
 export interface VectorStore {
