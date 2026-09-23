@@ -43,6 +43,8 @@ import { unmaskRouter } from './unmask.routes.js';
 import { offenceRouter } from './offence.routes.js';
 import { meRouter } from './me.routes.js';
 
+import { erasureRouter } from './erasure.routes.js';
+
 /**
  * Mount all application routers onto the Express app.
  * Call this once, after body-parsing middleware but before the error handler.
@@ -70,6 +72,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/warrants', warrantRouter);
   app.use('/api/unmask', unmaskRouter);
   app.use('/api/offences', offenceRouter);
+  app.use('/api/erasure', erasureRouter);
   app.use('/api', memoryRouter);
   app.use('/api', preferencesRouter);
   app.use('/api/me', meRouter);

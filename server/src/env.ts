@@ -178,6 +178,10 @@ export const envSchema = z.object({
   // generation (LLM writes Cypher directly). Default false — the safe typed-tool
   // path is always used first; Text2Cypher is only the last-resort fallback.
   AGENT_FREE_CYPHER: stringbool().default(false),
+
+  // ── Operations & Retention ──────────────────────────────────────────────────
+  RETENTION_DRY_RUN: stringbool().default(true),
+  AUDIT_RETENTION_DAYS: z.string().default('180'),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

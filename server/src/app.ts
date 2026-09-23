@@ -1,3 +1,6 @@
+import { telemetrySdk, telemetryMiddleware, metricsHandler } from './ops/telemetry.js';
+telemetrySdk.start();
+
 import { logger } from './utils/logger.js';
 import express from 'express';
 import cors from 'cors';
@@ -16,6 +19,14 @@ import { auditContextMiddleware } from './middleware/audit-context.middleware.js
 import { startOutboxRelay } from './outbox-relay.js';
 
 export const app = express();
+
+app.use(telemetryMiddleware);
+
+import { requireAuth } from './middleware/require-auth.middleware.js';
+import { requirePermission } from './auth/rbac.middleware.js';
+
+// Protected metrics endpoint
+app.get('/metrics', requireAuth, requirePermission('system', 'config'), metricsHandler);
 
 app.use(auditContextMiddleware);
 

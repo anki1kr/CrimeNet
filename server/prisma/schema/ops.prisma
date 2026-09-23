@@ -1,0 +1,39 @@
+enum RetentionAction {
+  SOFT_DELETE
+  ERASE
+  ARCHIVE
+}
+
+model RetentionPolicy {
+  id        String          @id @default(cuid())
+  category  String          @unique // e.g. "CASE_DATA", "AUDIT_LOGS", "EXPORTS"
+  days      Int
+  action    RetentionAction
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@map("retention_policy")
+}
+
+enum ErasureStatus {
+  PENDING
+  APPROVED_PARTIAL // Supervisor approved, waiting for admin
+  APPROVED_FULL
+  REJECTED
+  COMPLETED
+  FAILED
+}
+
+model ErasureRequest {
+  id              String        @id @default(cuid())
+  caseId          String
+  requesterId     String
+  reason          String
+  supervisorId    String?
+  adminId         String?
+  status          ErasureStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@map("erasure_request")
+}

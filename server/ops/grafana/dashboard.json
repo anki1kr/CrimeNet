@@ -1,0 +1,29 @@
+{
+  "title": "CrimeNet Operations",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Request Latency",
+      "targets": [
+        {
+          "expr": "rate(http_request_duration_seconds_sum[5m]) / rate(http_request_duration_seconds_count[5m])",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Queue Depth",
+      "targets": [
+        { "expr": "inngest_queue_depth" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "LLM Cost (USD)",
+      "targets": [
+        { "expr": "sum(llm_cost_usd_total)" }
+      ]
+    }
+  ]
+}

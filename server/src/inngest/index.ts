@@ -8,6 +8,7 @@ import { graphDriftMonitor } from './functions/graph-drift.js';
 import { computeAnalytics } from './functions/compute-analytics.js';
 import { cleanupExpiredThreads } from './functions/cleanup-expired-threads.js';
 import { resolveCdrCellTowers } from './functions/cdr-tower-resolve.function.js';
+import { runRetentionJob } from '../ops/retention.job.js';
 
 // All functions exported as an array for the Inngest serve handler.
 export const functions = [
@@ -21,4 +22,5 @@ export const functions = [
   computeAnalytics,
   cleanupExpiredThreads,
   resolveCdrCellTowers,
+  runRetentionJob,
 ];
