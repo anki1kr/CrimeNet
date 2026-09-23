@@ -89,6 +89,7 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "graph:constraints": "bun src/graph/schema/apply-constraints.ts",
     "graph:rebuild": "bun scripts/graph-rebuild.ts",
-    "bootstrap:admin": "bun scripts/bootstrap-admin.ts"
+    "bootstrap:admin": "bun scripts/bootstrap-admin.ts",
+    "watermark:trace": "bun scripts/watermark-trace.ts"
   }
 }

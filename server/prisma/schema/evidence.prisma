@@ -74,8 +74,14 @@ model EvidenceFile {
   accessRequestItems AccessRequestItem[]
   accessGrants       AccessGrant[]
 
+  // X2 DLP back-relations
+  isTripwire         Boolean          @default(false) // Synthetic decoy — never a real file
+  viewerTokens       ViewerToken[]
+  downloadReceipts   DownloadReceipt[]
+
   @@unique([caseId, sha256Hash])
   @@index([caseId])
+  @@index([isTripwire])
   @@map("evidence_file")
 }
 

@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import hmac
 import json
-from fastapi import FastAPI, UploadFile, File, Form, Depends, Header, HTTPException, status
+from fastapi import FastAPI, UploadFile, File, Form, Depends, Header, HTTPException, status, Request
 from fastapi.responses import Response, JSONResponse
 import pdfplumber
 from rapidocr_onnxruntime import RapidOCR
@@ -14,9 +14,16 @@ import cairosvg
 from pillow_heif import register_heif_opener
 from PIL import Image
 
+# X2 DLP submodules
+from render import router as render_router
+from watermark_ops import router as watermark_router
+
 register_heif_opener()
 
 app = FastAPI(title="Document Analysis Service")
+# Mount X2 routers
+app.include_router(render_router)
+app.include_router(watermark_router)
 
 INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "fallback")
 

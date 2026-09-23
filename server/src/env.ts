@@ -204,6 +204,26 @@ export const envSchema = z.object({
   SLA_ROUTINE_MINUTES: z.string().optional().default('60').transform(v => parseInt(v, 10)).pipe(z.number().int().min(1)),
   EXCLUDE_REQUESTER_CHAIN: stringbool().default(true),
   AUTO_APPROVE_SAME_DISTRICT_VIEW: stringbool().default(true),
+
+  // ── X2 DLP — Deterrence and Detection ────────────────────────────────────
+  // Tripwires are gated by counsel approval — default false until confirmed.
+  TRIPWIRES_ENABLED: stringbool().default(false),
+  DLP_VIEWER_TOKEN_TTL_S: z.coerce.number().int().min(10).max(3600).default(60),
+  // Per-role daily download budgets (files and MB)
+  DLP_BUDGET_INSPECTOR_FILES_DAY: z.coerce.number().int().min(1).default(10),
+  DLP_BUDGET_INSPECTOR_MB_DAY: z.coerce.number().int().min(1).default(500),
+  DLP_BUDGET_SUPERVISOR_FILES_DAY: z.coerce.number().int().min(1).default(20),
+  DLP_BUDGET_SUPERVISOR_MB_DAY: z.coerce.number().int().min(1).default(1024),
+  DLP_BUDGET_FORENSIC_FILES_DAY: z.coerce.number().int().min(1).default(30),
+  DLP_BUDGET_FORENSIC_MB_DAY: z.coerce.number().int().min(1).default(2048),
+  // Comma-separated CIDR blocks allowed per classification (empty = allow all).
+  // RESTRICTED evidence can only be accessed from these networks.
+  ACCESS_ALLOWED_CIDRS: z.string().optional().default(''),
+  // Require a registered WebAuthn device for RESTRICTED evidence access.
+  RESTRICTED_REQUIRE_REGISTERED_DEVICE: stringbool().default(false),
+  // HMAC secret for invisible watermark payload derivation.
+  // Generate: openssl rand -hex 32
+  WATERMARK_HMAC_SECRET: z.string().min(16).optional(),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

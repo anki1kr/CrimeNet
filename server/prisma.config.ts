@@ -10,6 +10,6 @@ export default defineConfig({
   },
   datasource: {
     url: process.env["DATABASE_URL"],
-    shadowDatabaseUrl: "postgresql://postgres:postgres@localhost:5432/shadow_crimenet",
+    shadowDatabaseUrl: "postgresql://postgres:dummy@localhost:5432/shadow_crimenet",
   },
 });

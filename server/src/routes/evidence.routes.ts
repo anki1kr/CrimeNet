@@ -2,21 +2,24 @@ import { withAudit } from '../middleware/audit.middleware.js';
 /**
  * Evidence routes — all endpoints under /api/evidence.
  * P04: evidence:upload permission + case-level access check.
+ * X2: preview/download replaced with secure viewer (viewer-session, tile,
+ *     download-working-copy). No presigned S3 URLs reach the browser.
  */
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
-import { requirePermission, requireWarrant } from '../auth/rbac.middleware.js';
+import { requirePermission } from '../auth/rbac.middleware.js';
 import { uploadSingleFile } from '../middleware/upload.middleware.js';
 import {
   uploadEvidenceCases,
   getEvidenceCases,
   getEvidenceDetails,
-  downloadEvidence,
-  previewEvidence,
   verifyEvidence,
   importPreviewController,
-  importCommitController
+  importCommitController,
+  getViewerSession,
+  getTile,
+  downloadWorkingCopy,
 } from '../controllers/evidence.controller.js';
 import rateLimit from 'express-rate-limit';
 
@@ -26,6 +29,22 @@ const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 50,
   message: 'Too many evidence uploads from this IP, please try again later.',
+});
+
+const downloadLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute window
+  limit: 10,
+  message: 'Too many download requests. Please wait before downloading more.',
+  // Use session user id as the key so limits are per-user, not per-IP.
+  // Falls back to ip for anonymous requests (should not happen on authed routes).
+  keyGenerator: (req) => {
+    const userId = (req.session as any)?.user?.id;
+    return typeof userId === 'string' ? userId : (req.ip ?? 'anon');
+  },
+  skip: (req) => {
+    // Only apply to authenticated users — requireAuth already ran
+    return !((req.session as any)?.user?.id);
+  },
 });
 
 evidenceRouter.use(requireAuth);
@@ -51,20 +70,30 @@ evidenceRouter.get('/:id',
   asyncHandler(getEvidenceDetails),
 );
 
-evidenceRouter.get('/:id/download',
-  withAudit('EVIDENCE_DOWNLOAD', 'evidence'),
-  asyncHandler(downloadEvidence),
+// X2: Secure viewer — issues a single-use viewer token; no bytes leave here
+evidenceRouter.get('/:id/viewer-session',
+  withAudit('EVIDENCE_VIEW', 'evidence'),
+  asyncHandler(getViewerSession),
 );
 
-evidenceRouter.get('/:id/preview',
-  withAudit('EVIDENCE_VIEW', 'evidence'),
-  asyncHandler(previewEvidence),
+// X2: Tile streaming — consumes viewer token, returns watermarked PNG
+evidenceRouter.get('/:id/tile/:page',
+  withAudit('EVIDENCE_VIEW_TILE', 'evidence'),
+  asyncHandler(getTile),
+);
+
+// X2: Download working copy — watermarked, budgeted, receipt-anchored
+evidenceRouter.get('/:id/download-working-copy',
+  withAudit('EVIDENCE_DOWNLOAD', 'evidence'),
+  downloadLimiter,
+  asyncHandler(downloadWorkingCopy),
 );
 
 evidenceRouter.post('/:id/verify',
   withAudit('EVIDENCE_VERIFY', 'evidence'),
   asyncHandler(verifyEvidence),
 );
+
 evidenceRouter.post('/:id/reprocess',
   withAudit('WRITE', 'evidence'),
   requirePermission('evidence', 'upload', {

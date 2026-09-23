@@ -40,7 +40,10 @@ export type Resource =
   | 'offence'  // offence catalogue (P22-D)
   | 'accessRequest'  // X1 access request management
   | 'accessGrant'    // X1 grant management
-  | 'inquiry';       // X1 preliminary inquiry
+  | 'inquiry'        // X1 preliminary inquiry
+  | 'tripwire'       // X2 synthetic decoy records
+  | 'dlpBudget'      // X2 download budget self-service
+  | 'device';        // X2 registered device management
 
 // Actions
 export type Action =

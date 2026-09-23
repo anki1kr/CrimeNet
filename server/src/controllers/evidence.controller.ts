@@ -8,10 +8,16 @@ import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { ingest } from '../evidence/evidence-intake.service.js';
 import type { EvidenceSourceType } from '../generated/prisma/enums.js';
-import { getPresignedDownloadUrl } from '../storage/object-store.js';
+import { downloadAsBuffer } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
 import { resolveEvidenceAccess } from '../access/access-grant.service.js';
 import type { Role } from '../auth/policy/types.js';
+import { issueViewerToken, consumeViewerToken } from '../dlp/viewer-token.service.js';
+import { buildWatermarkText, deriveWatermarkId, renderTile, embedInvisibleWatermark } from '../dlp/watermark.service.js';
+import { checkBudget, recordDownload } from '../dlp/download-budget.service.js';
+import { checkTripwire } from '../dlp/tripwire.service.js';
+import { checkNetworkFence } from '../dlp/network-fence.service.js';
+import { createHash } from 'crypto';
 
 export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
@@ -118,46 +124,176 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
   AppResponse.ok(res, 'Evidence retrieved', { evidence });
 }
 
-export async function downloadEvidence(req: Request, res: Response): Promise<void> {
+/**
+ * GET /api/evidence/:id/viewer-session
+ * Issues a single-use viewer token. No bytes or URLs leave this response.
+ * The token is used by the client to request individual page tiles.
+ */
+export async function getViewerSession(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const sessionUser = req.session?.user as Record<string, unknown>;
-  const user = {
-    id: sessionUser.id as string,
-    role: sessionUser.role as Role,
-    policeStationId: sessionUser.policeStationId as string | undefined,
-  };
+  const userId = sessionUser.id as string;
+  const role = sessionUser.role as Role;
 
-  // X1 enforcement: resolveEvidenceAccess throws 403 if access is denied
-  await resolveEvidenceAccess(user, id, 'DOWNLOAD');
+  await resolveEvidenceAccess({ id: userId, role, policeStationId: sessionUser.policeStationId as string | undefined }, id, 'VIEW');
 
-  const evidence = await prisma.evidenceFile.findUnique({ where: { id } });
-  if (!evidence) {
-    throw AppError.notFound(404, 'Evidence not found');
-  }
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id },
+    include: { case: { select: { classification: true, policeStation: { select: { name: true } } } } },
+  });
+  if (!evidence) throw AppError.notFound(404, 'Evidence not found');
 
-  const url = await getPresignedDownloadUrl(evidence.storageKey, 3600);
-  AppResponse.ok(res, 'Download URL generated', { url });
+  // Check tripwire (silent — does not block)
+  await checkTripwire({ resourceType: 'EVIDENCE_FILE', resourceId: id, userId, userRole: role, action: 'VIEW' });
+
+  const classification = evidence.case.classification;
+  const ip = (req.ip ?? '0.0.0.0').replace('::ffff:', '');
+  const sessionId = (req.session as any)?.session?.id ?? 'unknown';
+
+  await checkNetworkFence({ userId, classification, ip });
+
+  const watermarkText = buildWatermarkText({
+    userName: sessionUser.name as string ?? 'Unknown',
+    userEmail: sessionUser.email as string ?? 'unknown@unknown',
+    stationName: evidence.case.policeStation?.name ?? 'Unknown Station',
+    sessionShort: sessionId.slice(0, 8),
+    ipHash: createHash('sha256').update(ip).digest('hex').slice(0, 8),
+  });
+
+  const mimeType = evidence.detectedMimeType ?? evidence.declaredMimeType;
+  const totalPages = mimeType === 'application/pdf' ? 1 : 1; // Doc service returns per-page
+
+  const session = await issueViewerToken({
+    userId, evidenceFileId: id, sessionId, ip,
+    userAgent: req.headers['user-agent'] ?? '',
+    totalPages,
+    watermarkLabel: watermarkText.split(' | ')[0] ?? '',
+  });
+
+  AppResponse.ok(res, 'Viewer session issued', {
+    ...session,
+    // No storageKey, no object-store URL
+    classification,
+    mimeType,
+    fileName: evidence.originalFileName,
+    isRestricted: classification === 'RESTRICTED',
+  });
 }
 
-export async function previewEvidence(req: Request, res: Response): Promise<void> {
+/**
+ * GET /api/evidence/:id/tile/:page?token=<tokenId>
+ * Validates token, fetches from R2 server-side, applies visible watermark,
+ * returns PNG. No original bytes or URLs reach the browser.
+ */
+export async function getTile(req: Request, res: Response): Promise<void> {
+  const id = req.params.id as string;
+  const pageParam = req.params.page;
+  const page = parseInt(Array.isArray(pageParam) ? pageParam[0] ?? '1' : (pageParam ?? '1'), 10);
+  const rawToken = req.query.token;
+  const tokenId: string | undefined = Array.isArray(rawToken)
+    ? (rawToken[0] as string)
+    : typeof rawToken === 'string' ? rawToken : undefined;
+  const sessionUser = req.session?.user as Record<string, unknown>;
+  const userId = sessionUser.id as string;
+
+  if (!tokenId) throw AppError.badRequest(400, 'Viewer token required (query param: token).');
+
+  const ip = (req.ip ?? '0.0.0.0').replace('::ffff:', '');
+  const ua = req.headers['user-agent'] ?? '';
+
+  const { evidenceFileId } = await consumeViewerToken({ tokenId, userId, ip, userAgent: ua });
+  if (evidenceFileId !== id) throw AppError.forbidden(403, 'Token evidence mismatch.');
+
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id },
+    include: { case: { select: { classification: true, policeStation: { select: { name: true } } } } },
+  });
+  if (!evidence) throw AppError.notFound(404, 'Evidence not found');
+
+  const sessionId = (req.session as any)?.session?.id ?? 'unknown';
+  const watermarkText = buildWatermarkText({
+    userName: sessionUser.name as string ?? 'Unknown',
+    userEmail: sessionUser.email as string ?? 'unknown@unknown',
+    stationName: evidence.case.policeStation?.name ?? 'Unknown Station',
+    sessionShort: sessionId.slice(0, 8),
+    ipHash: createHash('sha256').update(ip).digest('hex').slice(0, 8),
+  });
+
+  const tileBuffer = await renderTile({
+    storageKey: evidence.storageKey,
+    page,
+    watermarkText,
+    classification: evidence.case.classification,
+  });
+
+  // Issue a NEW token for the next page (the old one is consumed)
+  const nextToken = await issueViewerToken({
+    userId, evidenceFileId: id, sessionId, ip, userAgent: ua,
+    totalPages: 1, watermarkLabel: watermarkText.split(' | ')[0] ?? '',
+  });
+
+  res.set({
+    'Content-Type': 'image/png',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-Next-Viewer-Token': nextToken.tokenId,
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.send(tileBuffer);
+}
+
+/**
+ * GET /api/evidence/:id/download-working-copy
+ * Downloads a watermarked working copy. Never alters the stored original.
+ * Budget-gated, ledger-anchored, receipt-written.
+ */
+export async function downloadWorkingCopy(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const sessionUser = req.session?.user as Record<string, unknown>;
-  const user = {
-    id: sessionUser.id as string,
-    role: sessionUser.role as Role,
-    policeStationId: sessionUser.policeStationId as string | undefined,
-  };
+  const userId = sessionUser.id as string;
+  const role = sessionUser.role as Role;
 
-  // X1 enforcement: VIEW level
-  await resolveEvidenceAccess(user, id, 'VIEW');
+  const accessResult = await resolveEvidenceAccess(
+    { id: userId, role, policeStationId: sessionUser.policeStationId as string | undefined }, id, 'DOWNLOAD'
+  );
 
-  const evidence = await prisma.evidenceFile.findUnique({ where: { id } });
-  if (!evidence) {
-    throw AppError.notFound(404, 'Evidence not found');
-  }
+  const evidence = await prisma.evidenceFile.findUnique({
+    where: { id },
+    include: { case: { select: { classification: true } } },
+  });
+  if (!evidence) throw AppError.notFound(404, 'Evidence not found');
 
-  const url = await getPresignedDownloadUrl(evidence.storageKey, 900);
-  AppResponse.ok(res, 'Preview URL generated', { url });
+  const classification = evidence.case.classification;
+  const ip = (req.ip ?? '0.0.0.0').replace('::ffff:', '');
+
+  await checkNetworkFence({ userId, classification, ip });
+  await checkTripwire({ resourceType: 'EVIDENCE_FILE', resourceId: id, userId, userRole: role, action: 'DOWNLOAD' });
+
+  const { stepUpRequired } = await checkBudget(userId, role, evidence.sizeBytes as bigint, classification);
+
+  const sessionId = (req.session as any)?.session?.id ?? 'unknown';
+  const watermarkId = deriveWatermarkId({ userId, sessionId, evidenceFileId: id });
+
+  // Fetch original buffer, embed invisible mark
+  const originalBuffer = await downloadAsBuffer(evidence.storageKey);
+  const markedBuffer = await embedInvisibleWatermark(originalBuffer, watermarkId);
+
+  const deliveredSha256 = createHash('sha256').update(markedBuffer).digest('hex');
+
+  await recordDownload({
+    userId, evidenceFileId: id,
+    grantId: accessResult.grantId ?? null,
+    deliveredSha256, watermarkId,
+    sizeBytes: BigInt(markedBuffer.length), role, classification,
+  });
+
+  res.set({
+    'Content-Type': evidence.detectedMimeType ?? 'application/octet-stream',
+    'Content-Disposition': `attachment; filename="${evidence.originalFileName}"`,
+    'Cache-Control': 'no-store',
+    'X-Watermark-Id': watermarkId.slice(0, 8),
+    ...(stepUpRequired ? { 'X-Step-Up-Required': '1' } : {}),
+  });
+  res.send(markedBuffer);
 }
 
 export async function verifyEvidence(req: Request, res: Response): Promise<void> {

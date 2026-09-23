@@ -85,10 +85,11 @@ export const POLICY_MATRIX: PolicyMatrix = {
     policeStation: { manage: { scope: 'all' } },
   },
 
-  // AUDIT_LOGGER: audit log and security alerts ONLY.
+  // AUDIT_LOGGER: audit log, security alerts, and tripwire management ONLY.
   // Never case content — not even read.
   AUDIT_LOGGER: {
-    audit:   { read: { scope: 'all' }, verify: { scope: 'all' } },
-    auditLog:{ read: { scope: 'all' } },
+    audit:    { read: { scope: 'all' }, verify: { scope: 'all' } },
+    auditLog: { read: { scope: 'all' } },
+    tripwire: { read: { scope: 'all' }, write: { scope: 'all' }, manage: { scope: 'all' } },
   },
 };

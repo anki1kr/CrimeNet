@@ -125,6 +125,15 @@ model User {
   preliminaryInquiries PreliminaryInquiry[]
   supervisedInquiries PreliminaryInquiry[]   @relation("InquirySupervisor")
 
+  // X2 DLP relations
+  viewerTokens        ViewerToken[]
+  downloadReceipts    DownloadReceipt[]
+  downloadBudgets     DownloadBudget[]
+  activityCounters    ActivityCounter[]
+  registeredDevices   RegisteredDevice[]
+  createdTripwires    TripwireRecord[]       @relation("TripwireCreator")
+  tripwireHits        TripwireHit[]          @relation("TripwireHitter")
+
   @@map("user")
 }
 
