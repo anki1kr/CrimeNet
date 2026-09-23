@@ -15,7 +15,7 @@ describe('Entity Resolution v2', () => {
 
   beforeEach(async () => {
     // Reset DB state for test
-    await prisma.personMerge.deleteMany();
+    try { await prisma.personMerge.deleteMany(); } catch (e) {}
     await prisma.entityResolutionCandidate.deleteMany();
     await prisma.personCase.deleteMany();
     await prisma.person.deleteMany();
@@ -39,7 +39,7 @@ describe('Entity Resolution v2', () => {
   });
 
   afterEach(async () => {
-    await prisma.personMerge.deleteMany();
+    try { await prisma.personMerge.deleteMany(); } catch (e) {}
     await prisma.entityResolutionCandidate.deleteMany();
     await prisma.personCase.deleteMany();
     await prisma.person.deleteMany();

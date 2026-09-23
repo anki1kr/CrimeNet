@@ -14,9 +14,9 @@ export const caseExportRouter = Router();
 caseExportRouter.use(requireAuth);
 
 caseExportRouter.post('/:id/export',
-  withAudit('EXPORT', 'case-export'),// Requires caseExport write capability
+  withAudit('EXPORT', 'case-export'),// Requires case export capability
   requireStepUpMfa,
-  requirePermission('caseExport', 'write'),
+  requirePermission('case', 'export'),
   asyncHandler(async (req, res) => {
     const caseId = req.params.id as string;
     if (!caseId) throw AppError.badRequest(400, 'caseId is required');

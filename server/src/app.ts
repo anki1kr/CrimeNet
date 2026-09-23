@@ -54,7 +54,10 @@ app.use(express.urlencoded({ extended: true }));
 // @ts-ignore
 app.use('/api/inngest', serve({ client: inngest, functions, signKey: env.INNGEST_SIGNING_KEY }));
 
+import { sensitiveMaskMiddleware } from './sensitive/mask.middleware.js';
+
 // All feature routes + /healthz are registered here.
+app.use(sensitiveMaskMiddleware);
 registerRoutes(app);
 
 app.use(errorHandler);

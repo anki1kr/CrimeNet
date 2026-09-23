@@ -23,6 +23,7 @@ import { invitedUserRouter } from './invited-user.routes.js';
 import { healthRouter, readyRouter } from './health.routes.js';
 import { caseRouter } from './case.routes.js';
 import { cdrRouter } from './cdr.routes.js';
+import { moneyRouter } from './money.routes.js';
 import { policeStationRouter } from './police-station.routes.js';
 import { entityResolutionRouter } from './entity-resolution.routes.js';
 import { peopleRouter } from './people.routes.js';
@@ -38,6 +39,8 @@ import { crossCaseSearchRouter } from './cross-case-search.routes.js';
 import { warrantRouter } from './warrant.routes.js';
 import { memoryRouter } from './memory.routes.js';
 import { preferencesRouter } from './preferences.routes.js';
+import { unmaskRouter } from './unmask.routes.js';
+import { offenceRouter } from './offence.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -50,6 +53,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/invited-users', invitedUserRouter);
   app.use('/api/cases', caseRouter);
   app.use('/api/cases/:caseId/cdr', cdrRouter);
+  app.use('/api/cases/:id/money', moneyRouter);
   app.use('/api/cases', caseExportRouter);
   app.use('/api/police-stations', policeStationRouter);
   app.use('/api/entity-resolution', entityResolutionRouter);
@@ -63,6 +67,8 @@ export function registerRoutes(app: Express): void {
   app.use('/api/audit', auditRouter);
   app.use('/api/ledger', ledgerRouter);
   app.use('/api/warrants', warrantRouter);
+  app.use('/api/unmask', unmaskRouter);
+  app.use('/api/offences', offenceRouter);
   app.use('/api', memoryRouter);
   app.use('/api', preferencesRouter);
 }

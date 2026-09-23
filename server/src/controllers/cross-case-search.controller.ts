@@ -64,6 +64,9 @@ export async function handleCrossCaseSearch(req: Request, res: Response): Promis
           if (face.person) {
             for (const link of face.person.caseLinks) {
               if (allowedCaseIds.has(link.caseId)) {
+                if (face.person.isMinor && ['CLOSED', 'ARCHIVED'].includes(link.case.status)) {
+                  continue; // P22-C: Minors excluded from cross-case search when case disposed
+                }
                 matchingCases.set(link.caseId, {
                   id: link.case.id,
                   firNumber: link.case.firNumber,
@@ -83,9 +86,10 @@ export async function handleCrossCaseSearch(req: Request, res: Response): Promis
     // We'll also just check exact Person ID case links.
     const personCases = await prisma.personCase.findMany({
          where: { personId, case: caseWhere },
-         include: { case: true }
+         include: { case: true, person: true }
        });
        for (const pc of personCases) {
+         if (pc.person?.isMinor && ['CLOSED', 'ARCHIVED'].includes(pc.case.status)) continue;
          matchingCases.set(pc.caseId, {
            id: pc.case.id,
            firNumber: pc.case.firNumber,
@@ -114,6 +118,7 @@ export async function handleCrossCaseSearch(req: Request, res: Response): Promis
     for (const phone of phones) {
       for (const claim of phone.ownershipClaims) {
         for (const link of claim.person.caseLinks) {
+          if (claim.person.isMinor && ['CLOSED', 'ARCHIVED'].includes(link.case.status)) continue;
           matchingCases.set(link.caseId, {
             id: link.case.id,
             firNumber: link.case.firNumber,
@@ -165,6 +170,7 @@ export async function handleCrossCaseSearch(req: Request, res: Response): Promis
     for (const vehicle of vehicles) {
       for (const claim of vehicle.ownershipClaims) {
         for (const link of claim.person.caseLinks) {
+          if (claim.person.isMinor && ['CLOSED', 'ARCHIVED'].includes(link.case.status)) continue;
           matchingCases.set(link.caseId, {
             id: link.case.id,
             firNumber: link.case.firNumber,

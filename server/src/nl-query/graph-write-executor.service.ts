@@ -52,6 +52,11 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
                 }
             });
         } else if (proposal.relationshipType === 'ASSOCIATED_WITH') {
+            const pAFull = await prisma.person.findUnique({ where: { id: proposal.personAId } });
+            const pBFull = await prisma.person.findUnique({ where: { id: proposal.personBId } });
+            if (pAFull?.isMinor || pBFull?.isMinor) {
+                throw AppError.badRequest(400, 'Validation failed: Minors cannot be linked via automatic associate edges.');
+            }
             await prisma.familyOrAssociate.create({
                 data: {
                     personAId: proposal.personAId,

@@ -158,9 +158,21 @@ export const envSchema = z.object({
   DB_POOL_MAX: z.coerce.number().int().default(10),
   DB_SSL: stringbool().default(false),
 
-  // ── Authorization ─────────────────────────────────────────────────────────────
-  // When true, ADMIN role can read/write case content. Default false (separation of duties).
   ADMIN_CASE_ACCESS: stringbool().default(false),
+
+  // ── P22: Export signing (Ed25519) ─────────────────────────────────────────
+  // base64-encoded 64-byte Ed25519 private key. Generate with:
+  //   node -e "const c=require('crypto');const k=c.generateKeyPairSync('ed25519');
+  //            console.log(k.privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))"
+  // In tests, an ephemeral key is generated in-process.
+  EXPORT_SIGNING_PRIVATE_KEY: z.string().optional(), // Optional — if absent, export signing is skipped
+
+  // ── P22: Mule score configurable thresholds ───────────────────────────────
+  MULE_THRESHOLD_PASS_THROUGH: z.coerce.number().min(0).max(1).default(0.9),
+  MULE_THRESHOLD_ROUND_AMOUNT: z.coerce.number().min(0).max(1).default(0.3),
+  MULE_THRESHOLD_NIGHT_RATIO: z.coerce.number().min(0).max(1).default(0.25),
+  MULE_THRESHOLD_STRUCTURING_PCT: z.coerce.number().min(0).max(1).default(0.05),
+  MULE_STRUCTURING_LIMIT: z.coerce.number().default(50000), // e.g. ₹50,000 PMLA threshold
   // ── Agent safety ─────────────────────────────────────────────────────────────
   // When true, the agentic NL-query pipeline falls back to free-form Text2Cypher
   // generation (LLM writes Cypher directly). Default false — the safe typed-tool

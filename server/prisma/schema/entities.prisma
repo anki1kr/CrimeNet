@@ -20,6 +20,7 @@ model Person {
   aliases        String[]        @default([])
   dateOfBirth    DateTime?
   gender         String?
+  isMinor        Boolean         @default(false) // JJ Act s.74 protection trigger
   status         PersonStatus    @default(UNIDENTIFIED)
   identitySource IdentitySource?
   photoR2Key     String? // representative thumbnail, R2 object key

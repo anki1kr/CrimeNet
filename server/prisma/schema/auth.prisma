@@ -115,6 +115,7 @@ model User {
   warrantApprovals2   WarrantRequest[]            @relation("WarrantApprover2")
   warrantRevocations  WarrantRequest[]            @relation("WarrantRevoker")
   personMerges        PersonMerge[]
+  unmaskLogs          PersonUnmaskLog[]
 
   @@map("user")
 }
@@ -255,3 +256,4 @@ model Passkey {
 
   @@map("passkey")
 }
+

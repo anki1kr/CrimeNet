@@ -1,5 +1,5 @@
 /**
- * RBAC policy — types for the action-aware permission matrix.
+ * RBAC policy - types for the action-aware permission matrix.
  */
 
 // Roles
@@ -26,7 +26,6 @@ export type Resource =
   | 'station'
   | 'memory'
   | 'system'
-  // legacy compat aliases — kept so older callers still compile
   | 'person'
   | 'map'
   | 'faceMatch'
@@ -36,20 +35,13 @@ export type Resource =
   | 'userManagement'
   | 'policeStation'
   | 'cdr'
-  // legacy compat aliases — kept so older callers still compile
-  | 'person'
-  | 'map'
-  | 'faceMatch'
-  | 'graphWrite'
-  | 'caseExport'
-  | 'auditLog'
-  | 'userManagement'
-  | 'policeStation'
-  | 'crossCaseSearch';
+  | 'crossCaseSearch'
+  | 'money'    // money-trail tracer (P22-A)
+  | 'offence'; // offence catalogue (P22-D)
 
 // Actions
 export type Action =
-  | 'read'   | 'write'          // generic (backward compat)
+  | 'read'   | 'write'
   | 'create' | 'update'
   | 'archive'| 'assign'
   | 'export' | 'exportSensitive'
@@ -60,7 +52,8 @@ export type Action =
   | 'request' | 'approve' | 'revoke'
   | 'invite' | 'changeRole'
   | 'readOwn'| 'eraseOwn'
-  | 'config' | 'manage';
+  | 'config' | 'manage'
+  | 'viewSensitive';
 
 // Scope
 export type Scope = 'all' | 'station' | 'assignment';
@@ -71,4 +64,3 @@ export type Grant = { scope: Scope };
 // Matrix types
 export type ResourceMatrix = Partial<Record<Resource, Partial<Record<Action, Grant>>>>;
 export type PolicyMatrix    = Record<Role, ResourceMatrix>;
-

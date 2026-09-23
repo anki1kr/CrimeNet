@@ -50,4 +50,6 @@ export function runStartupSelfCheck() {
   checkService('Ledger', env.LEDGER_SERVICE_URL);
 
   logger.info('===================================================');
+  
+  import('../offence/offence-loader.js').then(m => m.loadOffences().catch(e => logger.error('Failed to load offences:', e)));
 }
