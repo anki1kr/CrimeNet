@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { AlertCircle, CheckCircle, XCircle, Send, Paperclip, X } from 'lucide-react';
-import { hasAccess } from '@/lib/permissions';
+import { useCan } from '@/lib/hooks/use-can';
 import { useSession } from '@/features/auth/lib/auth-client';
 
 interface AgentChatPanelProps {
@@ -20,9 +20,7 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  const { data: session } = useSession();
-  const userRole = (session?.user as any)?.role;
-  const canProposeWrite = userRole ? hasAccess(userRole, 'graphWrite') : false;
+  const canProposeWrite = useCan('graphWrite', 'write', caseId);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();

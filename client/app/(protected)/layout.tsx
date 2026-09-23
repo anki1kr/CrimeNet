@@ -18,19 +18,18 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import { CanAccess } from '@/components/rbac/can-access';
-import { Resource } from '@/lib/permissions';
 import { signOut } from '@/features/auth/lib/auth-client';
 
 const navItems = [
-  { title: 'Cases', url: '/cases', icon: FileText, resource: 'case' as Resource },
-  { title: 'Graph', url: '/graph', icon: Network, resource: 'graph' as Resource },
-  { title: 'Map', url: '/map', icon: MapIcon, resource: 'map' as Resource },
-  { title: 'People', url: '/people', icon: Users, resource: 'person' as Resource },
+  { title: 'Cases', url: '/cases', icon: FileText, resource: 'case' },
+  { title: 'Graph', url: '/graph', icon: Network, resource: 'graph' },
+  { title: 'Map', url: '/map', icon: MapIcon, resource: 'map' },
+  { title: 'People', url: '/people', icon: Users, resource: 'person' },
 ];
 
 const adminItems = [
-  { title: 'Users', url: '/admin/users', icon: Settings, resource: 'userManagement' as Resource },
-  { title: 'Audit Log', url: '/admin/audit-log', icon: Shield, resource: 'auditLog' as Resource },
+  { title: 'Users', url: '/admin/users', icon: Settings, resource: 'userManagement' },
+  { title: 'Audit Log', url: '/admin/audit-log', icon: Shield, resource: 'auditLog' },
 ];
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {

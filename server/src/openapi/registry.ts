@@ -62,3 +62,81 @@ registry.registerPath({
     }
   }
 });
+
+// Auto-appended paths for P23
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/me/permissions',
+  responses: { 200: { description: 'Permissions', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases',
+  request: { query: z.object({ page: z.string().optional(), limit: z.string().optional(), q: z.string().optional(), status: z.string().optional(), classification: z.string().optional() }) },
+  responses: { 200: { description: 'Cases list', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{caseId}',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: { 200: { description: 'Case detail', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence',
+  request: { body: { content: { 'multipart/form-data': { schema: z.any() } } } },
+  responses: { 201: { description: 'Evidence uploaded', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}/timeline',
+  request: { params: z.object({ id: z.string() }) },
+  responses: { 200: { description: 'Timeline', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/persons',
+  request: { query: z.object({ q: z.string().optional(), page: z.string().optional() }) },
+  responses: { 200: { description: 'Persons list', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/persons/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: { 200: { description: 'Person detail', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/case/{caseId}',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: { 200: { description: 'Graph', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/ledger/tx-history',
+  request: { query: z.object({ page: z.string().optional(), limit: z.string().optional() }) },
+  responses: { 200: { description: 'Tx history', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/entity-resolution/candidates',
+  request: { query: z.object({ caseId: z.string().optional(), status: z.string().optional() }) },
+  responses: { 200: { description: 'Candidates', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/map/zones',
+  request: { query: z.object({ offenseType: z.string().optional(), band: z.string().optional(), windowDays: z.string().optional() }) },
+  responses: { 200: { description: 'Map zones', content: { 'application/json': { schema: z.any() } } } }
+});

@@ -78,6 +78,11 @@
             "type": "string",
             "minLength": 1
           },
+          "firYear": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2100
+          },
           "policeStationId": {
             "type": "string",
             "format": "cuid"
@@ -88,7 +93,8 @@
           },
           "narrative": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 200000
           },
           "status": {
             "type": "string",
@@ -102,18 +108,35 @@
           },
           "latitude": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
           },
           "longitude": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "occurredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "registeredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
           }
         },
         "required": [
           "firNumber",
+          "firYear",
           "policeStationId",
           "offenseType",
-          "narrative"
+          "narrative",
+          "occurredAt",
+          "registeredAt"
         ]
       },
       "UpdateCaseBody": {
@@ -123,6 +146,11 @@
             "type": "string",
             "minLength": 1
           },
+          "firYear": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2100
+          },
           "policeStationId": {
             "type": "string",
             "format": "cuid"
@@ -133,7 +161,8 @@
           },
           "narrative": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 200000
           },
           "status": {
             "type": "string",
@@ -142,16 +171,29 @@
               "UNDER_INVESTIGATION",
               "CLOSED",
               "ARCHIVED"
-            ],
-            "default": "OPEN"
+            ]
           },
           "latitude": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "minimum": -90,
+            "maximum": 90
           },
           "longitude": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "minimum": -180,
+            "maximum": 180
+          },
+          "occurredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "registeredAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
           }
         }
       },
@@ -191,6 +233,9 @@
             "type": "string",
             "enum": [
               "INSPECTOR",
+              "SUPERVISOR",
+              "ANALYST",
+              "FORENSIC_EXPERT",
               "ADMIN",
               "AUDIT_LOGGER"
             ]
@@ -346,6 +391,353 @@
                     "message",
                     "data"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/permissions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "classification",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cases list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Case detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evidence uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/timeline": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Timeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Persons list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/persons/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Person detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/case/{caseId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/tx-history": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tx history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "caseId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map/zones": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "offenseType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "band",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "windowDays",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Map zones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
                 }
               }
             }

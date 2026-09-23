@@ -14,20 +14,21 @@ export interface MapZonesResponse {
   data: CrimeZoneScore[];
 }
 
+import { apiClient } from '@/lib/api/client';
+
 export function useMapZones(filters?: { offenseType?: string; band?: string; windowDays?: number }) {
   return useQuery({
     queryKey: ['map-zones', filters],
     queryFn: async () => {
-      const searchParams = new URLSearchParams();
-      if (filters?.offenseType) searchParams.set('offenseType', filters.offenseType);
-      if (filters?.band) searchParams.set('band', filters.band);
-      if (filters?.windowDays) searchParams.set('windowDays', filters.windowDays.toString());
-
-      const res = await fetch(`/api/map/zones?${searchParams.toString()}`);
-      if (!res.ok) {
-        throw new Error('Failed to fetch map zones');
-      }
-      return res.json() as Promise<MapZonesResponse>;
+      const res = await apiClient.GET('/api/map/zones', {
+        params: { query: { 
+          offenseType: filters?.offenseType, 
+          band: filters?.band, 
+          windowDays: filters?.windowDays?.toString() 
+        } }
+      }) as any;
+      if (res.error) throw res.error;
+      return res.data as any; // Cast back to MapZonesResponse where used if needed
     },
   });
 }

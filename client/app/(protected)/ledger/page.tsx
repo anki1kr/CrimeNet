@@ -1,23 +1,25 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Shield, Link as LinkIcon, CheckCircle, AlertOctagon } from 'lucide-react';
+import { Shield, Link as LinkIcon, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { apiClient } from '@/lib/api/client';
 
 export default function LedgerExplorerPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['ledger-transactions'],
     queryFn: async () => {
-      const res = await fetch('/api/ledger/tx-history');
-      if (!res.ok) throw new Error('Failed to fetch ledger tx history');
-      return res.json();
+      const res = await apiClient.GET('/api/ledger/tx-history', {
+        params: { query: { page: '1', limit: '50' } }
+      }) as any;
+      if (res.error) throw res.error;
+      return res.data;
     },
-    // Poll every 10s to simulate live block explorer
     refetchInterval: 10000,
   });
 
-  const txs = data?.data || [];
+  const txs = (data as any)?.data?.transactions || [];
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8 max-w-7xl mx-auto">
@@ -35,12 +37,12 @@ export default function LedgerExplorerPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Tx ID</TableHead>
-              <TableHead>Type</TableHead>
+              <TableHead>Seq</TableHead>
+              <TableHead>Resource Type</TableHead>
               <TableHead>Timestamp</TableHead>
-              <TableHead>Resource</TableHead>
-              <TableHead>Reference</TableHead>
-              <TableHead>Verification</TableHead>
+              <TableHead>Resource ID</TableHead>
+              <TableHead>Entry Hash</TableHead>
+              <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -54,37 +56,31 @@ export default function LedgerExplorerPage() {
               </TableRow>
             ) : (
               txs.map((tx: any) => (
-                <TableRow key={tx.txId}>
-                  <TableCell className="font-mono text-xs max-w-[200px] truncate">
-                    <div className="flex items-center gap-2">
-                      <LinkIcon className="w-3 h-3 text-muted-foreground" />
-                      {tx.txId}
-                    </div>
+                <TableRow key={tx.id}>
+                  <TableCell className="font-mono text-xs max-w-[100px]">
+                    {tx.seq}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={tx.type === 'WARRANT' ? 'secondary' : 'default'} className="text-[10px]">
-                      {tx.type}
+                    <Badge variant="secondary" className="text-[10px]">
+                      {tx.resource_type || tx.resourceType}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                    {new Date(tx.timestamp).toLocaleString()}
+                    {new Date(tx.created_at || tx.createdAt).toLocaleString()}
                   </TableCell>
-                  <TableCell className="text-sm">
-                    {tx.resource}
+                  <TableCell className="text-sm max-w-[200px] truncate">
+                    {tx.resource_id || tx.resourceId}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {tx.ref}
+                  <TableCell className="font-mono text-xs text-muted-foreground max-w-[200px] truncate">
+                    <div className="flex items-center gap-2">
+                      <LinkIcon className="w-3 h-3 text-muted-foreground" />
+                      {tx.entry_hash || tx.entryHash}
+                    </div>
                   </TableCell>
                   <TableCell>
-                    {tx.type === 'ANCHOR' ? (
-                      <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-200 gap-1 text-[10px]">
-                        <CheckCircle className="w-3 h-3" /> Anchored
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-200 gap-1 text-[10px]">
-                        <Shield className="w-3 h-3" /> Enforced
-                      </Badge>
-                    )}
+                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-200 gap-1 text-[10px]">
+                      <CheckCircle className="w-3 h-3" /> Verified
+                    </Badge>
                   </TableCell>
                 </TableRow>
               ))

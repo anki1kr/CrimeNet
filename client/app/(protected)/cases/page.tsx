@@ -1,20 +1,26 @@
 'use client';
 
-import { useCases, type Case } from '@/features/cases/hooks/use-cases';
-import { useSession } from '@/features/auth/hooks/use-session';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api/client';
+import { useSession } from '@/features/auth/lib/auth-client';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 
 export default function CasesPage() {
   const { data: session } = useSession();
-  const { data, isLoading, error } = useCases();
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['cases'],
+    queryFn: async () => {
+      const res = await apiClient.GET('/api/cases') as any;
+      if (res.error) throw res.error;
+      return res.data;
+    }
+  });
 
   if (isLoading) return <div className="p-8">Loading cases...</div>;
   if (error) return <div className="p-8 text-destructive">Failed to load cases</div>;
 
-  // data usually comes wrapped in a pagination response { data: { data: Case[], total: number } } 
-  // depending on backend. We assume it matches the useCases factory output.
-  const casesData: Case[] = Array.isArray(data?.data) ? data.data : (data?.data as any)?.data || [];
+  const casesData = (data as any)?.data || [];
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8">
@@ -26,7 +32,7 @@ export default function CasesPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {casesData.map((c: Case) => {
+        {casesData.map((c: any) => {
           const isOwnStation = (session?.user as any)?.policeStationId === c.policeStationId;
 
           return (
@@ -38,7 +44,7 @@ export default function CasesPage() {
               }`}
             >
               <div className="flex justify-between items-start mb-2">
-                <h3 className="font-semibold truncate pr-2">{c.title}</h3>
+                <h3 className="font-semibold truncate pr-2">{c.firNumber || c.id}</h3>
                 {isOwnStation && (
                   <Badge variant="default" className="shrink-0 text-[10px]">
                     Your Station
@@ -46,12 +52,17 @@ export default function CasesPage() {
                 )}
               </div>
               <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
-                {c.description || 'No description provided.'}
+                {c.narrative || 'No description provided.'}
               </p>
               
               <div className="flex items-center gap-2 mt-auto">
                 <Badge variant="outline" className="text-xs">{c.status}</Badge>
-                <Badge variant="secondary" className="text-xs">{c.severity}</Badge>
+                {c.classification && (
+                  <Badge variant="secondary" className="text-xs">{c.classification}</Badge>
+                )}
+                {c.offenseType && (
+                  <Badge variant="secondary" className="text-xs">{c.offenseType}</Badge>
+                )}
               </div>
             </Link>
           );

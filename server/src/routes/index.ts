@@ -41,6 +41,7 @@ import { memoryRouter } from './memory.routes.js';
 import { preferencesRouter } from './preferences.routes.js';
 import { unmaskRouter } from './unmask.routes.js';
 import { offenceRouter } from './offence.routes.js';
+import { meRouter } from './me.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -71,4 +72,5 @@ export function registerRoutes(app: Express): void {
   app.use('/api/offences', offenceRouter);
   app.use('/api', memoryRouter);
   app.use('/api', preferencesRouter);
+  app.use('/api/me', meRouter);
 }
