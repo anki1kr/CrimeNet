@@ -1,6 +1,6 @@
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
-import type { WriteProposal } from './query-graph.service.js';
+import type { WriteProposal } from '../rag/state.js';
 import { commitImport } from '../importers/import.service.js';
 import { SourceReliabilityTier, AssociationType, OwnedAssetType } from '../generated/prisma/client.js';
 import { AppError } from '../types/app-error.js';

@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { logAuditAction } from '../audit/audit.service.js';
-import { executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../nl-query/query-graph.service.js';
+import { executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../rag/workflow.js';
 import busboy from 'busboy';
 import { ingest } from '../evidence/evidence-intake.service.js';
 import { randomUUID } from 'crypto';
@@ -97,8 +97,8 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
   const sessionUser = (req as any).session?.user;
   if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
 
-  const { agenticNlQueryApp } = await import('../nl-query/query-graph.service.js');
-  const snapshot = await agenticNlQueryApp.getState({ configurable: { thread_id: threadId } });
+  const { agenticRagApp } = await import('../rag/workflow.js');
+  const snapshot = await agenticRagApp.getState({ configurable: { thread_id: threadId } });
   const threadState = snapshot.values as any;
 
   if (!threadState || !snapshot.next || snapshot.next.length === 0) {

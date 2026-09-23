@@ -121,8 +121,9 @@ export const envSchema = z.object({
   RAG_LONGCONTEXT_TOKENS: z.string().optional().default('100000'),
 
   // ── mem0 (conversational memory for nl-query) ───────────────────
-  MEM0_API_KEY: z.string().min(1, 'MEM0_API_KEY is required'),
+  MEM0_ENABLED: stringbool().default(false),
   MEM0_HOST: z.string().url().optional(),
+  CHAT_RETENTION_DAYS: z.coerce.number().int().default(365),
   RAG_RERANK_ENABLED: stringbool().default(true),
   RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
   RAG_RERANK_TOP_N: z.coerce.number().int().default(5),

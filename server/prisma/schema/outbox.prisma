@@ -11,29 +11,3 @@ model OutboxEvent {
   @@map("outbox_event")
 }
 
-// ── Chat thread checkpoint store for LangGraph PostgresSaver ────────────────
-// Stores serialized LangGraph checkpoint state per (threadId, caseId, userId).
-// Used by the agentic NL-query pipeline to survive process restarts and to
-// enforce thread ownership + case-access checks on resume.
-// Rows expire after 48 h; cleaned up by the cleanup-expired-threads Inngest fn.
-enum ChatThreadStatus {
-  ACTIVE
-  RESOLVED
-  EXPIRED
-}
-
-model ChatThread {
-  id              String            @id // = LangGraph thread_id (UUID)
-  caseId          String
-  userId          String
-  checkpointData  Json              // serialized LangGraph checkpoint
-  metadata        Json              @default("{}")
-  status          ChatThreadStatus  @default(ACTIVE)
-  createdAt       DateTime          @default(now())
-  expiresAt       DateTime          // createdAt + 48 h, enforced at creation
-
-  @@index([caseId])
-  @@index([userId])
-  @@index([status, expiresAt])
-  @@map("chat_thread")
-}

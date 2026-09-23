@@ -66,10 +66,14 @@ export async function refine(state: RagGraphState) {
   return { ragContext: newChunks, correctionRounds: rounds + 1 };
 }
 
-export async function synthesize(state: RagGraphState) {
+export async function synthesize(state: RagGraphState, config: any) {
   // If incorrect, we don't use context
   const chunks = state.ragContextUsed ? state.ragContext : [];
-  const synthesis = await synthesizeAnswer(state.question, chunks, state.graphFacts || []);
+  const synthesis = await synthesizeAnswer(state.question, chunks, state.graphFacts || [], {
+    caseId: state.caseId,
+    userId: state.userId,
+    threadId: config.configurable?.thread_id || ''
+  });
   return { results: [{ answer: synthesis.answer, citations: synthesis.citations }] };
 }
 
@@ -151,10 +155,16 @@ export async function submitChatQuery(
 ) {
   const config = { configurable: { thread_id: threadId, caseId, userId } };
 
+  const { DefaultMemoryStore } = await import('../memory/memory-store.js');
+  const store = new DefaultMemoryStore();
+  const rawMsgs = await store.getThreadMessages(threadId);
+  const recentMessages = rawMsgs.slice(-10).map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+
   const stateUpdate = {
     caseId,
     userId,
     question,
+    recentMessages,
     ...initialState,
     ragContextUsed: false,
     ragGrade: null,
@@ -176,9 +186,19 @@ export async function submitChatQuery(
   const finalState = snapshot.values as RagGraphState;
 
   // Record assistant reply in memory
-  const { addMessage } = await import('../nl-query/memory.service.js');
-  await addMessage(caseId, userId, 'user', question);
-  await addMessage(caseId, userId, 'assistant', `Returned ${finalState.results.length} result(s).`);
+  await store.addMessage(threadId, caseId, userId, { role: 'user', content: question });
+  
+  if (finalState.results && finalState.results.length > 0) {
+    const ans = finalState.results[0] as any;
+    const ansContent = ans.answer || ans.message || `Returned ${finalState.results.length} result(s).`;
+    await store.addMessage(threadId, caseId, userId, { 
+      role: 'assistant', 
+      content: ansContent,
+      citations: ans.citations
+    });
+  } else {
+    await store.addMessage(threadId, caseId, userId, { role: 'assistant', content: 'No results found.' });
+  }
 
   return {
     threadId,

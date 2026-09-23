@@ -12,7 +12,7 @@ import { logger } from '../../utils/logger.js';
 import { END, interrupt } from '@langchain/langgraph';
 import { z } from 'zod';
 import prisma from '../../lib/db.js';
-import { getRecentMessages, getRelevantLongTermMemories } from '../memory.service.js';
+
 
 import { GRAPH_SCHEMA, executeNeo4jCypher, resolveMentionsInCase, CYPHER_PROMPT } from '../cypher-generator.service.js';
 import { runTextLlm, runStructuredLlm } from '../../lib/llm-harness.js';
@@ -54,13 +54,7 @@ const IntentSchema = z.object({
 
 // ── Node implementations ─────────────────────────────────────────────────────
 
-export async function loadMemory(state: QueryGraphState) {
-  const [recentMessages, longTermMemories] = await Promise.all([
-    getRecentMessages(state.caseId, state.userId),
-    getRelevantLongTermMemories(state.caseId, state.userId, state.question, 5),
-  ]);
-  return { recentMessages, longTermMemories };
-}
+
 
 export async function validateProposal(state: QueryGraphState) {
   const proposal = state.writeProposal;

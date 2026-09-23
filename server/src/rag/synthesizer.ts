@@ -33,10 +33,13 @@ export function formatContextForSynthesis(chunks: RetrievedChunk[]): string {
   }).join('\n\n');
 }
 
+import { buildContext } from '../memory/context-assembler.js';
+
 export async function synthesizeAnswer(
   question: string,
   chunks: RetrievedChunk[],
-  graphFacts: string[] = []
+  graphFacts: string[] = [],
+  params?: { caseId: string; userId: string; threadId: string }
 ): Promise<{ answer: string; citations: Record<string, string> }> {
   if (chunks.length === 0 && graphFacts.length === 0) {
     return {
@@ -45,7 +48,20 @@ export async function synthesizeAnswer(
     };
   }
 
-  const contextStr = formatContextForSynthesis(chunks);
+  // Fallback if no params provided (e.g. from tests)
+  let contextStr = '';
+  if (params) {
+    contextStr = await buildContext({
+      caseId: params.caseId,
+      userId: params.userId,
+      threadId: params.threadId,
+      question,
+      retrievedEvidence: chunks
+    });
+  } else {
+    contextStr = formatContextForSynthesis(chunks);
+  }
+  
   const graphFactsStr = graphFacts.map((f, i) => `[G${i + 1}] ${f}`).join('\n');
 
   const answer = await runTextLlm({
