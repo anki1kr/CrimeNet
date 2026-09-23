@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import { useAgentChat, type ChatMessage } from '../hooks/use-agent-chat';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
@@ -112,29 +113,47 @@ export function AgentChatPanel({ caseId }: AgentChatPanelProps) {
                     className={`p-3 rounded-lg text-sm ${
                       msg.role === 'user' 
                         ? 'bg-primary text-primary-foreground rounded-tr-none' 
-                        : 'bg-muted rounded-tl-none whitespace-pre-wrap'
+                        : 'bg-muted rounded-tl-none'
                     }`}
                   >
-                    {msg.content}
+                    {msg.content.split(/(\[C\d+\]|\[G\d+\])/g).map((part: string, idx: number) => {
+                      if (part.match(/^\[C\d+\]$/)) {
+                        return <Button key={idx} variant="outline" size="sm" className="h-5 px-1 py-0 mx-1 text-[10px] bg-blue-100 text-blue-800 border-blue-300" onClick={() => console.log('Open Viewer', part)}>{part}</Button>;
+                      }
+                      if (part.match(/^\[G\d+\]$/)) {
+                        return <Button key={idx} variant="outline" size="sm" className="h-5 px-1 py-0 mx-1 text-[10px] bg-purple-100 text-purple-800 border-purple-300" onClick={() => console.log('Focus Graph', part)}>{part}</Button>;
+                      }
+                      return <span key={idx}>{part}</span>;
+                    })}
                   </div>
-                  {msg.role === 'agent' && msg.ragContextUsed === true && msg.ragContext && msg.ragContext.length > 0 && (
-                    <details className="mt-1 text-xs border rounded bg-white overflow-hidden">
-                      <summary className="cursor-pointer p-2 font-medium text-muted-foreground hover:bg-muted/50 transition-colors">
-                        Sources ({msg.ragContext.length})
-                      </summary>
-                      <div className="p-2 pt-0 space-y-2 border-t bg-muted/10">
-                        {msg.ragContext.map((ctx, i) => (
-                          <div key={i} className="text-muted-foreground p-2 bg-white border rounded">
-                            {ctx}
-                          </div>
-                        ))}
-                      </div>
-                    </details>
+
+                  {msg.ambiguousNames?.length > 0 && (
+                    <div className="flex gap-1 mt-1 flex-wrap">
+                      <span className="text-[10px] text-muted-foreground mr-1">Clarify:</span>
+                      {msg.ambiguousNames.map((name: string, i: number) => (
+                        <Badge key={i} variant="secondary" className="text-[10px] cursor-pointer hover:bg-muted-foreground/20">{name}</Badge>
+                      ))}
+                    </div>
                   )}
-                  {msg.role === 'agent' && msg.ragContextUsed === false && (
+
+                  {msg.role === 'agent' && (
+                    <div className="flex justify-end gap-2 mt-1">
+                      <Button variant="ghost" size="sm" className="h-6 text-[10px]" onClick={() => console.log('Proposing Fact')}>
+                        Save as Note/Fact (PROPOSED)
+                      </Button>
+                    </div>
+                  )}
+
+                  {msg.cragGrade !== undefined && (
+                    <div className="mt-1 text-[10px] text-muted-foreground flex items-center gap-1">
+                      CRAG Grade: {msg.cragGrade}
+                    </div>
+                  )}
+
+                  {msg.role === 'agent' && msg.notFoundInEvidence && (
                     <div className="mt-1 text-xs border border-orange-200 bg-orange-50/50 text-orange-700 rounded p-2 flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0" />
-                      <span>No supporting case narrative found for this answer</span>
+                      <span>Not found in evidence</span>
                     </div>
                   )}
                 </div>

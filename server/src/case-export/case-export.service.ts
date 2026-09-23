@@ -1,6 +1,7 @@
 import prisma from '../lib/db.js';
 // @ts-ignore
-import archiver from 'archiver';
+import * as archiverPkg from 'archiver';
+const archiver = (archiverPkg as any).default || archiverPkg;
 import * as crypto from 'crypto';
 import { PassThrough } from 'stream';
 import { env } from '../env.js';

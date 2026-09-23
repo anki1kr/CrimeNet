@@ -1,10 +1,10 @@
 // @ts-nocheck
-import { describe, it, expect, mock, beforeEach } from 'bun:test';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react-hooks'; // We don't have RTL, let's just mock useMutation directly
 
 // Since we are not in a React environment with RTL, let's mock react-query 
 // and directly test the mutationFn
-const mockFetch = mock(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
+const mockFetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }));
 globalThis.fetch = mockFetch as any;
 
 let mutationFnStore: any = {};

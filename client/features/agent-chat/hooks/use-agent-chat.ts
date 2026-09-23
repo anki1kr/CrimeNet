@@ -23,6 +23,9 @@ export interface ChatMessage {
   proposal?: WriteProposal;
   proposalType?: string;
   resolvedNames?: Record<string, string>;
+  ambiguousNames?: string[];
+  cragGrade?: number;
+  notFoundInEvidence?: boolean;
   ragContextUsed?: boolean;
   ragContext?: string[];
   ragGrade?: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null;
