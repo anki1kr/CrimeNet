@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS unaccent;
 CREATE TABLE "pg_vector_record" (
   "id" TEXT NOT NULL,
   "namespace" TEXT NOT NULL,
-  "values" vector NOT NULL,
+  "values" vector(1536) NOT NULL,
   "metadata" JSONB NOT NULL DEFAULT '{}',
   "text" TEXT,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

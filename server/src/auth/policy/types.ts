@@ -35,6 +35,16 @@ export type Resource =
   | 'auditLog'
   | 'userManagement'
   | 'policeStation'
+  | 'cdr'
+  // legacy compat aliases — kept so older callers still compile
+  | 'person'
+  | 'map'
+  | 'faceMatch'
+  | 'graphWrite'
+  | 'caseExport'
+  | 'auditLog'
+  | 'userManagement'
+  | 'policeStation'
   | 'crossCaseSearch';
 
 // Actions
@@ -61,3 +71,4 @@ export type Grant = { scope: Scope };
 // Matrix types
 export type ResourceMatrix = Partial<Record<Resource, Partial<Record<Action, Grant>>>>;
 export type PolicyMatrix    = Record<Role, ResourceMatrix>;
+

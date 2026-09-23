@@ -9,6 +9,7 @@ export type VectorMetadata = {
   embeddingModel?: string;
   engine?: string;
   version?: string;
+  [key: string]: any; // Allow domain-specific metadata (like factId, type)
 };
 
 export interface VectorRecord {

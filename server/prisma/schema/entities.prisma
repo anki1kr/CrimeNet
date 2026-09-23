@@ -99,6 +99,9 @@ model CellTower {
   operator  String?
   createdAt DateTime @default(now())
 
+  firstCalls CallRecord[] @relation("FirstCellTower")
+  lastCalls  CallRecord[] @relation("LastCellTower")
+
   @@unique([cellId, lac])
   @@map("cell_tower")
 }

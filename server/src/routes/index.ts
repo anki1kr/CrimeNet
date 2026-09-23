@@ -22,6 +22,7 @@ import { evidenceRouter } from './evidence.routes.js';
 import { invitedUserRouter } from './invited-user.routes.js';
 import { healthRouter, readyRouter } from './health.routes.js';
 import { caseRouter } from './case.routes.js';
+import { cdrRouter } from './cdr.routes.js';
 import { policeStationRouter } from './police-station.routes.js';
 import { entityResolutionRouter } from './entity-resolution.routes.js';
 import { peopleRouter } from './people.routes.js';
@@ -48,6 +49,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/evidence', evidenceRouter);
   app.use('/api/invited-users', invitedUserRouter);
   app.use('/api/cases', caseRouter);
+  app.use('/api/cases/:caseId/cdr', cdrRouter);
   app.use('/api/cases', caseExportRouter);
   app.use('/api/police-stations', policeStationRouter);
   app.use('/api/entity-resolution', entityResolutionRouter);

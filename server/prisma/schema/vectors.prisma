@@ -117,15 +117,14 @@ model RejectedFacePair {
 }
 
 model PgVectorRecord {
-  id        String   @id
+  id        String                      @id
   namespace String
-  values    Unsupported("vector")
-  metadata  Json     @default("{}")
+  values    Unsupported("vector(1536)")
+  metadata  Json                        @default("{}")
   text      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime                    @default(now())
+  updatedAt DateTime                    @updatedAt
 
   @@index([namespace])
   @@map("pg_vector_record")
 }
-

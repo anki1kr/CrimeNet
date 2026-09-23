@@ -54,6 +54,10 @@ model CallRecord {
   lastCellId       String?
   lac              String?
   roamingCircle    String?
+  firstCellTowerId String?
+  firstCellTower   CellTower?            @relation("FirstCellTower", fields: [firstCellTowerId], references: [id])
+  lastCellTowerId  String?
+  lastCellTower    CellTower?            @relation("LastCellTower", fields: [lastCellTowerId], references: [id])
   rawRowHash       String // sha256 of canonical raw row -- for deduplication
   occurredAt       DateTime
   durationSeconds  Int?
@@ -67,6 +71,7 @@ model CallRecord {
   @@index([caseId])
   @@index([callerPhoneId])
   @@index([calleePhoneId])
+  @@index([caseId, targetMsisdn, occurredAt])
   @@map("call_record")
 }
 

@@ -25,15 +25,7 @@ export interface TransactionAnomaly {
   method: 'z_score' | 'iqr' | 'both';
 }
 
-export interface CallBurstAnomaly {
-  phoneId: string;
-  phoneNumber: string;
-  windowStart: Date;
-  windowEnd: Date;
-  callCount: number;
-  /** Calls per hour in the window */
-  callsPerHour: number;
-}
+
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -111,63 +103,4 @@ export async function detectTransactionAnomalies(
   return anomalies.sort((a, b) => Math.abs(b.zScore ?? 0) - Math.abs(a.zScore ?? 0));
 }
 
-/**
- * Detect phones with burst call activity in a case.
- * `windowHours` defines the sliding window; `burstThreshold` is calls per window.
- */
-export async function detectCallBursts(
-  caseId: string,
-  windowHours: number = 1,
-  burstThreshold: number = 10,
-): Promise<CallBurstAnomaly[]> {
-  const calls = await prisma.callRecord.findMany({
-    where: { caseId },
-    orderBy: { occurredAt: 'asc' },
-    select: {
-      id: true,
-      callerPhoneId: true,
-      callerPhone: { select: { number: true } },
-      occurredAt: true,
-    },
-  });
 
-  if (calls.length === 0) return [];
-
-  const windowMs = windowHours * 60 * 60 * 1000;
-  const anomalies: CallBurstAnomaly[] = [];
-
-  // Group by caller phone
-  const byPhone = new Map<string, typeof calls>();
-  for (const call of calls) {
-    const bucket = byPhone.get(call.callerPhoneId) ?? [];
-    bucket.push(call);
-    byPhone.set(call.callerPhoneId, bucket);
-  }
-
-  for (const [phoneId, phoneCalls] of byPhone) {
-    // Sliding window count — O(n) two-pointer
-    let lo = 0;
-    for (let hi = 0; hi < phoneCalls.length; hi++) {
-      const hiCall = phoneCalls[hi]!;
-      const loCall = phoneCalls[lo]!;
-      while (hiCall.occurredAt.getTime() - loCall.occurredAt.getTime() > windowMs) {
-        lo++;
-      }
-      const count = hi - lo + 1;
-      if (count >= burstThreshold) {
-        anomalies.push({
-          phoneId,
-          phoneNumber: hiCall.callerPhone.number,
-          windowStart: phoneCalls[lo]!.occurredAt,
-          windowEnd: hiCall.occurredAt,
-          callCount: count,
-          callsPerHour: count / windowHours,
-        });
-        // Jump lo forward to avoid emitting overlapping burst windows for the same phone
-        lo = hi + 1;
-      }
-    }
-  }
-
-  return anomalies.sort((a, b) => b.callCount - a.callCount);
-}

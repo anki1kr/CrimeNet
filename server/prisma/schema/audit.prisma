@@ -42,6 +42,8 @@ enum AuditAction {
   USER_BAN
   PERMISSION_DENIED
   SYSTEM_TASK
+  CDR_QUERY
+  TOWER_DUMP
 }
 
 enum ActorType {
