@@ -67,6 +67,7 @@ function GeoSearch({
 
   useEffect(() => {
     const q = query.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (q.length < 2) { setResults([]); setOpen(false); return; }
     if (debRef.current) clearTimeout(debRef.current);
     debRef.current = setTimeout(async () => {

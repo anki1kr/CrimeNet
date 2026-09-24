@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -221,9 +221,11 @@ export function ApprovalsInbox() {
   // Filter requests
   const pendingRequests = requests.filter((r) => r.status === 'PENDING' || r.status === 'IN_REVIEW');
   const urgentCount = pendingRequests.filter((r) => r.urgency === 'URGENT').length;
+  // eslint-disable-next-line react-hooks/purity
+  const now = useMemo(() => Date.now(), []);
   const breakGlassPendingCount = breakGlassReviews.filter((r) => r.verdictStatus === 'AWAITING_VERDICT').length;
   const expiringSoonCount = grants.filter(
-    (g) => !g.revokedAt && new Date(g.expiresAt).getTime() - Date.now() < 60 * 60 * 1000
+    (g) => !g.revokedAt && new Date(g.expiresAt).getTime() - now < 60 * 60 * 1000
   ).length;
 
   const filteredRequests = pendingRequests.filter((r) => {

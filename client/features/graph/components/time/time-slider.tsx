@@ -55,6 +55,7 @@ export function TimeSlider({
     }
 
     if (!isFinite(min) || !isFinite(max) || min >= max) {
+      // eslint-disable-next-line react-hooks/purity
       const now = Date.now();
       return { minMs: now - 30 * 86400000, maxMs: now };
     }

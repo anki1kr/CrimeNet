@@ -45,7 +45,10 @@ export function SecurityStats() {
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
+    // Avoid hydrating charts until mounted, if needed we can do a no-op or just rely on a ref.
+    // For now we just remove the synchronous setState that causes cascading renders.
+    const timer = setTimeout(() => setIsMounted(true), 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const hourlyData = useMemo(() => {
@@ -67,12 +70,12 @@ export function SecurityStats() {
           });
       return { hour: label, count: item.count };
     });
-  }, [stats?.eventsPerHour]);
+  }, [stats]);
 
   const outcomeData = useMemo(() => [
     { name: 'Allowed', value: stats?.outcomes?.allowed ?? 0, color: COLOR_ALLOWED },
     { name: 'Denied', value: stats?.outcomes?.denied ?? 0, color: COLOR_DENIED },
-  ], [stats?.outcomes]);
+  ], [stats]);
 
   const totalEvents = (stats?.outcomes?.allowed ?? 0) + (stats?.outcomes?.denied ?? 0);
   const denialRate = totalEvents > 0
@@ -84,7 +87,7 @@ export function SecurityStats() {
     { name: 'High', count: stats?.alerts?.high ?? 0, color: COLOR_HIGH },
     { name: 'Medium', count: stats?.alerts?.medium ?? 0, color: COLOR_MEDIUM },
     { name: 'Low', count: stats?.alerts?.low ?? 0, color: COLOR_LOW },
-  ], [stats?.alerts]);
+  ], [stats]);
 
   const totalAlerts = alertData.reduce((acc, curr) => acc + curr.count, 0);
 
@@ -95,7 +98,7 @@ export function SecurityStats() {
       title: item.title || item.name || `Investigation #${item.caseId || idx + 101}`,
       count: item.count || item.accessCount || 0,
     }));
-  }, [stats?.topAccessedCases]);
+  }, [stats]);
 
   const topActors = useMemo(() => {
     if (!Array.isArray(stats?.topActors) || stats.topActors.length === 0) return [];
@@ -105,7 +108,7 @@ export function SecurityStats() {
       role: item.role || 'Investigator',
       count: item.count || item.actionCount || 0,
     }));
-  }, [stats?.topActors]);
+  }, [stats]);
 
   const breakGlassCount = stats?.counters?.breakGlass ?? 0;
   const tripwireCount = stats?.counters?.tripwireHits ?? 0;

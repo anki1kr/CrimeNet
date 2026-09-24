@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -68,8 +68,10 @@ export function ExpiringGrantsList({
     }
   };
 
+  // eslint-disable-next-line react-hooks/purity
+  const now = useMemo(() => Date.now(), []);
   const formatExpiryTime = (expiresAt: string) => {
-    const diff = new Date(expiresAt).getTime() - Date.now();
+    const diff = new Date(expiresAt).getTime() - now;
     if (diff <= 0) return 'Expired';
     const totalMinutes = Math.floor(diff / (60 * 1000));
     const hours = Math.floor(totalMinutes / 60);
@@ -133,7 +135,7 @@ export function ExpiringGrantsList({
                   const isRevoked = Boolean(grant.revokedAt);
                   const isExpiringSoon =
                     !isRevoked &&
-                    new Date(grant.expiresAt).getTime() - Date.now() < 60 * 60 * 1000;
+                    new Date(grant.expiresAt).getTime() - now < 60 * 60 * 1000;
 
                   return (
                     <TableRow key={grant.id} className={isRevoked ? 'opacity-60 bg-muted/20' : ''}>

@@ -67,7 +67,7 @@ export function InspectorProvenance({ provenance }: InspectorProvenanceProps) {
 
             {prov.extractedSnippet && (
               <blockquote className="border-l-2 border-primary/50 pl-2 text-[11px] text-muted-foreground italic">
-                "{prov.extractedSnippet}"
+                &quot;{prov.extractedSnippet}&quot;
               </blockquote>
             )}
           </div>

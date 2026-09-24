@@ -32,7 +32,7 @@ export function RandomReviewQueue() {
                 <p className="text-xs text-muted-foreground font-mono mt-1">User: INS-024 • Case: CS-293</p>
               </div>
               <div className="text-xs bg-background p-2 rounded border">
-                Evidence: 400 rows exported matching "TOWER-5"
+                Evidence: 400 rows exported matching &quot;TOWER-5&quot;
               </div>
               <div className="flex gap-2">
                 <Button className="w-full text-xs" variant="default" size="sm">Review Access</Button>

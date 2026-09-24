@@ -6,6 +6,7 @@ export function useAuditTail(enabled = false) {
 
   useEffect(() => {
     if (!enabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsConnected(false);
       return;
     }

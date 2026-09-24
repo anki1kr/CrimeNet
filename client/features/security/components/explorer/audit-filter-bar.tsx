@@ -310,7 +310,7 @@ export function AuditFilterBar({
           )}
           {filters.search && (
             <Badge variant="secondary" className="gap-1 font-mono text-[11px]">
-              query: "{filters.search}"
+              query: &quot;{filters.search}&quot;
               <X className="w-3 h-3 cursor-pointer" onClick={() => setFilter('search', '')} />
             </Badge>
           )}
