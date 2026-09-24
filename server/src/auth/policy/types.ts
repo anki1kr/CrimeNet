@@ -43,7 +43,8 @@ export type Resource =
   | 'inquiry'        // X1 preliminary inquiry
   | 'tripwire'       // X2 synthetic decoy records
   | 'dlpBudget'      // X2 download budget self-service
-  | 'device';        // X2 registered device management
+  | 'device'         // X2 registered device management
+  | 'insider';       // X3 Insider threat program
 
 // Actions
 export type Action =

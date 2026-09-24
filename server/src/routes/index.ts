@@ -45,6 +45,7 @@ import { meRouter } from './me.routes.js';
 import { erasureRouter } from './erasure.routes.js';
 import { accessRouter, inquiryRouter, crossScopeSearchRouter2 } from './access.routes.js';
 import { dlpRouter, watermarkRouter } from './dlp.routes.js';
+import { insiderRouter } from './insider.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -83,4 +84,7 @@ export function registerRoutes(app: Express): void {
   // X2 DLP routes
   app.use('/api/dlp', dlpRouter);
   app.use('/api/watermark', watermarkRouter);
+  // X3 Insider routes
+  app.use('/api/insider', insiderRouter);
 }
+

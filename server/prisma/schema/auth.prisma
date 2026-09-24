@@ -98,41 +98,52 @@ model User {
   passkeys   Passkey[]
 
   // reverse relations — kept minimal, only what's actually queried from User
-  invitedUsersCreated InvitedUser[]               @relation("InvitedBy")
-  auditLogs           AuditLog[]
-  entityReviews       EntityResolutionCandidate[]
-  caseExports         CaseExport[]
-  warrantsGranted     WarrantAccess[]             @relation("WarrantGrantedTo")
-  caseAssignments     CaseAssignment[]
-  breakGlassGrants    BreakGlassGrant[]
-  grantedAssignments  CaseAssignment[]            @relation("GrantedBy")
-  notifiedBreakGlass  BreakGlassGrant[]           @relation("NotifiedSupervisor")
-  securityAlerts      SecurityAlert[]
-  ackedAlerts         SecurityAlert[]             @relation("AlertAckBy")
+  invitedUsersCreated  InvitedUser[]               @relation("InvitedBy")
+  auditLogs            AuditLog[]
+  entityReviews        EntityResolutionCandidate[]
+  caseExports          CaseExport[]
+  warrantsGranted      WarrantAccess[]             @relation("WarrantGrantedTo")
+  caseAssignments      CaseAssignment[]
+  breakGlassGrants     BreakGlassGrant[]
+  grantedAssignments   CaseAssignment[]            @relation("GrantedBy")
+  notifiedBreakGlass   BreakGlassGrant[]           @relation("NotifiedSupervisor")
+  securityAlerts       SecurityAlert[]
+  ackedAlerts          SecurityAlert[]             @relation("AlertAckBy")
   // Warrant workflow relations
-  warrantRequests     WarrantRequest[]            @relation("WarrantRequester")
-  warrantApprovals1   WarrantRequest[]            @relation("WarrantApprover1")
-  warrantApprovals2   WarrantRequest[]            @relation("WarrantApprover2")
-  warrantRevocations  WarrantRequest[]            @relation("WarrantRevoker")
-  personMerges        PersonMerge[]
-  unmaskLogs          PersonUnmaskLog[]
+  warrantRequests      WarrantRequest[]            @relation("WarrantRequester")
+  warrantApprovals1    WarrantRequest[]            @relation("WarrantApprover1")
+  warrantApprovals2    WarrantRequest[]            @relation("WarrantApprover2")
+  warrantRevocations   WarrantRequest[]            @relation("WarrantRevoker")
+  personMerges         PersonMerge[]
+  unmaskLogs           PersonUnmaskLog[]
   // X1 Need-to-Know relations
-  accessRequests      AccessRequest[]        @relation("AccessRequester")
-  accessGrants        AccessGrant[]          @relation("AccessGrantee")
-  revokedGrants       AccessGrant[]          @relation("GrantRevoker")
-  approvalSteps       ApprovalStep[]         @relation("ApprovalStepApprover")
-  itemDecisions       AccessRequestItem[]    @relation("ItemDecider")
+  accessRequests       AccessRequest[]             @relation("AccessRequester")
+  accessGrants         AccessGrant[]               @relation("AccessGrantee")
+  revokedGrants        AccessGrant[]               @relation("GrantRevoker")
+  approvalSteps        ApprovalStep[]              @relation("ApprovalStepApprover")
+  itemDecisions        AccessRequestItem[]         @relation("ItemDecider")
   preliminaryInquiries PreliminaryInquiry[]
-  supervisedInquiries PreliminaryInquiry[]   @relation("InquirySupervisor")
+  supervisedInquiries  PreliminaryInquiry[]        @relation("InquirySupervisor")
 
   // X2 DLP relations
-  viewerTokens        ViewerToken[]
-  downloadReceipts    DownloadReceipt[]
-  downloadBudgets     DownloadBudget[]
-  activityCounters    ActivityCounter[]
-  registeredDevices   RegisteredDevice[]
-  createdTripwires    TripwireRecord[]       @relation("TripwireCreator")
-  tripwireHits        TripwireHit[]          @relation("TripwireHitter")
+  viewerTokens          ViewerToken[]
+  downloadReceipts      DownloadReceipt[]
+  downloadBudgets       DownloadBudget[]
+  activityCounters      ActivityCounter[]
+  registeredDevices     RegisteredDevice[]
+  createdTripwires      TripwireRecord[]      @relation("TripwireCreator")
+  tripwireHits          TripwireHit[]         @relation("TripwireHitter")
+  // X3 Insider relations
+  monitoringNoticeAckAt DateTime?
+  riskScores            UserRiskScore[]       @relation("RiskScoreUser")
+  conflictDeclarations  ConflictDeclaration[] @relation("ConflictDeclarer")
+  conflictVerifications ConflictDeclaration[] @relation("ConflictVerifier")
+  reviewsSubject        RandomReview[]        @relation("ReviewSubject")
+  reviewsPerformed      RandomReview[]        @relation("Reviewer")
+  insiderCasesSubject   InsiderCase[]         @relation("InsiderCaseSubject")
+  insiderCasesOpened    InsiderCase[]         @relation("InsiderCaseOpener")
+  restrictionApprovals1 InsiderRestriction[]  @relation("RestrictionApproval1")
+  restrictionApprovals2 InsiderRestriction[]  @relation("RestrictionApproval2")
 
   @@map("user")
 }
@@ -273,4 +284,3 @@ model Passkey {
 
   @@map("passkey")
 }
-

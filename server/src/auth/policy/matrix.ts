@@ -91,5 +91,6 @@ export const POLICY_MATRIX: PolicyMatrix = {
     audit:    { read: { scope: 'all' }, verify: { scope: 'all' } },
     auditLog: { read: { scope: 'all' } },
     tripwire: { read: { scope: 'all' }, write: { scope: 'all' }, manage: { scope: 'all' } },
+    insider:  { manage: { scope: 'all' } },
   },
 };

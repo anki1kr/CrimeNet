@@ -25,15 +25,15 @@ enum ErasureStatus {
 }
 
 model ErasureRequest {
-  id              String        @id @default(cuid())
-  caseId          String
-  requesterId     String
-  reason          String
-  supervisorId    String?
-  adminId         String?
-  status          ErasureStatus @default(PENDING)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  caseId       String
+  requesterId  String
+  reason       String
+  supervisorId String?
+  adminId      String?
+  status       ErasureStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@map("erasure_request")
 }

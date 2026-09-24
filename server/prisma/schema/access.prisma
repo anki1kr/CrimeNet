@@ -62,19 +62,19 @@ model PreliminaryInquiry {
 // One request bundles all files a requester wants from an originating case.
 // It is always linked to the REQUESTER's own assigned case as justification.
 model AccessRequest {
-  id            String              @id @default(cuid())
-  requesterId   String
-  requester     User                @relation("AccessRequester", fields: [requesterId], references: [id])
-  linkedCaseId  String              // requester's own case — required justification
-  linkedCase    Case                @relation("LinkedAccessCase", fields: [linkedCaseId], references: [id])
-  purposeCode   PurposeCode
-  justification String
-  urgency       Urgency             @default(ROUTINE)
-  status        AccessRequestStatus @default(PENDING)
-  requestedAt   DateTime            @default(now())
-  slaDueAt      DateTime            // computed from urgency
-  decidedAt     DateTime?
-  ledgerAnchorId String?            // decision hash on ledger
+  id             String              @id @default(cuid())
+  requesterId    String
+  requester      User                @relation("AccessRequester", fields: [requesterId], references: [id])
+  linkedCaseId   String // requester's own case — required justification
+  linkedCase     Case                @relation("LinkedAccessCase", fields: [linkedCaseId], references: [id])
+  purposeCode    PurposeCode
+  justification  String
+  urgency        Urgency             @default(ROUTINE)
+  status         AccessRequestStatus @default(PENDING)
+  requestedAt    DateTime            @default(now())
+  slaDueAt       DateTime // computed from urgency
+  decidedAt      DateTime?
+  ledgerAnchorId String? // decision hash on ledger
 
   items         AccessRequestItem[]
   approvalSteps ApprovalStep[]
@@ -98,7 +98,7 @@ model AccessRequestItem {
   decisionReason String?
   decidedAt      DateTime?
 
-  grant          AccessGrant?
+  grant AccessGrant?
 
   @@unique([requestId, evidenceFileId])
   @@index([requestId])
@@ -107,15 +107,15 @@ model AccessRequestItem {
 
 // Each approver's individual decision for a request.
 model ApprovalStep {
-  id             String        @id @default(cuid())
-  requestId      String
-  request        AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  approverId     String
-  approver       User          @relation("ApprovalStepApprover", fields: [approverId], references: [id])
-  decision       String?       // APPROVED | DENIED | INFO_REQUESTED
-  at             DateTime?
-  mfaVerifiedAt  DateTime?
-  note           String?
+  id            String        @id @default(cuid())
+  requestId     String
+  request       AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  approverId    String
+  approver      User          @relation("ApprovalStepApprover", fields: [approverId], references: [id])
+  decision      String? // APPROVED | DENIED | INFO_REQUESTED
+  at            DateTime?
+  mfaVerifiedAt DateTime?
+  note          String?
 
   @@index([requestId])
   @@map("approval_step")
@@ -124,25 +124,25 @@ model ApprovalStep {
 // A time-boxed, revocable access grant for one file (or whole case).
 // Enforced in resolveEvidenceAccess().
 model AccessGrant {
-  id              String           @id @default(cuid())
-  userId          String
-  user            User             @relation("AccessGrantee", fields: [userId], references: [id])
-  evidenceFileId  String?
-  evidenceFile    EvidenceFile?    @relation(fields: [evidenceFileId], references: [id])
-  caseId          String?          // if null, single-file grant
-  case            Case?            @relation("CaseAccessGrant", fields: [caseId], references: [id])
-  level           AccessLevel
-  expiresAt       DateTime
-  revokedAt       DateTime?
-  revokedById     String?
-  revokedBy       User?            @relation("GrantRevoker", fields: [revokedById], references: [id])
-  maxViews        Int              @default(100)
-  maxDownloads    Int              @default(5)
-  viewCount       Int              @default(0)
-  downloadCount   Int              @default(0)
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation("AccessGrantee", fields: [userId], references: [id])
+  evidenceFileId   String?
+  evidenceFile     EvidenceFile?      @relation(fields: [evidenceFileId], references: [id])
+  caseId           String? // if null, single-file grant
+  case             Case?              @relation("CaseAccessGrant", fields: [caseId], references: [id])
+  level            AccessLevel
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokedById      String?
+  revokedBy        User?              @relation("GrantRevoker", fields: [revokedById], references: [id])
+  maxViews         Int                @default(100)
+  maxDownloads     Int                @default(5)
+  viewCount        Int                @default(0)
+  downloadCount    Int                @default(0)
   watermarkProfile String?
-  requestItemId   String?          @unique
-  requestItem     AccessRequestItem? @relation(fields: [requestItemId], references: [id])
+  requestItemId    String?            @unique
+  requestItem      AccessRequestItem? @relation(fields: [requestItemId], references: [id])
 
   @@index([userId])
   @@index([evidenceFileId])

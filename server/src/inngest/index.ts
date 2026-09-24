@@ -9,6 +9,7 @@ import { computeAnalytics } from './functions/compute-analytics.js';
 import { cleanupExpiredThreads } from './functions/cleanup-expired-threads.js';
 import { resolveCdrCellTowers } from './functions/cdr-tower-resolve.function.js';
 import { runRetentionJob } from '../ops/retention.job.js';
+import { insiderRiskCron, jmlCron } from '../jobs/insider.jobs.js';
 
 // All functions exported as an array for the Inngest serve handler.
 export const functions = [
@@ -23,4 +24,6 @@ export const functions = [
   cleanupExpiredThreads,
   resolveCdrCellTowers,
   runRetentionJob,
+  insiderRiskCron,
+  jmlCron,
 ];

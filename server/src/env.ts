@@ -224,6 +224,14 @@ export const envSchema = z.object({
   // HMAC secret for invisible watermark payload derivation.
   // Generate: openssl rand -hex 32
   WATERMARK_HMAC_SECRET: z.string().min(16).optional(),
+  
+  // ── X3 Insider Threat Program ────────────────────────────────────────────────
+  // Secret pepper for hashing COI identifiers (must never change once set)
+  COI_PEPPER: z.string().min(16).optional(),
+  // Webhook signature secret for personnel events (HMAC-SHA256)
+  JML_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // Number of days without login before an account is considered dormant
+  DORMANT_DAYS_THRESHOLD: z.coerce.number().int().min(1).default(90),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {

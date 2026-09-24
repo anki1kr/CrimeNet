@@ -120,22 +120,22 @@ model AuditLog {
 }
 
 model CaseExport {
-  id                   String        @id @default(cuid())
-  caseId               String
-  case                 Case          @relation(fields: [caseId], references: [id])
-  exportedById         String
-  exportedBy           User          @relation(fields: [exportedById], references: [id])
-  filters              Json?
-  status               String        @default("PENDING") // PENDING | BUILDING | READY | FAILED
-  storageKey           String?       // R2 key for the completed ZIP
-  manifestHash         String?       // SHA-256 of manifest.json
-  ed25519Signature     String?       // base64 Ed25519 signature over manifestHash
-  signingKeyFingerprint String?      // Key fingerprint for verification
-  ledgerAnchorId       String?       // LedgerAnchor row id after anchoring
-  ledgerTxId           String?       // Legacy field
-  errorMessage         String?
-  createdAt            DateTime      @default(now())
-  completedAt          DateTime?
+  id                    String    @id @default(cuid())
+  caseId                String
+  case                  Case      @relation(fields: [caseId], references: [id])
+  exportedById          String
+  exportedBy            User      @relation(fields: [exportedById], references: [id])
+  filters               Json?
+  status                String    @default("PENDING") // PENDING | BUILDING | READY | FAILED
+  storageKey            String? // R2 key for the completed ZIP
+  manifestHash          String? // SHA-256 of manifest.json
+  ed25519Signature      String? // base64 Ed25519 signature over manifestHash
+  signingKeyFingerprint String? // Key fingerprint for verification
+  ledgerAnchorId        String? // LedgerAnchor row id after anchoring
+  ledgerTxId            String? // Legacy field
+  errorMessage          String?
+  createdAt             DateTime  @default(now())
+  completedAt           DateTime?
 
   @@index([caseId])
   @@map("case_export")
