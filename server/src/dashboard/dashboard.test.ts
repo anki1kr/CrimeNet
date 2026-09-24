@@ -22,10 +22,10 @@ describe('Dashboard Service', () => {
 
   it('Inspector Summary retrieves cases and evidence stats', async () => {
     (prisma.case.findMany as any).mockResolvedValue([
-      { id: '1', title: 'Test Case', updatedAt: new Date(), _count: { evidences: 2 } }
+      { id: '1', firNumber: 'FIR-1', offenseType: 'THEFT', updatedAt: new Date(), _count: { evidenceFiles: 2 } }
     ]);
     (prisma.accessRequest.findMany as any).mockResolvedValue([]);
-    (prisma.evidence.count as any).mockResolvedValue(0);
+    (prisma as any).evidenceFile = { count: vi.fn().mockResolvedValue(0) };
     (prisma.auditLog.findMany as any).mockResolvedValue([]);
 
     const summary = await DashboardService.getSummary('inspector-1', Role.INSPECTOR, 'me');

@@ -44,9 +44,10 @@ export class DashboardService {
       },
       select: {
         id: true,
-        title: true,
+        firNumber: true,
+        offenseType: true,
         updatedAt: true,
-        _count: { select: { evidences: true } }
+        _count: { select: { evidenceFiles: true } }
       },
       take: 10,
       orderBy: { updatedAt: 'desc' }
@@ -58,9 +59,9 @@ export class DashboardService {
     });
 
     // Evidence pipeline
-    const processing = await prisma.evidence.count({ where: { status: 'PROCESSING' } });
-    const failed = await prisma.evidence.count({ where: { status: 'FAILED' } });
-    const needsReview = await prisma.evidence.count({ where: { status: 'NEEDS_REVIEW' } });
+    const processing = await prisma.evidenceFile.count({ where: { processingStatus: 'PROCESSING' } });
+    const failed = await prisma.evidenceFile.count({ where: { processingStatus: 'FAILED' } });
+    const needsReview = await prisma.evidenceFile.count({ where: { processingStatus: 'NEEDS_REVIEW' } });
     
     // Group notices
     const groupNotices = await prisma.auditLog.findMany({
@@ -73,16 +74,16 @@ export class DashboardService {
       role: 'INSPECTOR',
       openCases: cases.map(c => ({
         id: c.id,
-        title: c.title,
-        evidenceReadiness: c._count.evidences > 0 ? 100 : 0,
+        title: `${c.offenseType} - ${c.firNumber}`,
+        evidenceReadiness: c._count.evidenceFiles > 0 ? 100 : 0,
         updatedAt: c.updatedAt
       })),
       evidencePipeline: { processing, failed, needsReview },
       accessRequests: pendingRequests.map(r => ({
         id: r.id,
-        resourceId: r.resourceId,
+        resourceId: r.linkedCaseId,
         status: r.status,
-        expiresAt: r.expiresAt || undefined
+        expiresAt: r.slaDueAt
       })),
       reviewTasks: { entityResolution: 0, faceCandidates: 0 },
       groupNotices: groupNotices.map(n => ({
@@ -112,7 +113,7 @@ export class DashboardService {
       role: 'SUPERVISOR',
       approvalsQueue: pendingApprovals.map(req => ({
         id: req.id,
-        type: req.resourceType,
+        type: req.purposeCode,
         requester: {
           id: req.requester.id,
           name: req.requester.name,
@@ -120,7 +121,7 @@ export class DashboardService {
           station: req.requester.policeStationId || undefined,
           activeGrants: 0
         },
-        slaDeadline: new Date(req.createdAt.getTime() + 3600000), // simplistic SLA
+        slaDeadline: new Date(req.requestedAt.getTime() + 3600000), // simplistic SLA
         urgency: 'ROUTINE'
       })),
       teamCaseload: { active: activeCases, stalled: stalledCases, avgAgeDays: 0 },

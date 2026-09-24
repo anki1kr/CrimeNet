@@ -43,7 +43,7 @@ auditRouter.get(
           take: 5
         });
         
-        if (newLogs.length > 0) {
+        if (newLogs.length > 0 && newLogs[0]) {
           lastSeq = Number(newLogs[0].seq);
           res.write(`data: ${JSON.stringify(newLogs)}\n\n`);
         } else {

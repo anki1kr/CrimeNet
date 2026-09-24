@@ -80,7 +80,7 @@ export function InsiderInbox() {
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{alert.reason}</TableCell>
                     <TableCell>
-                      <StatusPill status={alert.status as any} />
+                      <StatusPill status={alert.status === 'OPEN' ? 'error' : 'warning'} label={alert.status} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{new Date(alert.date).toLocaleString()}</TableCell>
                     <TableCell className="text-right">
