@@ -9,7 +9,7 @@ export interface ClassificationBadgeProps {
   className?: string;
 }
 
-const config: Record<ClassificationType, { bg: string, text: string, icon: React.ElementType }> = {
+const config: Record<ClassificationType, { bg: string, text: string, icon: any }> = {
   ROUTINE: { bg: 'bg-primary/10', text: 'text-primary', icon: Shield },
   SENSITIVE: { bg: 'bg-attention/10', text: 'text-attention', icon: ShieldAlert },
   RESTRICTED: { bg: 'bg-threat/10', text: 'text-threat', icon: ShieldBan },

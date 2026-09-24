@@ -1,3 +1,4 @@
+import { dashboardScopeSchema, dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
 import './setup.js';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
@@ -139,4 +140,12 @@ registry.registerPath({
   path: '/api/map/zones',
   request: { query: z.object({ offenseType: z.string().optional(), band: z.string().optional(), windowDays: z.string().optional() }) },
   responses: { 200: { description: 'Map zones', content: { 'application/json': { schema: z.any() } } } }
+});
+
+registry.register('DashboardSummary', dashboardSummaryResponseSchema);
+registry.registerPath({
+  method: 'get',
+  path: '/api/dashboard/summary',
+  request: { query: z.object({ scope: dashboardScopeSchema }) },
+  responses: { 200: { description: 'Dashboard summary', content: { 'application/json': { schema: dashboardSummaryResponseSchema } } } }
 });

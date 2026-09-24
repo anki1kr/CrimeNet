@@ -31,7 +31,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
       <p className="text-sm text-foreground/60 max-w-sm mb-6">{description}</p>
       
-      {actionLabel && onAction && (
+      {actionLabel && (
         <button 
           onClick={onAction}
           className="px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"

@@ -6,13 +6,17 @@ import { TrendingUp, TrendingDown } from 'lucide-react';
 export interface StatCardProps {
   title: string;
   value: string | number;
-  trend?: number; // percentage
+  trend?: number | { value: number; label?: string; isPositive?: boolean };
+  icon?: React.ReactNode;
   data?: { value: number }[];
   className?: string;
 }
 
-export const StatCard: React.FC<StatCardProps> = ({ title, value, trend, data = [], className = '' }) => {
-  const isPositive = trend !== undefined && trend >= 0;
+export const StatCard: React.FC<StatCardProps> = ({ title, value, trend, icon, data = [], className = '' }) => {
+  const isPositive = typeof trend === 'object' ? (trend.isPositive ?? trend.value >= 0) : (trend !== undefined && trend >= 0);
+  const trendDisplay = typeof trend === 'object'
+    ? (trend.label ? `${Math.abs(trend.value)} ${trend.label}` : `${Math.abs(trend.value)}%`)
+    : (trend !== undefined ? `${Math.abs(trend)}%` : null);
   
   return (
     <motion.div 
@@ -20,15 +24,18 @@ export const StatCard: React.FC<StatCardProps> = ({ title, value, trend, data = 
       animate={{ opacity: 1, y: 0 }}
       className={`bg-background border border-foreground/10 rounded-lg p-4 flex flex-col gap-2 ${className}`}
     >
-      <h3 className="text-sm font-medium text-foreground/70 uppercase tracking-wider">{title}</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-medium text-foreground/70 uppercase tracking-wider">{title}</h3>
+        {icon && <div className="text-foreground/50">{icon}</div>}
+      </div>
       <div className="flex items-end justify-between">
         <div className="text-3xl font-bold text-foreground">
           {value}
         </div>
-        {trend !== undefined && (
+        {trendDisplay !== null && (
           <div className={`flex items-center text-sm font-medium ${isPositive ? 'text-attention' : 'text-threat'}`}>
             {isPositive ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
-            {Math.abs(trend)}%
+            {trendDisplay}
           </div>
         )}
       </div>

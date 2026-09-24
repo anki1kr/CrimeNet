@@ -46,6 +46,7 @@ import { erasureRouter } from './erasure.routes.js';
 import { accessRouter, inquiryRouter, crossScopeSearchRouter2 } from './access.routes.js';
 import { dlpRouter, watermarkRouter } from './dlp.routes.js';
 import { insiderRouter } from './insider.routes.js';
+import dashboardRouter from './dashboard.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -54,6 +55,7 @@ import { insiderRouter } from './insider.routes.js';
 export function registerRoutes(app: Express): void {
   app.use('/healthz', healthRouter);
   app.use('/readyz', readyRouter);
+  app.use('/api/dashboard', dashboardRouter);
   app.use('/api/evidence', evidenceRouter);
   app.use('/api/invited-users', invitedUserRouter);
   app.use('/api/cases', caseRouter);

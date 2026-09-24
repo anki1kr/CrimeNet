@@ -330,6 +330,508 @@
             "minLength": 1
           }
         }
+      },
+      "DashboardSummary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "INSPECTOR"
+                ]
+              },
+              "openCases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "evidenceReadiness": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "evidenceReadiness",
+                    "updatedAt"
+                  ]
+                }
+              },
+              "evidencePipeline": {
+                "type": "object",
+                "properties": {
+                  "processing": {
+                    "type": "number"
+                  },
+                  "failed": {
+                    "type": "number"
+                  },
+                  "needsReview": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "processing",
+                  "failed",
+                  "needsReview"
+                ]
+              },
+              "accessRequests": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "resourceId",
+                    "status"
+                  ]
+                }
+              },
+              "reviewTasks": {
+                "type": "object",
+                "properties": {
+                  "entityResolution": {
+                    "type": "number"
+                  },
+                  "faceCandidates": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "entityResolution",
+                  "faceCandidates"
+                ]
+              },
+              "groupNotices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "message",
+                    "timestamp"
+                  ]
+                }
+              },
+              "recentActivity": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "action",
+                    "timestamp"
+                  ]
+                }
+              },
+              "lastUpdated": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "role",
+              "openCases",
+              "evidencePipeline",
+              "accessRequests",
+              "reviewTasks",
+              "groupNotices",
+              "recentActivity",
+              "lastUpdated"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "SUPERVISOR"
+                ]
+              },
+              "approvalsQueue": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "requester": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        },
+                        "station": {
+                          "type": "string"
+                        },
+                        "activeGrants": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "role",
+                        "activeGrants"
+                      ]
+                    },
+                    "slaDeadline": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "urgency": {
+                      "type": "string",
+                      "enum": [
+                        "ROUTINE",
+                        "URGENT",
+                        "CRITICAL"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "requester",
+                    "slaDeadline",
+                    "urgency"
+                  ]
+                }
+              },
+              "teamCaseload": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "number"
+                  },
+                  "stalled": {
+                    "type": "number"
+                  },
+                  "avgAgeDays": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "active",
+                  "stalled",
+                  "avgAgeDays"
+                ]
+              },
+              "exportsAwaiting": {
+                "type": "number"
+              },
+              "warrantsAwaiting": {
+                "type": "number"
+              },
+              "recentIncidents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "lat",
+                    "lng"
+                  ]
+                }
+              },
+              "approvalQuality": {
+                "type": "object",
+                "properties": {
+                  "score": {
+                    "type": "number"
+                  },
+                  "trend": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "score",
+                  "trend"
+                ]
+              },
+              "lastUpdated": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "role",
+              "approvalsQueue",
+              "teamCaseload",
+              "exportsAwaiting",
+              "warrantsAwaiting",
+              "recentIncidents",
+              "approvalQuality",
+              "lastUpdated"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "AUDIT_LOGGER"
+                ]
+              },
+              "securityPosture": {
+                "type": "object",
+                "properties": {
+                  "auditChainIntact": {
+                    "type": "boolean"
+                  },
+                  "lastVerified": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "lastExternalCheckpoint": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "auditChainIntact",
+                  "lastVerified",
+                  "lastExternalCheckpoint"
+                ]
+              },
+              "alertsBySeverity": {
+                "type": "object",
+                "properties": {
+                  "critical": {
+                    "type": "number"
+                  },
+                  "high": {
+                    "type": "number"
+                  },
+                  "medium": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "tripwireHits": {
+                "type": "number"
+              },
+              "reviewQueueCompletion": {
+                "type": "number"
+              },
+              "breakGlassUses": {
+                "type": "number"
+              },
+              "lastUpdated": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "role",
+              "securityPosture",
+              "alertsBySeverity",
+              "tripwireHits",
+              "reviewQueueCompletion",
+              "breakGlassUses",
+              "lastUpdated"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "ADMIN"
+                ]
+              },
+              "users": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "number"
+                  },
+                  "activeToday": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "total",
+                  "activeToday"
+                ]
+              },
+              "invites": {
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "number"
+                  },
+                  "expiringSoon": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "pending",
+                  "expiringSoon"
+                ]
+              },
+              "mfaAdoption": {
+                "type": "number"
+              },
+              "systemHealth": {
+                "type": "object",
+                "properties": {
+                  "queueDepth": {
+                    "type": "number"
+                  },
+                  "providerStatus": {
+                    "type": "string",
+                    "enum": [
+                      "HEALTHY",
+                      "DEGRADED",
+                      "DOWN"
+                    ]
+                  },
+                  "vectorDrift": {
+                    "type": "number"
+                  },
+                  "graphDrift": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "queueDepth",
+                  "providerStatus",
+                  "vectorDrift",
+                  "graphDrift"
+                ]
+              },
+              "backupStatus": {
+                "type": "object",
+                "properties": {
+                  "lastBackup": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "lastRestoreDrill": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "SUCCESS",
+                      "FAILED",
+                      "PENDING"
+                    ]
+                  }
+                },
+                "required": [
+                  "lastBackup",
+                  "lastRestoreDrill",
+                  "status"
+                ]
+              },
+              "lastUpdated": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "role",
+              "users",
+              "invites",
+              "mfaAdoption",
+              "systemHealth",
+              "backupStatus",
+              "lastUpdated"
+            ]
+          }
+        ]
       }
     },
     "parameters": {}
@@ -738,6 +1240,537 @@
               "application/json": {
                 "schema": {
                   "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dashboard/summary": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "me",
+                "station",
+                "org"
+              ],
+              "default": "me"
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dashboard summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "INSPECTOR"
+                          ]
+                        },
+                        "openCases": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "evidenceReadiness": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "updatedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "evidenceReadiness",
+                              "updatedAt"
+                            ]
+                          }
+                        },
+                        "evidencePipeline": {
+                          "type": "object",
+                          "properties": {
+                            "processing": {
+                              "type": "number"
+                            },
+                            "failed": {
+                              "type": "number"
+                            },
+                            "needsReview": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "processing",
+                            "failed",
+                            "needsReview"
+                          ]
+                        },
+                        "accessRequests": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "expiresAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "resourceId",
+                              "status"
+                            ]
+                          }
+                        },
+                        "reviewTasks": {
+                          "type": "object",
+                          "properties": {
+                            "entityResolution": {
+                              "type": "number"
+                            },
+                            "faceCandidates": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "entityResolution",
+                            "faceCandidates"
+                          ]
+                        },
+                        "groupNotices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "timestamp": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "message",
+                              "timestamp"
+                            ]
+                          }
+                        },
+                        "recentActivity": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "timestamp": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "timestamp"
+                            ]
+                          }
+                        },
+                        "lastUpdated": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "openCases",
+                        "evidencePipeline",
+                        "accessRequests",
+                        "reviewTasks",
+                        "groupNotices",
+                        "recentActivity",
+                        "lastUpdated"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "SUPERVISOR"
+                          ]
+                        },
+                        "approvalsQueue": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "requester": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  },
+                                  "station": {
+                                    "type": "string"
+                                  },
+                                  "activeGrants": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "role",
+                                  "activeGrants"
+                                ]
+                              },
+                              "slaDeadline": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "urgency": {
+                                "type": "string",
+                                "enum": [
+                                  "ROUTINE",
+                                  "URGENT",
+                                  "CRITICAL"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "requester",
+                              "slaDeadline",
+                              "urgency"
+                            ]
+                          }
+                        },
+                        "teamCaseload": {
+                          "type": "object",
+                          "properties": {
+                            "active": {
+                              "type": "number"
+                            },
+                            "stalled": {
+                              "type": "number"
+                            },
+                            "avgAgeDays": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "active",
+                            "stalled",
+                            "avgAgeDays"
+                          ]
+                        },
+                        "exportsAwaiting": {
+                          "type": "number"
+                        },
+                        "warrantsAwaiting": {
+                          "type": "number"
+                        },
+                        "recentIncidents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "lat": {
+                                "type": "number"
+                              },
+                              "lng": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "lat",
+                              "lng"
+                            ]
+                          }
+                        },
+                        "approvalQuality": {
+                          "type": "object",
+                          "properties": {
+                            "score": {
+                              "type": "number"
+                            },
+                            "trend": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "score",
+                            "trend"
+                          ]
+                        },
+                        "lastUpdated": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "approvalsQueue",
+                        "teamCaseload",
+                        "exportsAwaiting",
+                        "warrantsAwaiting",
+                        "recentIncidents",
+                        "approvalQuality",
+                        "lastUpdated"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "AUDIT_LOGGER"
+                          ]
+                        },
+                        "securityPosture": {
+                          "type": "object",
+                          "properties": {
+                            "auditChainIntact": {
+                              "type": "boolean"
+                            },
+                            "lastVerified": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "lastExternalCheckpoint": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "auditChainIntact",
+                            "lastVerified",
+                            "lastExternalCheckpoint"
+                          ]
+                        },
+                        "alertsBySeverity": {
+                          "type": "object",
+                          "properties": {
+                            "critical": {
+                              "type": "number"
+                            },
+                            "high": {
+                              "type": "number"
+                            },
+                            "medium": {
+                              "type": "number"
+                            },
+                            "low": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "critical",
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "tripwireHits": {
+                          "type": "number"
+                        },
+                        "reviewQueueCompletion": {
+                          "type": "number"
+                        },
+                        "breakGlassUses": {
+                          "type": "number"
+                        },
+                        "lastUpdated": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "securityPosture",
+                        "alertsBySeverity",
+                        "tripwireHits",
+                        "reviewQueueCompletion",
+                        "breakGlassUses",
+                        "lastUpdated"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "ADMIN"
+                          ]
+                        },
+                        "users": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "number"
+                            },
+                            "activeToday": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "total",
+                            "activeToday"
+                          ]
+                        },
+                        "invites": {
+                          "type": "object",
+                          "properties": {
+                            "pending": {
+                              "type": "number"
+                            },
+                            "expiringSoon": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "pending",
+                            "expiringSoon"
+                          ]
+                        },
+                        "mfaAdoption": {
+                          "type": "number"
+                        },
+                        "systemHealth": {
+                          "type": "object",
+                          "properties": {
+                            "queueDepth": {
+                              "type": "number"
+                            },
+                            "providerStatus": {
+                              "type": "string",
+                              "enum": [
+                                "HEALTHY",
+                                "DEGRADED",
+                                "DOWN"
+                              ]
+                            },
+                            "vectorDrift": {
+                              "type": "number"
+                            },
+                            "graphDrift": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "queueDepth",
+                            "providerStatus",
+                            "vectorDrift",
+                            "graphDrift"
+                          ]
+                        },
+                        "backupStatus": {
+                          "type": "object",
+                          "properties": {
+                            "lastBackup": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "lastRestoreDrill": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "SUCCESS",
+                                "FAILED",
+                                "PENDING"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "lastBackup",
+                            "lastRestoreDrill",
+                            "status"
+                          ]
+                        },
+                        "lastUpdated": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "users",
+                        "invites",
+                        "mfaAdoption",
+                        "systemHealth",
+                        "backupStatus",
+                        "lastUpdated"
+                      ]
+                    }
+                  ]
                 }
               }
             }

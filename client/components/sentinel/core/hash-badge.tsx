@@ -1,3 +1,4 @@
+"use client";
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Copy, Check, ShieldCheck } from 'lucide-react';

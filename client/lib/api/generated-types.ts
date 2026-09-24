@@ -468,6 +468,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: "me" | "station" | "org";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dashboard summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            role: "INSPECTOR";
+                            openCases: {
+                                id: string;
+                                title: string;
+                                evidenceReadiness: number;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                            evidencePipeline: {
+                                processing: number;
+                                failed: number;
+                                needsReview: number;
+                            };
+                            accessRequests: {
+                                id: string;
+                                resourceId: string;
+                                status: string;
+                                /** Format: date-time */
+                                expiresAt?: string;
+                            }[];
+                            reviewTasks: {
+                                entityResolution: number;
+                                faceCandidates: number;
+                            };
+                            groupNotices: {
+                                id: string;
+                                message: string;
+                                /** Format: date-time */
+                                timestamp: string;
+                            }[];
+                            recentActivity: {
+                                id: string;
+                                action: string;
+                                /** Format: date-time */
+                                timestamp: string;
+                            }[];
+                            /** Format: date-time */
+                            lastUpdated: string;
+                        } | {
+                            /** @enum {string} */
+                            role: "SUPERVISOR";
+                            approvalsQueue: {
+                                id: string;
+                                type: string;
+                                requester: {
+                                    id: string;
+                                    name: string;
+                                    role: string;
+                                    station?: string;
+                                    activeGrants: number;
+                                };
+                                /** Format: date-time */
+                                slaDeadline: string;
+                                /** @enum {string} */
+                                urgency: "ROUTINE" | "URGENT" | "CRITICAL";
+                            }[];
+                            teamCaseload: {
+                                active: number;
+                                stalled: number;
+                                avgAgeDays: number;
+                            };
+                            exportsAwaiting: number;
+                            warrantsAwaiting: number;
+                            recentIncidents: {
+                                id: string;
+                                title: string;
+                                lat: number;
+                                lng: number;
+                            }[];
+                            approvalQuality: {
+                                score: number;
+                                trend: number;
+                            };
+                            /** Format: date-time */
+                            lastUpdated: string;
+                        } | {
+                            /** @enum {string} */
+                            role: "AUDIT_LOGGER";
+                            securityPosture: {
+                                auditChainIntact: boolean;
+                                /** Format: date-time */
+                                lastVerified: string;
+                                /** Format: date-time */
+                                lastExternalCheckpoint: string;
+                            };
+                            alertsBySeverity: {
+                                critical: number;
+                                high: number;
+                                medium: number;
+                                low: number;
+                            };
+                            tripwireHits: number;
+                            reviewQueueCompletion: number;
+                            breakGlassUses: number;
+                            /** Format: date-time */
+                            lastUpdated: string;
+                        } | {
+                            /** @enum {string} */
+                            role: "ADMIN";
+                            users: {
+                                total: number;
+                                activeToday: number;
+                            };
+                            invites: {
+                                pending: number;
+                                expiringSoon: number;
+                            };
+                            mfaAdoption: number;
+                            systemHealth: {
+                                queueDepth: number;
+                                /** @enum {string} */
+                                providerStatus: "HEALTHY" | "DEGRADED" | "DOWN";
+                                vectorDrift: number;
+                                graphDrift: number;
+                            };
+                            backupStatus: {
+                                /** Format: date-time */
+                                lastBackup: string;
+                                /** Format: date-time */
+                                lastRestoreDrill: string;
+                                /** @enum {string} */
+                                status: "SUCCESS" | "FAILED" | "PENDING";
+                            };
+                            /** Format: date-time */
+                            lastUpdated: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -558,6 +722,134 @@ export interface components {
             code?: string;
             district?: string;
             state?: string;
+        };
+        DashboardSummary: {
+            /** @enum {string} */
+            role: "INSPECTOR";
+            openCases: {
+                id: string;
+                title: string;
+                evidenceReadiness: number;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+            evidencePipeline: {
+                processing: number;
+                failed: number;
+                needsReview: number;
+            };
+            accessRequests: {
+                id: string;
+                resourceId: string;
+                status: string;
+                /** Format: date-time */
+                expiresAt?: string;
+            }[];
+            reviewTasks: {
+                entityResolution: number;
+                faceCandidates: number;
+            };
+            groupNotices: {
+                id: string;
+                message: string;
+                /** Format: date-time */
+                timestamp: string;
+            }[];
+            recentActivity: {
+                id: string;
+                action: string;
+                /** Format: date-time */
+                timestamp: string;
+            }[];
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "SUPERVISOR";
+            approvalsQueue: {
+                id: string;
+                type: string;
+                requester: {
+                    id: string;
+                    name: string;
+                    role: string;
+                    station?: string;
+                    activeGrants: number;
+                };
+                /** Format: date-time */
+                slaDeadline: string;
+                /** @enum {string} */
+                urgency: "ROUTINE" | "URGENT" | "CRITICAL";
+            }[];
+            teamCaseload: {
+                active: number;
+                stalled: number;
+                avgAgeDays: number;
+            };
+            exportsAwaiting: number;
+            warrantsAwaiting: number;
+            recentIncidents: {
+                id: string;
+                title: string;
+                lat: number;
+                lng: number;
+            }[];
+            approvalQuality: {
+                score: number;
+                trend: number;
+            };
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "AUDIT_LOGGER";
+            securityPosture: {
+                auditChainIntact: boolean;
+                /** Format: date-time */
+                lastVerified: string;
+                /** Format: date-time */
+                lastExternalCheckpoint: string;
+            };
+            alertsBySeverity: {
+                critical: number;
+                high: number;
+                medium: number;
+                low: number;
+            };
+            tripwireHits: number;
+            reviewQueueCompletion: number;
+            breakGlassUses: number;
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "ADMIN";
+            users: {
+                total: number;
+                activeToday: number;
+            };
+            invites: {
+                pending: number;
+                expiringSoon: number;
+            };
+            mfaAdoption: number;
+            systemHealth: {
+                queueDepth: number;
+                /** @enum {string} */
+                providerStatus: "HEALTHY" | "DEGRADED" | "DOWN";
+                vectorDrift: number;
+                graphDrift: number;
+            };
+            backupStatus: {
+                /** Format: date-time */
+                lastBackup: string;
+                /** Format: date-time */
+                lastRestoreDrill: string;
+                /** @enum {string} */
+                status: "SUCCESS" | "FAILED" | "PENDING";
+            };
+            /** Format: date-time */
+            lastUpdated: string;
         };
     };
     responses: never;
