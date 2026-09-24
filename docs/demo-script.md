@@ -1,75 +1,154 @@
-# CrimeNet Demo Script
+# CrimeNet 3-Minute Walkthrough Demo Script
 
-This script walks judges through a full demonstration of the CrimeNet platform, highlighting Role-Based Access Control, Graph Analytics, Zero-Trust Ingestion, Entity Resolution, and Immutable Auditing.
-
-## Preparation
-1. Ensure the stack is running: `docker compose up --build -d`
-2. Ensure the synthetic data has been seeded by running: `bun run server/scripts/generate-synthetic-data.ts`
-3. Have your browser open to `http://localhost:3000`
+> **Goal:** Deliver a crisp, 180-second live demonstration to judges showcasing CrimeNet's zero-trust evidentiary pipeline, RAG intelligence, graph analytics, cross-jurisdiction need-to-know controls, and cryptographically verified audit trails.
 
 ---
 
-## 1. Role-Based Access & Onboarding (ADMIN)
-**Goal:** Show that registration is secure and the system relies on an invite-only flow.
-- Navigate to `http://localhost:3000/sign-in`
-- Sign in as `admin@crimenet.demo` (the seeded ADMIN).
-- Navigate to the **User Management** panel (`/admin/users`).
-- Demonstrate the ability to invite a new user, pointing out the required `Police Station` constraint for `INSPECTOR` roles.
+## ⏱️ Walkthrough At A Glance (3 Minutes)
 
-## 2. Ingestion & Semantic Text (INSPECTOR)
-**Goal:** Demonstrate the zero-trust data ingestion pipeline and NL-query capability.
-- Sign out of the ADMIN account and sign in as `inspector1@crimenet.demo`.
-- Navigate to a specific case dashboard (`/cases/{caseId}`).
-- **Upload Evidence**: Click the upload evidence button (`POST /api/evidence/upload`), uploading a text FIR. Explain that the backend fires an `Inngest` pipeline that chunks, extracts NER entities, and securely stores semantic data into a Pinecone vector namespace.
-- **NL Query**: Navigate to the NL-Query Interface (`/cases/{caseId}/nl-query`).
-- Type: "Who was involved in the bank robbery?"
-- The system will query the Pinecone vectors securely bound to this Case's namespace and return an LLM-synthesized response.
-
-## 3. Entity Resolution & Vision Pipeline
-**Goal:** Show how fragmented intelligence is merged logically.
-- Navigate to the **Entity Resolution** dashboard (`/entity-resolution`).
-- The synthetic seed script explicitly generated a "same face, two FIRs, two different names" scenario.
-- Locate the pending `FaceMatchCandidate` linking "Rahul Sharma" and "R.S. alias Bhai".
-- **Review**: Approve the merge. Explain that the `EntityResolutionCandidate` (`POST /api/entity-resolution/:id/resolve`) safely reconciles the Postgres rows and triggers an idempotent MERGE in Neo4j via the Write-Through pipeline.
-
-## 4. Graph Analytics & Explainability
-**Goal:** Visualize the network and justify connections via Source Reliability.
-- Navigate to the **Graph Visualizer** (`/graph`).
-- Notice the Caviar-style hierarchy seeded earlier. The `reagraph` component actively renders the network.
-- Click on a specific Edge (e.g., a Call Record). 
-- The **Explainability Panel** opens, displaying the `SourceReliabilityTier` (e.g., `CORROBORATED` / `95% Confidence`). This demonstrates the `GET /api/graph/:caseId/edges` endpoint attaching zero-trust anomaly metrics directly to relationships.
-
-## 5. Geospatial Intelligence
-**Goal:** Render clustered crime data using Uber's H3 indices.
-- Navigate to the **Map** (`/map`).
-- The UI will render hexagonal H3 bands representing crime density. The synthetic data script intentionally clustered coordinates to demonstrate density banding rather than scattered individual pins.
-
-## 6. Immutable Ledger & cryptographic hash-chain Export
-**Goal:** Demonstrate cryptographically secure evidence handling.
-- Navigate back to the Case dashboard (`/cases/{caseId}`).
-- Click **Export Case Data**. This triggers the `POST /api/cases/:id/export` route via the newly generated strongly-typed `openapi-fetch` client.
-- Navigate to the **Ledger Explorer** (`/ledger`).
-- You will see a live view polling `GET /api/ledger/explorer`. This displays the mocked Hyperledger Fabric network (the Postgres fallback) successfully anchoring the hash of your export/evidence.
-
-## 7. Zero-Trust Audit Log (AUDIT_LOGGER)
-**Goal:** Prove complete oversight and Insider Threat Detection.
-- Sign out of the Inspector account.
-- Sign in as `auditor@crimenet.demo`.
-- Navigate to the **Audit Log** (`/admin/audit-log`).
-- Show the immutable records of the previous steps (e.g., the Evidence Upload and the Entity Resolution approval).
-- Point out any anomalies flagged by the `anomaly-insider-threat.service.ts` (e.g., if you clicked export multiple times rapidly, the velocity trigger will highlight it).
+| Timestamp | Phase | Role | Core Action | Key Takeaway |
+|---|---|---|---|---|
+| **00:00 – 00:30** | 1. Upload FIR + CDR | Inspector | Ingest FIR PDF & CDR CSV | Dual SHA-256/512 hash + Ledger anchor |
+| **00:30 – 00:55** | 2. Ask Cited Question | Inspector | RAG Agent Query | Strict citation grounding with doc offsets |
+| **00:55 – 01:20** | 3. Graph Intelligence | Inspector | Explore multi-hop network | Source Reliability scoring & Neo4j sync |
+| **01:20 – 01:45** | 4. Unified Timeline | Inspector | Chronological playback | Synchronized CDR + Banking sequence |
+| **01:45 – 02:10** | 5. Geospatial Map | Inspector | Deck.gl H3 clustering | High-density hot-spotting without PII leak |
+| **02:10 – 02:30** | 6. Request Access | Inspector | Cross-scope cart checkout | Zero-trust Need-to-Know justification |
+| **02:30 – 02:45** | 7. Approve Access | Supervisor | Approvals Inbox decision | Dual-control statutory authorization |
+| **02:45 – 03:00** | 8. Audit Verify | Auditor | Chain integrity & Ledger | Cryptographic tamper detection in real time |
 
 ---
 
-## Appendix: Smoke-Test Checklist
+## 🛠️ Pre-Flight Setup & Sandbox Mode
 
-Before beginning the demo for judges, verify these core subsystems are active:
+1. **Start Services**:
+   ```bash
+   docker compose up -d
+   ```
+2. **Seed Synthetic Sandbox Dataset**:
+   ```bash
+   cd server && bun run sandbox:demo
+   # Or with full clean reset:
+   bun run scripts/sandbox-demo.ts --seed --reset
+   ```
+3. **Enable Sandbox Diagonal Ribbon** (in `client/.env.local` or environment):
+   ```env
+   NEXT_PUBLIC_SANDBOX_MODE=true
+   ```
+4. **Open Browser**: `http://localhost:3000`
 
-- [ ] `docker compose ps` shows all containers running (`neo4j`, `ner-service`, `face-recognition-service`, etc.).
-- [ ] No `500 Internal Server Error` when loading the React application (`http://localhost:3000`).
-- [ ] Login using the mock seeded user `inspector1@crimenet.demo` succeeds.
-- [ ] Visiting `/map` loads without crashing and successfully fetches H3 data.
-- [ ] Visiting `/graph` successfully pulls Neo4j relationships.
-- [ ] Submitting a test NL-Query returns a response (validating OpenAI/Pinecone connectivity).
-- [ ] Generating an Export successfully writes to the Mock Ledger.
+### Demo Credentials
+| User Role | Email | Password / Auth |
+|---|---|---|
+| **Investigating Officer** | `inspector1@crimenet.demo` | Dev Auth / Passwordless |
+| **Supervisory Approver** | `supervisor@crimenet.demo` | Dev Auth / Passwordless |
+| **Vigilance Auditor** | `auditor@crimenet.demo` | Dev Auth / Passwordless |
 
+---
+
+## 🎬 3-Minute Live Script
+
+### 1. Upload FIR + CDR [00:00 – 00:30]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Case Detail -> Evidence Tab (`/cases/case-demo-1`)
+- **Action:**
+  1. Open case **FIR-2024-MH-4019** (Bandra Jewelry Mart Armed Robbery).
+  2. In the **Evidence Vault**, show the uploaded `FIR_2024_4019_Bandra_Armed_Robbery.pdf` and `CDR_Bandra_Cell_Tower_Dump.csv`.
+  3. Click to inspect the evidence metadata badge: show **SHA-256**, **SHA-512**, and the **Ledger Transaction ID**.
+- **Judge Narration:**
+  > *"Every piece of evidence entering CrimeNet is fingerprinted with dual SHA-256 and SHA-512 hashes and anchored to an immutable ledger before extraction begins. Background pipelines automatically parse multi-lingual narratives and telecom dumps into structured entities."*
+
+---
+
+### 2. Ask a Cited Question [00:30 – 00:55]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Case Detail (`/cases/case-demo-1`) -> Click **"Ask Agent"** drawer
+- **Action:**
+  1. Submit query:
+     > *"What bank accounts and phone numbers are linked to Rahul Sharma, and what calls occurred right before the robbery?"*
+  2. Point to the streaming response and the **interactive citation chips** linking to specific page offsets of the FIR and CDR exhibits.
+- **Judge Narration:**
+  > *"CrimeNet eliminates LLM hallucination in criminal investigations. Our RAG engine searches case-scoped vectors in Pinecone, enforcing strict citation grounding. Investigators can click any citation chip to jump directly into the evidentiary source document."*
+
+---
+
+### 3. Graph Intelligence [00:55 – 01:20]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Case Detail -> **Graph** tab (or `/graph?caseId=case-demo-1`)
+- **Action:**
+  1. View the multi-entity network linking **Rahul Sharma** (Suspect), **Vikram Malhotra** (Associate), their phones, and HDFC/ICICI accounts.
+  2. Click on the call record edge between `+919820123456` and `+919820987654`.
+  3. In the right-hand **Inspector Panel**, point out **Source Reliability Tier: CORROBORATED** and **Confidence: 95%**.
+- **Judge Narration:**
+  > *"Our Neo4j graph isn't just nodes and edges—it's evidentiary truth. Every relationship is assigned a Source Reliability tier. Telecom CDR and verified banking records rank higher than unverified tips, giving commanders defensible intelligence."*
+
+---
+
+### 4. Unified Timeline [01:20 – 01:45]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Case Detail -> **Timeline** tab
+- **Action:**
+  1. Scroll through the unified chronological event stream.
+  2. Highlight the coordination pattern: phone calls occurring 50 hours prior, followed by an IMPS transfer of ₹2,50,000, leading directly to the incident timestamp.
+  3. Toggle filter chips (Calls, Financial, Sightings).
+- **Judge Narration:**
+  > *"Investigators usually juggle spreadsheets and call logs in silos. CrimeNet synthesizes CDR, financial transactions, and incident logs into an IST-normalized timeline, revealing syndicate coordination patterns at a glance."*
+
+---
+
+### 5. Geospatial Density Map [01:45 – 02:10]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Top Navigation -> **Map** (`/map?caseId=case-demo-1`)
+- **Action:**
+  1. Zoom in on Mumbai / Bandra.
+  2. Show Deck.gl H3 hexagonal density clusters and cell tower coverage arcs.
+  3. Click a hex cluster to see the aggregated activity count without exposing raw coordinates on public screens.
+- **Judge Narration:**
+  > *"Using Uber H3 spatial indexing and Deck.gl, CrimeNet aggregates cell tower hits and crime coordinates into density hexes. This prevents exact surveillance location leaks while highlighting operational staging zones."*
+
+---
+
+### 6. Request Cross-Scope Access [02:10 – 02:30]
+- **Role:** `inspector1@crimenet.demo`
+- **Location:** Global Search / Evidence Vault
+- **Action:**
+  1. Locate sensitive inter-state exhibit `Port_Terminal_Hawala_Ledger.pdf` residing in Case **FIR-2024-MH-2088** (outside the officer's jurisdiction).
+  2. Notice the access restriction overlay. Click **"Request Access"** to open the Need-to-Know cart.
+  3. Select **Purpose Code: ACTIVE_INVESTIGATION**, set **Urgency: ROUTINE**, enter justification, and submit.
+- **Judge Narration:**
+  > *"CrimeNet enforces zero-trust data boundaries. An investigator cannot view evidence from another jurisdiction or case without an auditable statutory justification under Section 91 CrPC. Access is never implicit."*
+
+---
+
+### 7. Supervisor Approval (Dual Control) [02:30 – 02:45]
+- **Role:** Switch account to `supervisor@crimenet.demo` (ACP Vikram Deshmukh)
+- **Location:** Security & Audit Center -> **Approvals Inbox** (`/admin/audit-log`)
+- **Action:**
+  1. Open the pending request from PI Rajesh Patil.
+  2. Review the requester context, target exhibit, and investigation justification.
+  3. Click **"Approve as View"** with SLA monitoring.
+- **Judge Narration:**
+  > *"Dual-control authorization in action. The supervisory officer reviews the legal justification and grants calibrated, read-only access. The approval immediately unlocks the evidence with automatic access expiration."*
+
+---
+
+### 8. Audit Verify & Cryptographic Ledger [02:45 – 03:00]
+- **Role:** Switch account to `auditor@crimenet.demo` (Vigilance Auditor Nair)
+- **Location:** Security & Audit Center -> **Overview & Ledger Verification** (`/admin/audit-log`)
+- **Action:**
+  1. Point out the **Chain Integrity Card** displaying green status: `100% Valid Hash Chain`.
+  2. Show the latest immutable audit log entries recording the access request, supervisor approval, and evidence reads.
+  3. Click **"Verify Chain"** or inspect ledger block anchors.
+- **Judge Narration:**
+  > *"Every single query, evidence view, and supervisor approval is Merkle-hashed with SHA-256 and anchored to our ledger. If anyone tampers with a database row or audit log, the cryptographic chain breaks instantly. Complete transparency, zero trust."*
+
+---
+
+## 🚨 Troubleshooting & Recovery
+
+| Issue | Quick Fix |
+|---|---|
+| Synthetic data missing or dirty | `cd server && bun run sandbox:demo --reset` |
+| Graph visualization empty | Check Neo4j is up (`docker compose ps neo4j`), then re-run seed |
+| Sandbox ribbon not showing | Verify `NEXT_PUBLIC_SANDBOX_MODE=true` in `client/.env.local` |
+| Agent chat timeout | Verify `OPENAI_API_KEY` in `server/.env` |

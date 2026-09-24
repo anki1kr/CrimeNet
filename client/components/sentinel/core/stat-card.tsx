@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { LineChart, Line, ResponsiveContainer } from 'recharts';
 import { TrendingUp, TrendingDown } from 'lucide-react';
+import { NumberTicker } from '@/features/core/components/number-ticker';
 
 export interface StatCardProps {
   title: string;
@@ -30,7 +31,7 @@ export const StatCard: React.FC<StatCardProps> = ({ title, value, trend, icon, d
       </div>
       <div className="flex items-end justify-between">
         <div className="text-3xl font-bold text-foreground">
-          {value}
+          {typeof value === 'number' ? <NumberTicker value={value} /> : value}
         </div>
         {trendDisplay !== null && (
           <div className={`flex items-center text-sm font-medium ${isPositive ? 'text-attention' : 'text-threat'}`}>

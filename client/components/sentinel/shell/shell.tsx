@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { NavRail } from "./nav-rail";
 import { CommandBar } from "./command-bar";
 import { ClassificationBanner } from "./classification-banner";
 import { SandboxRibbon } from "./sandbox-ribbon";
 import { usePathname } from "next/navigation";
+import { PageTransition } from "@/features/core/components/page-transition";
+import { FirstRunTour } from "@/features/onboarding/components/first-run-tour";
+import { HelpDrawer } from "@/features/onboarding/components/help-drawer";
 
 export function SentinelShell({ children }: { children: React.ReactNode }) {
   const [isNavExpanded, setIsNavExpanded] = useState(false);
@@ -33,20 +36,17 @@ export function SentinelShell({ children }: { children: React.ReactNode }) {
           
           <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 relative">
             <AnimatePresence mode="wait">
-              <motion.div
-                key={pathname}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.15 }}
-                className="h-full"
-              >
+              <PageTransition key={pathname}>
                 {children}
-              </motion.div>
+              </PageTransition>
             </AnimatePresence>
           </main>
         </div>
       </div>
+
+      {/* Onboarding & Reference Help Components */}
+      <FirstRunTour />
+      <HelpDrawer />
     </div>
   );
 }
