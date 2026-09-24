@@ -1,243 +1,175 @@
+version: "3.8"
+
+networks:
+  crime_net:
+    driver: bridge
+
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: crimenet-postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
-      POSTGRES_DB: crimenet
+  # ======== Client (Next.js) ========
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: crimenet-client
+    networks:
+      - crime_net
+    env_file:
+      - .env
     ports:
-      - "5432:5432"
+      - "3000:3000"
+    restart: on-failure:3
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # ======== Server (Bun/Express) ========
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: crimenet-server
+    networks:
+      - crime_net
+    env_file:
+      - .env
+    ports:
+      - "4000:4000"
+    restart: on-failure:3
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # ======== Ledger Service ========
+  ledger-service:
+    build:
+      context: ./ledger-service
+      dockerfile: Dockerfile
+    container_name: crimenet-ledger
+    networks:
+      - crime_net
+    env_file:
+      - .env
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  # ======== Python Microservices ========
+  ner-service:
+    build:
+      context: ./ner-service
+      dockerfile: Dockerfile
+    container_name: crimenet-ner-service
+    networks:
+      - crime_net
+    env_file:
+      - .env
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  face-recognition-service:
+    build:
+      context: ./face-recognition-service
+      dockerfile: Dockerfile
+    container_name: crimenet-face-recognition-service
+    networks:
+      - crime_net
+    env_file:
+      - .env
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  document-analysis-service:
+    build:
+      context: ./document-analysis-service
+      dockerfile: Dockerfile
+    container_name: crimenet-document-analysis-service
+    networks:
+      - crime_net
+    env_file:
+      - .env
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  # ======== Data Layer ========
+  postgres:
+    image: pgvector/pgvector:pg15
+    container_name: crimenet-postgres
+    networks:
+      - crime_net
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?required}
+      - POSTGRES_DB=crimenet
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-  
+
   neo4j:
     image: neo4j:5-community
     container_name: crimenet-neo4j
+    networks:
+      - crime_net
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?required}
       - NEO4J_PLUGINS=["graph-data-science"]
     volumes:
-      - neo4j_data:/data
-    restart: unless-stopped
+      - neo4jdata:/data
+    restart: always
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:7474 || exit 1"]
       interval: 10s
       timeout: 10s
       retries: 5
 
-  ner-service:
-    build:
-      context: ./ner-service
-    container_name: crimenet-ner-service
+  minio:
+    image: minio/minio
+    container_name: crimenet-minio
+    command: server /data
+    networks:
+      - crime_net
     environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-  
-  face-recognition-service:
-    build:
-      context: ./face-recognition-service
-    container_name: crimenet-face-recognition-service
-    environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz')\" || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-  
-  document-analysis-service:
-    build:
-      context: ./document-analysis-service
-    container_name: crimenet-document-analysis-service
-    environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-  
-  ledger-service:
-    build:
-      context: ./ledger-service
-    container_name: crimenet-ledger
-    environment:
-      - DATABASE_URL=${DATABASE_URL:?required}
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
-      - ALLOWED_ORIGIN=http://server:4000
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - miniodata:/data
+    restart: always
 
-  inngest-dev-server:
+  inngest:
     image: inngest/inngest
     container_name: crimenet-inngest
-    command: inngest dev -u http://server:4000/api/inngest --no-discovery
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:8288 || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  server:
-    image: oven/bun:1
-    container_name: crimenet-server
-    working_dir: /app
-    volumes:
-      - ./server:/app
-      - ./docs:/docs
-    command: sh -c "bunx prisma generate && bunx prisma migrate deploy && bun run graph:constraints && bun run dev"
-    ports:
-      - "4000:4000"
-    environment:
-      - DATABASE_URL=${DATABASE_URL:?required}
-      - NEO4J_URI=bolt://neo4j:7687
-      - NEO4J_USER=neo4j
-      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?required}
-      - INNGEST_EVENT_KEY=local
-      - INNGEST_SIGNING_KEY=local
-      - INNGEST_DEV=1
-      - INNGEST_BASE_URL=http://inngest-dev-server:8288
-      - LEDGER_SERVICE_URL=http://ledger-service:3002
-      - NODE_ENV=development
-      - GATEWAY_SECRET_TOKEN=${GATEWAY_SECRET_TOKEN:?required}
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      neo4j:
-        condition: service_healthy
-      inngest-dev-server:
-        condition: service_healthy
-      ner-service:
-        condition: service_healthy
-      face-recognition-service:
-        condition: service_healthy
-      document-analysis-service:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:4000/healthz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  client:
-    image: oven/bun:1
-    container_name: crimenet-client
-    working_dir: /app
-    volumes:
-      - ./client:/app
-    command: sh -c "bun install && bun run dev"
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://server:4000
-    depends_on:
-      server:
-        condition: service_healthy
-
-
-  postgres-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:postgres
-    ports:
-      - "5432:5432"
-    profiles:
-      - dev-ports
-    depends_on:
-      postgres:
-        condition: service_started
-
-  neo4j-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:neo4j
-    ports:
-      - "7474:7474" # HTTP browser
-      - "7687:7687" # Bolt protocol
-    profiles:
-      - dev-ports
-    depends_on:
-      neo4j:
-        condition: service_started
-
-  ner-service-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:ner-service
-    ports:
-      - "8000:8000"
-    profiles:
-      - dev-ports
-    depends_on:
-      ner-service:
-        condition: service_started
-
-  face-recognition-service-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:face-recognition-service
-    ports:
-      - "8001:8001"
-    profiles:
-      - dev-ports
-    depends_on:
-      face-recognition-service:
-        condition: service_started
-
-  document-analysis-service-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:document-analysis-service
-    ports:
-      - "8002:8000"
-    profiles:
-      - dev-ports
-    depends_on:
-      document-analysis-service:
-        condition: service_started
-
-  ledger-service-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:ledger-service
-    ports:
-      - "3002:3002"
-    profiles:
-      - dev-ports
-    depends_on:
-      ledger-service:
-        condition: service_started
-
-  inngest-dev-server-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:inngest-dev-server
-    ports:
-      - "8288:8288"
-    profiles:
-      - dev-ports
-    depends_on:
-      inngest-dev-server:
-        condition: service_started
+    networks:
+      - crime_net
+    command: ["inngest", "start"]
+    env_file:
+      - .env
+    restart: always
 
 volumes:
-  neo4j_data:
-  pg_data:
+  pgdata:
+  neo4jdata:
+  miniodata:
