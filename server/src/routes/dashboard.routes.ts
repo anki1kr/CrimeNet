@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboardSummary } from './dashboard.controller.js';
+import { getDashboardSummary } from '../dashboard/dashboard.controller.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 

@@ -632,6 +632,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/audit/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Audit stats */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message: string;
+                            data: {
+                                chainIntegrity: {
+                                    verifiedThroughSeq: number;
+                                    lastVerificationTime: string;
+                                    lastExternalCheckpoint: string;
+                                };
+                                eventsPerHour: {
+                                    hour: string;
+                                    count: number;
+                                }[];
+                                outcomes: {
+                                    allowed: number;
+                                    denied: number;
+                                };
+                                alerts: {
+                                    critical: number;
+                                    high: number;
+                                    medium: number;
+                                    low: number;
+                                };
+                                counters: {
+                                    tripwireHits: number;
+                                    breakGlass: number;
+                                };
+                                topAccessedCases: unknown[];
+                                topActors: unknown[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -850,6 +914,33 @@ export interface components {
             };
             /** Format: date-time */
             lastUpdated: string;
+        };
+        AuditStats: {
+            chainIntegrity: {
+                verifiedThroughSeq: number;
+                lastVerificationTime: string;
+                lastExternalCheckpoint: string;
+            };
+            eventsPerHour: {
+                hour: string;
+                count: number;
+            }[];
+            outcomes: {
+                allowed: number;
+                denied: number;
+            };
+            alerts: {
+                critical: number;
+                high: number;
+                medium: number;
+                low: number;
+            };
+            counters: {
+                tripwireHits: number;
+                breakGlass: number;
+            };
+            topAccessedCases: unknown[];
+            topActors: unknown[];
         };
     };
     responses: never;

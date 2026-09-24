@@ -149,3 +149,24 @@ registry.registerPath({
   request: { query: z.object({ scope: dashboardScopeSchema }) },
   responses: { 200: { description: 'Dashboard summary', content: { 'application/json': { schema: dashboardSummaryResponseSchema } } } }
 });
+
+const auditStatsSchema = z.object({
+  chainIntegrity: z.object({
+    verifiedThroughSeq: z.number(),
+    lastVerificationTime: z.string(),
+    lastExternalCheckpoint: z.string()
+  }),
+  eventsPerHour: z.array(z.object({ hour: z.string(), count: z.number() })),
+  outcomes: z.object({ allowed: z.number(), denied: z.number() }),
+  alerts: z.object({ critical: z.number(), high: z.number(), medium: z.number(), low: z.number() }),
+  counters: z.object({ tripwireHits: z.number(), breakGlass: z.number() }),
+  topAccessedCases: z.array(z.any()),
+  topActors: z.array(z.any())
+});
+
+registry.register('AuditStats', auditStatsSchema);
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit/stats',
+  responses: { 200: { description: 'Audit stats', content: { 'application/json': { schema: z.object({ message: z.string(), data: auditStatsSchema }) } } } }
+});

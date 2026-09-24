@@ -1,134 +1,78 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import React, { useState } from 'react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ChainIntegrityCard } from '@/features/security/components/overview/chain-integrity-card';
+import { SecurityStats } from '@/features/security/components/overview/security-stats';
+import { AuditExplorer } from '@/features/security/components/explorer/audit-explorer';
+import { ActivityViews } from '@/features/security/components/activities/activity-views';
+import { InsiderInbox } from '@/features/security/components/alerts/insider-inbox';
+import { ApprovalsInbox } from '@/features/security/components/approvals/approvals-inbox';
+import { RandomReviewQueue } from '@/features/security/components/review/random-review-queue';
+import { LedgerExplorer } from '@/features/security/components/ledger/ledger-explorer';
+import { Shield } from 'lucide-react';
 
-export default function AuditLogPage() {
-  const [page, setPage] = useState(1);
-  const [action, setAction] = useState<string>('all');
-  const [userId, setUserId] = useState('');
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['audit-logs', page, action, userId],
-    queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page) });
-      if (action !== 'all') params.set('action', action);
-      if (userId) params.set('userId', userId);
-      
-      const res = await fetch(`/api/audit?${params.toString()}`);
-      if (!res.ok) throw new Error('Failed to fetch audit logs');
-      return res.json();
-    }
-  });
-
-  const logs = data?.data?.data || [];
-  const total = data?.data?.total || 0;
+export default function SecurityAndAuditCenter() {
+  const [activeTab, setActiveTab] = useState('overview');
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-8 max-w-7xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Audit Logs</h1>
-        <p className="text-muted-foreground">Immutable record of system actions and data access.</p>
-      </div>
-
-      <div className="flex flex-col md:flex-row gap-4 items-end">
-        <div className="space-y-1 flex-1">
-          <label className="text-xs font-medium text-muted-foreground">Action Type</label>
-          <Select value={action} onValueChange={(val) => { if (val) setAction(val); }}>
-            <SelectTrigger><SelectValue placeholder="All Actions" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Actions</SelectItem>
-              <SelectItem value="READ">READ</SelectItem>
-              <SelectItem value="CREATE">CREATE</SelectItem>
-              <SelectItem value="UPDATE">UPDATE</SelectItem>
-              <SelectItem value="DELETE">DELETE</SelectItem>
-              <SelectItem value="NL_QUERY">NL_QUERY</SelectItem>
-            </SelectContent>
-          </Select>
+    <div className="flex flex-col gap-6 p-4 md:p-8 max-w-[1600px] mx-auto w-full">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-primary/10 rounded-lg">
+          <Shield className="w-6 h-6 text-primary" />
         </div>
-
-        <div className="space-y-1 flex-1">
-          <label className="text-xs font-medium text-muted-foreground">User ID</label>
-          <Input 
-            placeholder="Filter by user ID..." 
-            value={userId} 
-            onChange={(e) => setUserId(e.target.value)} 
-          />
-        </div>
-
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>
-            Previous
-          </Button>
-          <Button variant="outline" onClick={() => setPage(p => p + 1)} disabled={logs.length < 50}>
-            Next
-          </Button>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Security & Audit Center</h1>
+          <p className="text-muted-foreground">Immutable operations console and integrity verification.</p>
         </div>
       </div>
 
-      <div className="border rounded-lg bg-card overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Timestamp</TableHead>
-              <TableHead>User</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Resource</TableHead>
-              <TableHead>Metadata</TableHead>
-              <TableHead>IP Address</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">Loading logs...</TableCell>
-              </TableRow>
-            ) : logs.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No audit logs found.</TableCell>
-              </TableRow>
-            ) : (
-              logs.map((log: any) => (
-                <TableRow key={log.id}>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                    {new Date(log.createdAt).toLocaleString()}
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm font-medium">{log.user?.name || log.userId}</div>
-                    <div className="text-xs text-muted-foreground">{log.user?.email}</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={log.action === 'DELETE' ? 'destructive' : 'outline'} className="text-[10px]">
-                      {log.action}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm">{log.resourceType}</div>
-                    {log.resourceId && <div className="text-xs font-mono text-muted-foreground">{log.resourceId}</div>}
-                  </TableCell>
-                  <TableCell>
-                    <div className="max-w-[200px] max-h-20 overflow-auto text-[10px] font-mono bg-muted/50 p-1 rounded">
-                      {JSON.stringify(log.metadata)}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-xs font-mono text-muted-foreground">
-                    {log.ipAddress || 'unknown'}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      
-      <div className="text-sm text-muted-foreground">
-        Showing page {page}. Total recorded events: {total}.
-      </div>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="w-full justify-start overflow-x-auto border-b rounded-none bg-transparent p-0 pb-px">
+          <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Overview</TabsTrigger>
+          <TabsTrigger value="explorer" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Audit Explorer</TabsTrigger>
+          <TabsTrigger value="activity" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Activity Views</TabsTrigger>
+          <TabsTrigger value="alerts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Insider Alerts (X3)</TabsTrigger>
+          <TabsTrigger value="approvals" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Approvals Inbox</TabsTrigger>
+          <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Review Queue</TabsTrigger>
+          <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Ledger Verification</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="overview" className="mt-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="col-span-1">
+              <ChainIntegrityCard />
+            </div>
+            <div className="col-span-2">
+              <SecurityStats />
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="explorer" className="mt-6">
+          <AuditExplorer />
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-6">
+          <ActivityViews />
+        </TabsContent>
+
+        <TabsContent value="alerts" className="mt-6">
+          <InsiderInbox />
+        </TabsContent>
+
+        <TabsContent value="approvals" className="mt-6">
+          <ApprovalsInbox />
+        </TabsContent>
+
+        <TabsContent value="reviews" className="mt-6">
+          <RandomReviewQueue />
+        </TabsContent>
+
+        <TabsContent value="ledger" className="mt-6">
+          <LedgerExplorer />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

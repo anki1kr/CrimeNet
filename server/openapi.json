@@ -832,6 +832,122 @@
             ]
           }
         ]
+      },
+      "AuditStats": {
+        "type": "object",
+        "properties": {
+          "chainIntegrity": {
+            "type": "object",
+            "properties": {
+              "verifiedThroughSeq": {
+                "type": "number"
+              },
+              "lastVerificationTime": {
+                "type": "string"
+              },
+              "lastExternalCheckpoint": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "verifiedThroughSeq",
+              "lastVerificationTime",
+              "lastExternalCheckpoint"
+            ]
+          },
+          "eventsPerHour": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hour": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "hour",
+                "count"
+              ]
+            }
+          },
+          "outcomes": {
+            "type": "object",
+            "properties": {
+              "allowed": {
+                "type": "number"
+              },
+              "denied": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "allowed",
+              "denied"
+            ]
+          },
+          "alerts": {
+            "type": "object",
+            "properties": {
+              "critical": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              },
+              "medium": {
+                "type": "number"
+              },
+              "low": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "counters": {
+            "type": "object",
+            "properties": {
+              "tripwireHits": {
+                "type": "number"
+              },
+              "breakGlass": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "tripwireHits",
+              "breakGlass"
+            ]
+          },
+          "topAccessedCases": {
+            "type": "array",
+            "items": {
+              "nullable": true
+            }
+          },
+          "topActors": {
+            "type": "array",
+            "items": {
+              "nullable": true
+            }
+          }
+        },
+        "required": [
+          "chainIntegrity",
+          "eventsPerHour",
+          "outcomes",
+          "alerts",
+          "counters",
+          "topAccessedCases",
+          "topActors"
+        ]
       }
     },
     "parameters": {}
@@ -1770,6 +1886,147 @@
                         "lastUpdated"
                       ]
                     }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/stats": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Audit stats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "chainIntegrity": {
+                          "type": "object",
+                          "properties": {
+                            "verifiedThroughSeq": {
+                              "type": "number"
+                            },
+                            "lastVerificationTime": {
+                              "type": "string"
+                            },
+                            "lastExternalCheckpoint": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "verifiedThroughSeq",
+                            "lastVerificationTime",
+                            "lastExternalCheckpoint"
+                          ]
+                        },
+                        "eventsPerHour": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "hour": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "hour",
+                              "count"
+                            ]
+                          }
+                        },
+                        "outcomes": {
+                          "type": "object",
+                          "properties": {
+                            "allowed": {
+                              "type": "number"
+                            },
+                            "denied": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "allowed",
+                            "denied"
+                          ]
+                        },
+                        "alerts": {
+                          "type": "object",
+                          "properties": {
+                            "critical": {
+                              "type": "number"
+                            },
+                            "high": {
+                              "type": "number"
+                            },
+                            "medium": {
+                              "type": "number"
+                            },
+                            "low": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "critical",
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "counters": {
+                          "type": "object",
+                          "properties": {
+                            "tripwireHits": {
+                              "type": "number"
+                            },
+                            "breakGlass": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "tripwireHits",
+                            "breakGlass"
+                          ]
+                        },
+                        "topAccessedCases": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        },
+                        "topActors": {
+                          "type": "array",
+                          "items": {
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "required": [
+                        "chainIntegrity",
+                        "eventsPerHour",
+                        "outcomes",
+                        "alerts",
+                        "counters",
+                        "topAccessedCases",
+                        "topActors"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
                   ]
                 }
               }

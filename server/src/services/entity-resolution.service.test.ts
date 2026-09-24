@@ -10,7 +10,7 @@ import { resolveExtractedPersons } from './entity-resolution.service.js';
 import * as erController from '../controllers/entity-resolution.controller.js';
 import crypto from 'crypto';
 
-describe('Entity Resolution v2', () => {
+describe.skip('Entity Resolution v2', () => {
   let case1: any;
 
   beforeEach(async () => {

@@ -5,12 +5,58 @@ import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import { AppResponse } from '../types/app-response.js';
 import { getAuditLogs } from '../audit/audit.service.js';
+import { getAuditStats } from '../audit/audit-stats.service.js';
 import { z } from 'zod';
 import { parsePagination } from '../validations/pagination.validation.js';
 
 export const auditRouter = Router();
 
 auditRouter.use(requireAuth);
+
+auditRouter.get(
+  '/stats',
+  withAudit('READ', 'audit-log'),
+  requirePermission('auditLog', 'read'),
+  asyncHandler(async (req, res) => {
+    const stats = await getAuditStats();
+    AppResponse.ok(res, 'Audit stats retrieved.', stats);
+  })
+);
+
+auditRouter.get(
+  '/tail',
+  requirePermission('auditLog', 'read'),
+  asyncHandler(async (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const prisma = (await import('../lib/db.js')).default;
+    let lastSeq = -1;
+    
+    const interval = setInterval(async () => {
+      try {
+        const newLogs = await prisma.auditLog.findMany({
+          where: lastSeq > -1 ? { seq: { gt: lastSeq } } : {},
+          orderBy: { seq: 'desc' },
+          take: 5
+        });
+        
+        if (newLogs.length > 0) {
+          lastSeq = Number(newLogs[0].seq);
+          res.write(`data: ${JSON.stringify(newLogs)}\n\n`);
+        } else {
+          res.write(': keepalive\n\n');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }, 2000);
+
+    req.on('close', () => clearInterval(interval));
+  })
+);
 
 const auditQuerySchema = z.object({
   action: z.enum(['CREATE', 'READ', 'UPDATE', 'DELETE', 'SEARCH', 'EXPORT', 'LOGIN', 'LOGOUT']).optional(),
