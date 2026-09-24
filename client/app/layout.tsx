@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from '@/features/providers/theme-provider';
@@ -8,17 +8,26 @@ import { Toaster } from "sonner";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { OfflineBanner } from "@/components/ui/offline-banner";
+import { SentinelShell } from "@/components/sentinel/shell/shell";
 
-const notoSans = Noto_Sans({subsets:['latin', 'devanagari'], variable:'--font-sans'});
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const fontSans = localFont({
+  src: [
+    { path: "../public/fonts/Inter-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../public/fonts/Inter-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/Inter-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../public/fonts/Inter-Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-sans",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const fontMono = localFont({
+  src: "../public/fonts/JetBrainsMono-Regular.woff2",
+  variable: "--font-mono",
+});
+
+const fontDevanagari = localFont({
+  src: "../public/fonts/NotoSansDevanagari-Regular.ttf",
+  variable: "--font-devanagari",
 });
 
 export const metadata: Metadata = {
@@ -34,18 +43,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang={locale}
       suppressHydrationWarning
-      className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", notoSans.variable)}
+      className={cn(
+        "h-full antialiased",
+        fontSans.variable,
+        fontMono.variable,
+        fontDevanagari.variable,
+        "font-sans"
+      )}
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <NextIntlClientProvider messages={messages} locale={locale}>
           <QueryProvider>
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+            <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
               <OfflineBanner />
-              {children}
+              <SentinelShell>
+                {children}
+              </SentinelShell>
             </ThemeProvider>
           </QueryProvider>
         </NextIntlClientProvider>
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-right" richColors />
       </body>
     </html>
   );

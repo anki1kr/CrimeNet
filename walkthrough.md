@@ -19,3 +19,26 @@
 - `bun test --isolate`: 142 tests passing across the suite.
 - `bun run check:size`: No file size warnings.
 - The work has been committed atomically to the local git state.
+
+
+## Insider Threat Program (X3)
+- Implemented risk-engine, conflict-of-interest, JML webhook lifecycle, and review queues.
+- 100% test coverage for the insider module.
+- Schema migrated.
+
+## Production Infrastructure (P26)
+- Renamed dev compose file to docker-compose.dev.yml and configured docker-compose.yml for production with bridge networks and no source mounts.
+- Configured read-only root filesystems and 	mpfs mounts for all services.
+- Limited exposed ports to client and server.
+- Transitioned to env_file for secrets management.
+- Setup .github/workflows/main.yml with integration testing via docker compose.
+
+## Sentinel Design System (U1)
+- Established dark-first ink/navy theme using Tailwind v4 @theme.
+- Integrated colorblind-safe Okabe-Ito semantic palette.
+- Self-hosted Inter, JetBrains Mono, and Noto Sans Devanagari offline.
+- Built robust Sentinel Shell (NavRail, CommandBar, ClassificationBanner, SandboxRibbon).
+- Delivered 11 highly dense UI components optimized for the operations console context.
+- Replaced default landing page with a redirect to the role-aware home (/cases).
+- Removed unused components (e.g. mode-toggle).
+- Implemented WCAG 2.2 AA contrast tests via contrast.test.ts.

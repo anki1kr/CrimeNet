@@ -9,7 +9,7 @@ globalThis.fetch = mockFetch as any;
 
 let mutationFnStore: any = {};
 
-mock.module('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', () => ({
   useMutation: (opts: any) => {
     if (opts.mutationFn.toString().includes('resume')) {
         mutationFnStore.resume = opts.mutationFn;

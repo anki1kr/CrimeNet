@@ -1,8 +1,7 @@
-import { ModeToggle } from "@/components/ui/mode-toggle";
-import Image from "next/image";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return (
-   <ModeToggle/>
-  );
+  // Task U2 will implement role-aware routing logic here.
+  // For now, redirect to the default protected route /cases
+  redirect("/cases");
 }
