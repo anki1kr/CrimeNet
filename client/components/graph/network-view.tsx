@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { GraphCanvas, useSelection, GraphNode, GraphEdge } from 'reagraph';
 import { useState, useMemo, useRef } from 'react';
 import { ExplainabilityPanel } from './explainability-panel';
+import { GraphSrTableAlternative } from '@/features/core/components/sr-table-alternative';
 
 export function NetworkView({ caseId }: { caseId: string }) {
   const [activeNode, setActiveNode] = useState<string | null>(null);
@@ -185,6 +186,21 @@ export function NetworkView({ caseId }: { caseId: string }) {
 
   return (
     <div className="flex w-full h-[600px] border rounded-lg overflow-hidden bg-muted/10 relative">
+      <GraphSrTableAlternative
+        caseId={caseId}
+        nodes={nodes.map((n) => ({
+          id: n.id,
+          label: n.label || n.id,
+          type: (n as any).type || 'Entity',
+          centrality: (n as any).centrality,
+        }))}
+        edges={edges.map((e) => ({
+          source: e.source,
+          target: e.target,
+          relationship: (e as any).label || (e as any).relationship || 'CONNECTED_TO',
+        }))}
+      />
+
       <div className="flex-1 relative">
         {nodes.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">

@@ -49,6 +49,7 @@
     "ui-ux-pro-max-cli": "^2.15.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@tanstack/eslint-plugin-query": "^5.102.8",

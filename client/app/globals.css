@@ -5,6 +5,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant high-contrast (&:is(.theme-high-contrast *, .high-contrast *));
 
 @theme inline {
   --color-background: var(--background);
@@ -87,6 +88,29 @@
   --input: oklch(0.25 0.02 260);
   --ring: oklch(0.7 0.15 230);
 }
+
+.theme-high-contrast,
+.high-contrast {
+  /* High-contrast Theme: Maximum contrast pure black & white with stark saturated accents */
+  --background: oklch(0 0 0);
+  --foreground: oklch(1 0 0);
+  
+  --surface-elevated: oklch(0.12 0 0);
+  --surface-sunken: oklch(0.04 0 0);
+
+  --primary: oklch(0.85 0.22 225);
+  --primary-foreground: oklch(0 0 0);
+  
+  --attention: oklch(0.92 0.22 95);
+  --threat: oklch(0.75 0.28 25);
+  --verified: oklch(0.88 0.24 145);
+  --intelligence: oklch(0.85 0.25 310);
+
+  --border: oklch(1 0 0);
+  --input: oklch(1 0 0);
+  --ring: oklch(0.95 0.22 225);
+}
+
 
 @layer base {
   * {

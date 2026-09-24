@@ -28,6 +28,7 @@ import { useMapZones, useMapIncidents, useJurisdictionBoundaries, useLocationTra
 import { useMapLayers } from '../hooks/use-map-layers';
 import type { LayerVisibility, LayerOpacity } from '../hooks/use-map-layers';
 import type { MapTheme } from '../lib/map-config';
+import { MapSrTableAlternative } from '@/features/core/components/sr-table-alternative';
 
 // Lazy-loaded panel/toolbar/control components
 import dynamic from 'next/dynamic';
@@ -339,6 +340,9 @@ export function MapView() {
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-md border bg-[#0d1117]" data-testid="command-map">
+      {/* Screen-reader accessible tabular alternative for geospatial canvas */}
+      <MapSrTableAlternative zones={zonesQuery.data} incidents={incidentsQuery.data} />
+
       {/* MapLibre canvas */}
       <div ref={mapContainer} className="absolute inset-0" data-testid="map-canvas" />
 

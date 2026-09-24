@@ -5,6 +5,7 @@ import { Search, Bell, Menu, ShieldAlert } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Command } from "cmdk";
 import { useTheme } from "next-themes";
+import { ThemeToggle } from "@/features/core/components/theme-toggle";
 // A simple command palette for the shell
 function GlobalCommandPalette({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   return (
@@ -72,6 +73,8 @@ export function CommandBar() {
             <Bell className="w-5 h-5" />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-threat"></span>
           </button>
+
+          <ThemeToggle />
           
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm cursor-pointer surface-highlight">
             OP
