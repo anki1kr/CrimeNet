@@ -46,7 +46,7 @@ services:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 30
   
   document-analysis-service:
     build:
@@ -80,10 +80,12 @@ services:
     image: oven/bun:1
     container_name: crimenet-server
     working_dir: /app
+    env_file:
+      - .env
     volumes:
       - ./server:/app
       - ./docs:/docs
-    command: sh -c "bunx prisma generate && bunx prisma migrate deploy && bun run graph:constraints && bun run dev"
+    command: sh -c "bun install --frozen-lockfile && bun run db:generate && bun run db:push && bun run graph:constraints && bun run dev"
     ports:
       - "4000:4000"
     environment:
@@ -116,10 +118,10 @@ services:
       minio:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:4000/healthz || exit 1"]
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:4000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 30
 
   client:
     image: oven/bun:1

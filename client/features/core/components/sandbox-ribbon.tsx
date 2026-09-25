@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 'use client';
+import { useSyncExternalStore } from 'react';
 
 import React, { useEffect, useState } from 'react';
 
