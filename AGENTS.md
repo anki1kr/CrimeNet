@@ -70,7 +70,7 @@
 - **Neo4j GDS**: `gds.graph.project.cypher` is deprecated (use Cypher-projection aggregation). `gds.linkprediction.*.stream` procedures do not exist. Neo4j Community has no RBAC — case scoping is enforced in our Cypher via ``.
 - **Inngest**: code outside `step.run` re-executes on every replay; step outputs are size-limited — persist big payloads in Postgres/R2 and pass IDs.
 - **Python services**: wire header must be exactly `X-Internal-Service-Key`. FastAPI converts it to `x_internal_service_key` internally.
-- **InsightFace**: `buffalo_l` and other pretrained models are non-commercial research only. The face engine must stay swappable.
+- **InsightFace**: `buffalo_l` and other pretrained models are non-commercial research only. The face engine must stay swappable. NOTE: You must set FACE_MODEL_LICENSE_ACK=true in env to start the face-recognition-service, acknowledging this legal blocker before commercial deployment.
 
 ---
 

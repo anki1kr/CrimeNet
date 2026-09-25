@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
     volumes:
       - pg_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
   
   neo4j:
     image: neo4j:5-community
@@ -23,6 +24,8 @@ services:
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?required}
       - NEO4J_PLUGINS=["graph-data-science"]
+      - NEO4J_dbms_security_procedures_allowlist=gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.graph.drop,gds.louvain.stream
+      - NEO4J_dbms_security_procedures_unrestricted=
     volumes:
       - neo4j_data:/data
     restart: unless-stopped
@@ -37,7 +40,9 @@ services:
       context: ./ner-service
     container_name: crimenet-ner-service
     environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
+      - INTERNAL_SERVICE_KEY=
+      - FACE_MODEL_LICENSE_ACK=true
+      - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
@@ -50,7 +55,9 @@ services:
       context: ./face-recognition-service
     container_name: crimenet-face-recognition-service
     environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
+      - INTERNAL_SERVICE_KEY=
+      - FACE_MODEL_LICENSE_ACK=true
+      - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz')\" || exit 1"]
@@ -63,7 +70,9 @@ services:
       context: ./document-analysis-service
     container_name: crimenet-document-analysis-service
     environment:
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
+      - INTERNAL_SERVICE_KEY=
+      - FACE_MODEL_LICENSE_ACK=true
+      - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
@@ -76,8 +85,10 @@ services:
       context: ./ledger-service
     container_name: crimenet-ledger
     environment:
-      - DATABASE_URL=${DATABASE_URL:?required}
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
+      - DATABASE_URL=${LEDGER_DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/crimenet_ledger}
+      - INTERNAL_SERVICE_KEY=
+      - FACE_MODEL_LICENSE_ACK=true
+      - S3_ENDPOINT=http://minio:9000
       - ALLOWED_ORIGIN=http://server:4000
     depends_on:
       postgres:
@@ -117,7 +128,9 @@ services:
       - LEDGER_SERVICE_URL=http://ledger-service:3002
       - NODE_ENV=development
       - GATEWAY_SECRET_TOKEN=${GATEWAY_SECRET_TOKEN:?required}
-      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
+      - INTERNAL_SERVICE_KEY=
+      - FACE_MODEL_LICENSE_ACK=true
+      - S3_ENDPOINT=http://minio:9000
     depends_on:
       postgres:
         condition: service_healthy
@@ -130,6 +143,8 @@ services:
       face-recognition-service:
         condition: service_healthy
       document-analysis-service:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:4000/healthz || exit 1"]
@@ -152,6 +167,47 @@ services:
       server:
         condition: service_healthy
 
+
+
+  minio:
+    image: minio/minio:latest
+    container_name: crimenet-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  minio-create-bucket:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${S3_ACCESS_KEY_ID:-minioadmin} $${S3_SECRET_ACCESS_KEY:-minioadmin} &&
+      mc mb --ignore-existing local/$${S3_BUCKET:-crimenet-evidence}
+      "
+
+  minio-ports:
+    image: alpine
+    command: sleep infinity
+    network_mode: service:minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    profiles:
+      - dev-ports
+    depends_on:
+      minio:
+        condition: service_started
 
   postgres-ports:
     image: alpine
@@ -240,4 +296,5 @@ services:
 
 volumes:
   neo4j_data:
+  minio_data:
   pg_data:

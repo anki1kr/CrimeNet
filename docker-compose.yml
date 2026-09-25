@@ -47,6 +47,8 @@ services:
         condition: service_healthy
       neo4j:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -62,6 +64,9 @@ services:
       - crime_net
     env_file:
       - .env
+    environment:
+      - LEDGER_EXTERNAL=rfc3161
+      - TSA_URL=${TSA_URL}
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -122,7 +127,13 @@ services:
       - POSTGRES_DB=crimenet
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
     restart: always
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -137,9 +148,16 @@ services:
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?required}
       - NEO4J_PLUGINS=["graph-data-science"]
+      - NEO4J_dbms_security_procedures_allowlist=gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.graph.drop,gds.louvain.stream
+      - NEO4J_dbms_security_procedures_unrestricted=
     volumes:
       - neo4jdata:/data
     restart: always
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:7474 || exit 1"]
       interval: 10s
@@ -149,15 +167,20 @@ services:
   minio:
     image: minio/minio
     container_name: crimenet-minio
-    command: server /data
+    command: server /data --console-address ":9001"
     networks:
       - crime_net
     environment:
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+      - MINIO_ROOT_USER=${S3_ACCESS_KEY_ID:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${S3_SECRET_ACCESS_KEY:-minioadmin}
     volumes:
       - miniodata:/data
     restart: always
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   inngest:
     image: inngest/inngest
@@ -168,6 +191,11 @@ services:
     env_file:
       - .env
     restart: always
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pgdata:

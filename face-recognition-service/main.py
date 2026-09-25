@@ -12,6 +12,15 @@ from engines import get_engine
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+FACE_MODEL_LICENSE_ACK = os.environ.get("FACE_MODEL_LICENSE_ACK", "").lower()
+if FACE_MODEL_LICENSE_ACK != "true":
+    raise RuntimeError(
+        "FACE_MODEL_LICENSE_ACK=true is required. "
+        "The insightface buffalo_l model used by this engine is for NON-COMMERCIAL RESEARCH PURPOSES ONLY. "
+        "You must acknowledge this license restriction by setting FACE_MODEL_LICENSE_ACK=true to start this service."
+    )
+
 INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
 if not INTERNAL_SERVICE_KEY:
     raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
