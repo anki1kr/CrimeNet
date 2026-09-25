@@ -69,6 +69,7 @@ model EvidenceFile {
   narrativeEmbeds    CaseNarrativeEmbedding[]
   extractedEntities  ExtractedEntity[]
   extractedRelations ExtractedRelation[]
+  mentions           PersonEvidenceMention[]  @relation("MentionEvidence")
 
   // X1 Need-to-Know back-relations
   accessRequestItems AccessRequestItem[]

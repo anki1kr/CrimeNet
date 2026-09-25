@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { RotateCcw, Sparkles, Calendar } from 'lucide-react';
 import { formatGraphDateIST } from '../../utils';
-import { MOCK_TIMELINE_EDGES } from '../../inspector-mock-data';
+
 import { TimeSliderControls } from './time-slider-controls';
 
 export interface GraphTimelineEdge {
@@ -30,7 +30,7 @@ const HISTOGRAM_BINS = 32;
 const SPEEDS = [1, 2, 5, 10];
 
 export function TimeSlider({
-  edges = MOCK_TIMELINE_EDGES,
+  edges = [],
   minDate: customMin,
   maxDate: customMax,
   selectedRange,

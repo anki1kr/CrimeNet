@@ -28,7 +28,7 @@ import type {
   GraphCommunity
 } from '../../types';
 import { EDGE_TYPE_CONFIG } from '../../utils';
-import { MOCK_COMMUNITIES } from '../../inspector-mock-data';
+
 
 import {
   ALL_EDGE_TYPES,
@@ -49,7 +49,7 @@ export interface GraphFiltersProps {
 export function GraphFilters({
   value,
   onChange,
-  availableCommunities = MOCK_COMMUNITIES,
+  availableCommunities = [],
   edgeCounts = {
     CALL_RECORD: 42,
     TRANSACTION: 28,

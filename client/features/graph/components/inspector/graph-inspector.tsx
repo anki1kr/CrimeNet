@@ -25,11 +25,7 @@ import type {
   GraphInspectorEdge,
   GraphEntityType
 } from '../../types';
-import {
-  MOCK_ENTITY_PERSON,
-  MOCK_ENTITY_PHONE,
-  MOCK_ENTITY_BANK
-} from '../../inspector-mock-data';
+
 import { EdgeInspector } from './edge-inspector';
 import { InspectorTimeline } from './inspector-timeline';
 import { InspectorProvenance } from './inspector-provenance';
@@ -60,9 +56,7 @@ export function GraphInspector({
   className = ''
 }: GraphInspectorProps) {
   // If no entity or edge is passed, default to mock person so user can explore immediately
-  const [internalEntity, setInternalEntity] = useState<GraphInspectorEntity | null>(
-    MOCK_ENTITY_PERSON
-  );
+  const [internalEntity, setInternalEntity] = useState<GraphInspectorEntity | null>(null);
 
   const activeEntity = customEntity !== undefined ? customEntity : internalEntity;
 

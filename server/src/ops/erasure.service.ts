@@ -69,11 +69,6 @@ export async function executeErasure(requestId: string) {
   try {
     const caseId = req.caseId;
 
-    // 1. Memory (mem0) - we mock this or call fetch to MEM0_HOST
-    if (env.MEM0_ENABLED && env.MEM0_HOST) {
-      await fetch(`${env.MEM0_HOST}/api/v1/memory/?user_id=${caseId}`, { method: 'DELETE' }).catch(() => {});
-    }
-
     // 2. Object store (Evidence files)
     const evidences = await prisma.evidenceFile.findMany({ where: { caseId }, select: { storageKey: true } });
     for (const ev of evidences) {

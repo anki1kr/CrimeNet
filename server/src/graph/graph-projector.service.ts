@@ -24,6 +24,7 @@ export async function projectCaseGraph(caseId: string) {
     await projectCoOccurredWith(caseId);
     await projectAssociatedWith(caseId);
     await projectOwns(caseId);
+    await projectMentions(caseId);
     
     await prisma.case.update({
         where: { id: caseId },
@@ -244,4 +245,20 @@ async function unwindMerge(data: any[], cypher: string) {
     } finally {
         await session.close();
     }
+}
+
+async function projectMentions(caseId: string) {
+    const mentions = await prisma.personEvidenceMention.findMany({ 
+        where: { person: { caseLinks: { some: { caseId } } } } 
+    });
+    const edges = mentions.map(m => ({ 
+        id: m.id, caseId, personId: m.personId, evidenceId: m.evidenceFileId, 
+        confidenceScore: m.confidence 
+    }));
+    await unwindMerge(edges, `
+        UNWIND $batch AS row 
+        MATCH (p:Person {id: row.personId}), (e:Evidence {id: row.evidenceId}) 
+        MERGE (p)-[r:MENTIONED_IN {id: row.id}]->(e) 
+        SET r += { caseId: row.caseId, confidenceScore: row.confidenceScore }
+    `);
 }

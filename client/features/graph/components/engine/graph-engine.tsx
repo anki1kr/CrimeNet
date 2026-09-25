@@ -24,7 +24,7 @@ import {
   ENTITY_COLORS,
   ENTITY_ICONS,
 } from '../../types';
-import { MOCK_GRAPH_EDGES, MOCK_GRAPH_NODES } from '../../mock-data';
+
 import { GraphNavigation, getEntityLucideIcon } from '../navigation/graph-navigation';
 import { crimeGraphTheme } from './graph-theme';
 
@@ -39,8 +39,8 @@ export interface GraphEngineProps {
 }
 
 export function GraphEngine({
-  nodes: initialNodes = MOCK_GRAPH_NODES,
-  edges: initialEdges = MOCK_GRAPH_EDGES,
+  nodes: initialNodes = [],
+  edges: initialEdges = [],
   initialSelectedId,
   onNodeSelect,
   onEdgeSelect,

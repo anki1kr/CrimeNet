@@ -22,7 +22,7 @@ import { signOut } from '@/features/auth/lib/auth-client';
 
 const navItems = [
   { title: 'Cases', url: '/cases', icon: FileText, resource: 'case' },
-  { title: 'Graph', url: '/graph', icon: Network, resource: 'graph' },
+  { title: 'Graph', url: '/graph-picker', icon: Network, resource: 'graph' },
   { title: 'Map', url: '/map', icon: MapIcon, resource: 'map' },
   { title: 'People', url: '/people', icon: Users, resource: 'person' },
 ];

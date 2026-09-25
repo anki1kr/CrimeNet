@@ -35,7 +35,7 @@ import {
   ENTITY_COLORS,
   GRAPH_LAYOUT_OPTIONS,
 } from '../../types';
-import { MOCK_GRAPH_EDGES, MOCK_GRAPH_NODES } from '../../mock-data';
+
 
 export interface GraphNavigationProps {
   nodes?: CrimeGraphNode[];
@@ -77,8 +77,8 @@ export function getEntityLucideIcon(type: EntityType) {
 }
 
 export function GraphNavigation({
-  nodes = MOCK_GRAPH_NODES,
-  edges = MOCK_GRAPH_EDGES,
+  nodes = [],
+  edges = [],
   selectedNodeIds = [],
   onSelectNode,
   onClearSelection,

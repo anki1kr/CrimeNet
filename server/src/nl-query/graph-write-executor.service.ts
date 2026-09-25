@@ -12,11 +12,16 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
         const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
         if (!e) throw AppError.badRequest(400, `Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
 
-        // Currently no direct DB model for person-to-evidence other than physicalProximity etc.
-        // Wait, "MENTIONED_IN links persons to Evidence with the text span."
-        // We will just let outbox handle it or maybe there isn't a direct Postgres row for it yet?
-        // Wait, is there a MentionedIn model? Let's assume there is or we skip it for now and only do outbox?
-        // Let's create an outbox event.
+        // Persist the mention to Postgres so it can be re-projected
+        await prisma.personEvidenceMention.create({
+            data: {
+                personId: proposal.personId,
+                evidenceFileId: proposal.evidenceFileId,
+                confidence: 1.0,
+            }
+        });
+
+        // Let outbox handle graph projection
         const outbox = await prisma.outboxEvent.create({
             data: {
                 topic: 'graph.project',

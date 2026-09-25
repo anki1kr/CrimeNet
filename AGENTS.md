@@ -23,7 +23,6 @@
 | LangChain core | @langchain/core | ^1.2.10 |
 | LangGraph | @langchain/langgraph | ^1.4.15 |
 | LangChain OpenAI | @langchain/openai | ^1.5.13 |
-| Memory | mem0ai | ^3.1.8 |
 | Object storage | @aws-sdk/client-s3 | ^3.1131.0 (R2-compatible) |
 | Rate limiting | express-rate-limit | ^8.7.0 |
 | Client framework | Next.js | 16.3.3 |

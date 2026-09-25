@@ -44,9 +44,10 @@ model Person {
   mergedInto       Person?  @relation("PersonMergedInto", fields: [mergedIntoId], references: [id])
   mergedFrom       Person[] @relation("PersonMergedInto")
 
-  mergesAsSource    PersonMerge[]      @relation("MergeSourcePerson")
-  mergesAsTarget    PersonMerge[]      @relation("MergeTargetPerson")
+  mergesAsSource    PersonMerge[]           @relation("MergeSourcePerson")
+  mergesAsTarget    PersonMerge[]           @relation("MergeTargetPerson")
   rejectedFacePairs RejectedFacePair[]
+  mentions          PersonEvidenceMention[] @relation("MentionPerson")
 
   @@index([status])
   @@map("person")
@@ -177,4 +178,20 @@ model PersonMerge {
   @@index([targetId])
   @@index([sourceId])
   @@map("person_merge")
+}
+
+model PersonEvidenceMention {
+  id             String       @id @default(cuid())
+  personId       String
+  person         Person       @relation("MentionPerson", fields: [personId], references: [id])
+  evidenceFileId String
+  evidenceFile   EvidenceFile @relation("MentionEvidence", fields: [evidenceFileId], references: [id])
+  confidence     Float        @default(1.0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([personId, evidenceFileId])
+  @@index([personId])
+  @@index([evidenceFileId])
+  @@map("person_evidence_mention")
 }

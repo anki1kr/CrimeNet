@@ -145,10 +145,6 @@ export const envSchema = z.object({
   LLM_TIMEOUT_MS: z.string().optional().default('20000').transform((v) => parseInt(v, 10)).pipe(z.number().int().min(1000)),
   RAG_PIPELINE_MODE: z.enum(['legacy', 'agentic']).default('agentic'),
   RAG_LONGCONTEXT_TOKENS: z.string().optional().default('100000'),
-
-  // ── mem0 (conversational memory for nl-query) ───────────────────
-  MEM0_ENABLED: stringbool().default(false),
-  MEM0_HOST: z.string().url().optional().or(z.literal('')),
   CHAT_RETENTION_DAYS: z.coerce.number().int().default(365),
   RAG_RERANK_ENABLED: stringbool().default(true),
   RAG_RERANK_MODEL: z.string().default('pinecone-rerank-v0'),
