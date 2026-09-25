@@ -144,7 +144,6 @@ model User {
   insiderCasesOpened    InsiderCase[]         @relation("InsiderCaseOpener")
   restrictionApprovals1 InsiderRestriction[]  @relation("RestrictionApproval1")
   restrictionApprovals2 InsiderRestriction[]  @relation("RestrictionApproval2")
-
   @@map("user")
 }
 
@@ -260,17 +259,22 @@ model BreakGlassGrant {
 }
 
 model TwoFactor {
-  id          String @id @default(cuid())
+  id          String @id
   secret      String
   backupCodes String
   userId      String
   user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
 
-  @@map("two_factor")
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
 }
 
 model Passkey {
-  id             String   @id @default(cuid())
+  id             String   @id
   name           String?
   publicKey      String
   userId         String

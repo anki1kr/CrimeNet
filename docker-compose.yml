@@ -65,6 +65,7 @@ services:
     environment:
       - LEDGER_EXTERNAL=rfc3161
       - TSA_URL=${TSA_URL:-}
+      - LEDGER_KEY_FILE=/tmp/ledger-signing.key
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -135,14 +136,14 @@ services:
   minio:
     image: bitnamilegacy/minio:latest
     container_name: crimenet-minio
-    command: server /data --console-address ":9001"
+    command: server /bitnami/minio/data --console-address ":9001"
     networks:
       - crime_net
     environment:
       - MINIO_ROOT_USER=${S3_ACCESS_KEY_ID:-minioadmin}
       - MINIO_ROOT_PASSWORD=${S3_SECRET_ACCESS_KEY:-minioadmin}
     volumes:
-      - miniodata:/data
+      - miniodata:/bitnami/minio/data
     restart: always
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]

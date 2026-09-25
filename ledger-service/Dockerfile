@@ -12,4 +12,4 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/migrations ./migrations
 USER 1001:1001
 ENV NODE_ENV=production
-CMD ["bun", "run", "dist/index.js"]
+CMD ["dist/index.js"]
