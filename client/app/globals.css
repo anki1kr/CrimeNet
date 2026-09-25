@@ -129,3 +129,4 @@
     @apply shadow-inner-highlight-light dark:shadow-inner-highlight;
   }
 }
+@media print { body { background: white !important; color: black !important; } .no-print, nav, aside, [role="navigation"] { display: none !important; } .print-only { display: block !important; } @page { margin: 2cm; } }
