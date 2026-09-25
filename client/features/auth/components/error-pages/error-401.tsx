@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -32,17 +31,9 @@ export function Error401({
   className = '',
 }: Error401Props) {
   const router = useRouter();
-  const [requestId, setRequestId] = useState(initialRequestId || '');
+  const [requestId, setRequestId] = useState(() => initialRequestId || `REQ-401-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
   const [copied, setCopied] = useState(false);
-  const [timestamp, setTimestamp] = useState('');
-
-  useEffect(() => {
-    if (!requestId) {
-      const hex = Math.random().toString(36).substring(2, 10).toUpperCase();
-      setRequestId(`REQ-401-${hex}`);
-    }
-    setTimestamp(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
-  }, [requestId]);
+  const [timestamp, setTimestamp] = useState(() => new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
 
   const handleCopy = () => {
     navigator.clipboard.writeText(requestId);
@@ -147,7 +138,7 @@ export function Error401({
                 </Button>
               ) : (
                 <Button
-                  asChild
+                  
                   className="w-full justify-start gap-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4"
                 >
                   <Link href={loginDestination}>
@@ -167,7 +158,7 @@ export function Error401({
               </Button>
 
               <Button
-                asChild
+                
                 variant="outline"
                 className="w-full justify-start gap-2 border-border hover:bg-muted h-10 px-4"
               >

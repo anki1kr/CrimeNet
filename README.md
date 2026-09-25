@@ -13,7 +13,7 @@ Copy \`server/.env.example\` to \`server/.env\` and fill in the required values:
 *   **Pinecone (Vector Search & Face Search):** \`PINECONE_API_KEY\`, \`PINECONE_INDEX_NAME\`, \`PINECONE_FACE_INDEX_NAME\`
 *   **Microservices:** \`FACE_RECOGNITION_SERVICE_URL\` (default: http://localhost:8001), \`NER_SERVICE_URL\` (default: http://localhost:8000)
 *   **OpenAI:** \`OPENAI_API_KEY\`
-*   **Cloudflare R2 (Storage):** \`R2_ACCOUNT_ID\`, \`R2_ACCESS_KEY_ID\`, \`R2_SECRET_ACCESS_KEY\`, \`R2_BUCKET_NAME\`
+*   **Storage (S3 / R2 / MinIO):** \`S3_ENDPOINT\`, \`S3_REGION\`, \`S3_ACCESS_KEY_ID\`, \`S3_SECRET_ACCESS_KEY\`, \`S3_BUCKET\`
 *   **Server Config:** \`PORT\` (default: 4000), \`CLIENT_URL\`, \`GATEWAY_SECRET_TOKEN\`
 *   **Neo4j (Graph Database):** \`NEO4J_URI\`, \`NEO4J_USER\`, \`NEO4J_PASSWORD\`
 *   **Agentic Pipeline (nl-query):**

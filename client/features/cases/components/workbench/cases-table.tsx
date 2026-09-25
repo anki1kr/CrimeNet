@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useMemo, useState, useEffect, useCallback } from "react";
@@ -133,7 +132,7 @@ export const CasesTable: React.FC<CasesTableProps> = ({
           aria-label="Select all cases"
         />
       ),
-      cell: ({ row }) => (
+      cell: ({ row }: any) => (
         <div onClick={(e) => e.stopPropagation()}>
           <Checkbox
             checked={selectedIds.has(row.original.id)}
@@ -147,14 +146,14 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     {
       accessorKey: "firNumber",
       header: "Case / FIR #",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const c = row.original;
         return (
           <div className="flex flex-col min-w-[160px] max-w-[260px]">
             <div className="flex items-center gap-1.5 font-semibold text-foreground">
               <span className="truncate">{c.firNumber || c.id}</span>
-              {c.classification === "RESTRICTED" && <Lock className="w-3.5 h-3.5 text-threat" title="Restricted" />}
-              {c.classification === "SENSITIVE" && <Shield className="w-3.5 h-3.5 text-attention" title="Sensitive" />}
+              {c.classification === "RESTRICTED" && <Lock className="w-3.5 h-3.5 text-threat"  />}
+              {c.classification === "SENSITIVE" && <Shield className="w-3.5 h-3.5 text-attention"  />}
               {c.legalHold && <Badge variant="destructive" className="text-[9px] py-0 px-1">Hold</Badge>}
             </div>
             <span className="text-xs text-muted-foreground truncate">{c.title || c.narrative || "No summary recorded"}</span>
@@ -165,12 +164,12 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     {
       accessorKey: "classification",
       header: "Classification",
-      cell: ({ row }) => <ClassificationBadge level={row.original.classification || "ROUTINE"} />,
+      cell: ({ row }: any) => <ClassificationBadge level={row.original.classification || "ROUTINE"} />,
     },
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const { variant, label } = mapStatusToPill(row.original.status);
         return <StatusPill status={variant} label={label} />;
       },
@@ -178,12 +177,12 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     {
       accessorKey: "severity",
       header: "Severity",
-      cell: ({ row }) => <RiskChip level={mapSeverityToRisk(row.original.severity || row.original.priority)} />,
+      cell: ({ row }: any) => <RiskChip level={mapSeverityToRisk(row.original.severity || row.original.priority)} />,
     },
     {
       id: "readiness",
       header: "Readiness",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const pct = Math.min(100, Math.max(0, row.original.evidenceReadiness ?? 45));
         const color = pct >= 75 ? "bg-verified" : pct >= 40 ? "bg-attention" : "bg-threat";
         return (
@@ -202,9 +201,9 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     {
       id: "assignees",
       header: "Assigned",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const c = row.original;
-        const subjects: SubjectAvatar[] = c.assignedTo?.map((u) => ({
+        const subjects: SubjectAvatar[] = c.assignedTo?.map((u: any) => ({
           id: u.id,
           name: u.name,
           initials: u.initials || u.name?.slice(0, 2).toUpperCase() || "IO",
@@ -216,14 +215,14 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     {
       accessorKey: "updatedAt",
       header: "Last Activity",
-      cell: ({ row }) => <span className="text-xs text-muted-foreground whitespace-nowrap">{formatRelative(row.original.updatedAt || row.original.createdAt)}</span>,
+      cell: ({ row }: any) => <span className="text-xs text-muted-foreground whitespace-nowrap">{formatRelative(row.original.updatedAt || row.original.createdAt)}</span>,
     },
     {
       id: "actions",
       header: "",
-      cell: ({ row }) => (
+      cell: ({ row }: any) => (
         <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon-xs" onClick={() => handleRowClick(row.original)} title="Open Case">
+          <Button variant="ghost" size="icon-xs" onClick={() => handleRowClick(row.original)} >
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Button>
         </div>

@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -38,7 +37,7 @@ export function MfaInterstitial({
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [recoveryCode, setRecoveryCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(45);
-  const [canResend, setCanResend] = useState(false);
+  const canResend = resendCooldown <= 0;
   const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -48,7 +47,6 @@ export function MfaInterstitial({
   // Resend cooldown timer
   useEffect(() => {
     if (resendCooldown <= 0) {
-      setCanResend(true);
       return;
     }
     const timer = setInterval(() => {
@@ -150,7 +148,6 @@ export function MfaInterstitial({
   const handleResend = () => {
     if (!canResend) return;
     setResendCooldown(45);
-    setCanResend(false);
     setErrorMessage(null);
     // Dispatched simulated token ping
   };
@@ -251,7 +248,7 @@ export function MfaInterstitial({
                   {digits.map((digit, idx) => (
                     <input
                       key={idx}
-                      ref={(el) => (inputRefs.current[idx] = el)}
+                      ref={(el) => { inputRefs.current[idx] = el; }}
                       type="text"
                       inputMode="numeric"
                       maxLength={1}

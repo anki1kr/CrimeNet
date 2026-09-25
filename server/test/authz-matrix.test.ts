@@ -1,4 +1,4 @@
-﻿/**
+/**
  * P04 Authorization Matrix Test.
  * Tests actual endpoints against all roles to ensure exactly correct 401/403/200 behavior.
  */

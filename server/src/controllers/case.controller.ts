@@ -1,4 +1,4 @@
-﻿import { parsePagination } from '../validations/pagination.validation.js';
+import { parsePagination } from '../validations/pagination.validation.js';
 import type { Request, Response } from 'express';
 import { caseRepository } from '../repositories/case.repository.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';

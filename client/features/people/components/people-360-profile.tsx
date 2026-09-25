@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useState } from 'react';
@@ -194,7 +193,7 @@ export function People360Profile({
                   Recorded Aliases (Latin / Indic):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {person.aliases.concat(person.aliasesIndic || []).map((alias, idx) => (
+                  {person.aliases.concat(person.aliasesIndic || []).map((alias: any, idx: number) => (
                     <span key={idx} className="px-2 py-0.5 rounded bg-background border border-foreground/15 text-foreground font-medium">
                       {alias}
                     </span>
@@ -296,7 +295,7 @@ export function People360Profile({
                 <FileBadge className="w-4 h-4 text-primary" /> Associated Police Cases
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {person.cases.map((c) => (
+                {person.cases.map((c: any) => (
                   <div key={c.id} className="border border-foreground/15 rounded-lg p-4 bg-foreground/[0.01] hover:border-foreground/30 transition-all flex flex-col justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">

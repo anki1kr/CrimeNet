@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState } from 'react';
@@ -39,6 +38,7 @@ export interface CaseOfficer {
   badgeNumber?: string;
   rank: string; // e.g. "Inspector / IO", "Supervisory ACP", "SHO"
   avatarUrl?: string;
+  initials?: string;
   role: 'LEAD_IO' | 'SUPERVISOR' | 'DUTY_OFFICER' | 'ANALYST';
 }
 
@@ -90,14 +90,14 @@ export function CaseHeader({ data, className = '' }: CaseHeaderProps) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const officers: SubjectAvatar[] = (data.officers || [
+  const officers: SubjectAvatar[] = ((data.officers as any[]) || [
     { id: '1', name: 'Insp. Vikram Rathore', rank: 'Lead IO', initials: 'VR' },
     { id: '2', name: 'ACP Ananya Sharma', rank: 'Supervisory Officer', initials: 'AS' },
     { id: '3', name: 'SI Rajesh Verma', rank: 'Duty Officer', initials: 'RV' },
   ]).map((off) => ({
     id: off.id,
     name: `${off.name} (${off.rank})`,
-    initials: off.initials || off.name.split(' ').map((n) => n[0]).join('').slice(0, 2),
+    initials: off.initials || off.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2),
     imageUrl: off.avatarUrl,
   }));
 
@@ -215,7 +215,7 @@ export function CaseHeader({ data, className = '' }: CaseHeaderProps) {
           </div>
           <TooltipProvider>
             <Tooltip>
-              <TooltipTrigger asChild>
+              <TooltipTrigger>
                 <div className="cursor-pointer">
                   <AvatarStack subjects={officers} maxCount={3} />
                 </div>
@@ -244,7 +244,7 @@ export function CaseHeader({ data, className = '' }: CaseHeaderProps) {
               const actStyle = actBadgeColors[section.act] || actBadgeColors.SPECIAL;
               return (
                 <Tooltip key={section.id}>
-                  <TooltipTrigger asChild>
+                  <TooltipTrigger>
                     <div className="cursor-help inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-mono font-medium transition-all hover:border-foreground/40 bg-card">
                       <span className={`px-1 py-0.2 rounded text-[10px] font-bold border ${actStyle}`}>
                         {section.act}

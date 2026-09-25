@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useMemo, useState } from "react";
@@ -249,7 +248,7 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
                       key={item.id}
                       layout
                       draggable
-                      onDragStart={(e) => handleDragStart(e, item.id)}
+                      onDragStart={(e: any) => handleDragStart(e as any, item.id)}
                       onClick={() => handleCardClick(item)}
                       whileHover={{ y: -2 }}
                       className="group p-3.5 rounded-lg border border-border bg-background shadow-xs hover:shadow-md hover:border-primary/50 transition-all cursor-grab active:cursor-grabbing flex flex-col gap-2.5 relative"

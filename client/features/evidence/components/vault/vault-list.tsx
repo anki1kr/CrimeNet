@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useMemo } from "react";
@@ -38,14 +37,14 @@ export const VaultList: React.FC<VaultListProps> = ({
   const columns: any[] = useMemo(() => [
     {
       id: "select",
-      header: ({ table }) => (
+      header: ({ table }: any) => (
         <Checkbox
           checked={data.length > 0 && selectedIds.size === data.length}
           onCheckedChange={(value) => onSelectAll(!!value)}
           aria-label="Select all"
         />
       ),
-      cell: ({ row }) => (
+      cell: ({ row }: any) => (
         <div onClick={(e) => e.stopPropagation()}>
           <Checkbox
             checked={selectedIds.has(row.original.id)}
@@ -58,7 +57,7 @@ export const VaultList: React.FC<VaultListProps> = ({
     {
       accessorKey: "title",
       header: "Title",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const item = row.original;
         return (
           <div className="flex items-center gap-3">
@@ -86,17 +85,17 @@ export const VaultList: React.FC<VaultListProps> = ({
     {
       accessorKey: "classification",
       header: "Classification",
-      cell: ({ row }) => <ClassificationBadge level={row.original.classification} />
+      cell: ({ row }: any) => <ClassificationBadge level={row.original.classification} />
     },
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => <StatusPill status={row.original.status} label={row.original.status} />
+      cell: ({ row }: any) => <StatusPill status={row.original.status} label={row.original.status} />
     },
     {
       id: "indicators",
       header: "Indicators",
-      cell: ({ row }) => {
+      cell: ({ row }: any) => {
         const item = row.original;
         return (
           <div className="flex items-center gap-2">
@@ -119,8 +118,8 @@ export const VaultList: React.FC<VaultListProps> = ({
     {
       accessorKey: "uploadedAt",
       header: "Uploaded",
-      cell: ({ getValue }) => {
-        const date = new Date(getValue<string>());
+      cell: ({ getValue }: any) => {
+        const date = new Date(getValue());
         return <span className="text-sm text-muted-foreground">{date.toLocaleDateString()}</span>;
       }
     }

@@ -18,16 +18,9 @@ import { Button } from '@/components/ui/button';
 
 export default function NotFound() {
   const router = useRouter();
-  const [requestId, setRequestId] = useState('');
+  const [requestId, setRequestId] = useState(() => `REQ-404-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
   const [copied, setCopied] = useState(false);
-  const [timestamp, setTimestamp] = useState('');
-
-  useEffect(() => {
-    // Generate a deterministic or random incident request ID
-    const randomHex = Math.random().toString(36).substring(2, 10).toUpperCase();
-    setRequestId(`REQ-404-${randomHex}`);
-    setTimestamp(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
-  }, []);
+  const [timestamp, setTimestamp] = useState(() => new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
 
   const handleCopy = () => {
     if (!requestId) return;

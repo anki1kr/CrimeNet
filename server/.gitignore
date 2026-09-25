@@ -34,3 +34,11 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 
 /src/generated/prisma
+
+# Debug artifacts
+*.log
+*_output.txt
+typecheck*.txt
+diff.sql
+update.sql
+final.sql

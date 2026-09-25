@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Case Timeline Types & Domain Definitions
  * Timestamps stored in UTC, displayed in IST (Asia/Kolkata, UTC+5:30)

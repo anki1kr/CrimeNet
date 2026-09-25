@@ -2,7 +2,7 @@
 'use client';
 
 import * as React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { Sun, Moon, Contrast, Laptop } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -55,12 +55,10 @@ export function ThemeToggle({
   showLabel = false,
 }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   // Prevent hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  
 
   if (!mounted) {
     return (

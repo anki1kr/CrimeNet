@@ -85,13 +85,13 @@ export interface FirstRunTourProps {
 }
 
 export function FirstRunTour({ isOpen: controlledIsOpen, onClose }: FirstRunTourProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const shouldReduceMotion = useReducedMotion();
+  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalIsOpen;
 
   useEffect(() => {
     if (controlledIsOpen !== undefined) {
-      setIsOpen(controlledIsOpen);
       return;
     }
 
@@ -99,7 +99,7 @@ export function FirstRunTour({ isOpen: controlledIsOpen, onClose }: FirstRunTour
       const seen = localStorage.getItem(TOUR_STORAGE_KEY);
       if (!seen) {
         // Small delay to let page stabilize
-        const timer = setTimeout(() => setIsOpen(true), 800);
+        const timer = setTimeout(() => setInternalIsOpen(true), 800);
         return () => clearTimeout(timer);
       }
     } catch {
@@ -108,7 +108,7 @@ export function FirstRunTour({ isOpen: controlledIsOpen, onClose }: FirstRunTour
   }, [controlledIsOpen]);
 
   const handleDismiss = useCallback(() => {
-    setIsOpen(false);
+    setInternalIsOpen(false);
     try {
       localStorage.setItem(TOUR_STORAGE_KEY, "true");
     } catch {

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Station-scope helper — injects station filter into Prisma where clauses.
  * Updated for P04: new roles SUPERVISOR/ANALYST/FORENSIC_EXPERT.
  *

@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useState } from 'react';
@@ -231,7 +230,7 @@ export function MergeHistory({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <HashBadge hash={merge.ledgerHash} label="Ledger Anchor" />
+                      <HashBadge hash={merge.ledgerHash}  />
                       <button
                         onClick={() => setExpandedId(isExpanded ? null : merge.id)}
                         className="text-xs font-medium text-primary hover:underline flex items-center gap-1"

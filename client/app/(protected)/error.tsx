@@ -26,15 +26,10 @@ export default function ProtectedError({
 }) {
   const [copied, setCopied] = useState(false);
   const [showTechnical, setShowTechnical] = useState(false);
-  const [requestId, setRequestId] = useState('');
-  const [timestamp, setTimestamp] = useState('');
+  const [requestId, setRequestId] = useState(() => error?.digest ? `REQ-WS-${error.digest.slice(0, 8).toUpperCase()}` : `REQ-WS-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
+  const [timestamp, setTimestamp] = useState(() => new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
 
   useEffect(() => {
-    // Generate request / tracking ID
-    const randomHex = Math.random().toString(36).substring(2, 10).toUpperCase();
-    const id = error?.digest ? `REQ-WS-${error.digest.slice(0, 8).toUpperCase()}` : `REQ-WS-${randomHex}`;
-    setRequestId(id);
-    setTimestamp(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
     console.error('[Sentinel-ProtectedWorkspaceError] Workspace fault:', error?.name, error?.digest);
   }, [error]);
 

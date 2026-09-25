@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Policy index — exports hasPermission() and the policy matrix.
  * Also re-exports types so callers only need to import from this module.
  */

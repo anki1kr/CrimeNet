@@ -1,4 +1,4 @@
-﻿# CrimeNet Workspace Rules (condensed from AGENTS.md sections b-e)
+# CrimeNet Workspace Rules (condensed from AGENTS.md sections b-e)
 
 ## b. Conventions
 - Server ESM imports end in `.js` even when source is `.ts`.

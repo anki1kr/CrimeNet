@@ -22,13 +22,12 @@ export default function GlobalError({
 }) {
   const [copied, setCopied] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
-  const [timestamp, setTimestamp] = useState('');
-  const requestId = error?.digest || `CRIT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+  const [timestamp, setTimestamp] = useState(() => new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
+  const [requestId] = useState(() => error?.digest || `CRIT-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
 
   useEffect(() => {
     // Audit-safe log (no user data or PII)
     console.error('[Sentinel-GlobalError] Unhandled Platform Exception:', error?.name, error?.digest);
-    setTimestamp(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
   }, [error]);
 
   const handleCopy = () => {

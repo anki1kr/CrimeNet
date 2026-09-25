@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -37,19 +36,11 @@ export function Error403({
   className = '',
 }: Error403Props) {
   const router = useRouter();
-  const [requestId, setRequestId] = useState(initialRequestId || '');
+  const [requestId, setRequestId] = useState(() => initialRequestId || `REQ-403-${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
   const [copied, setCopied] = useState(false);
   const [elevationRequested, setElevationRequested] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [timestamp, setTimestamp] = useState('');
-
-  useEffect(() => {
-    if (!requestId) {
-      const hex = Math.random().toString(36).substring(2, 10).toUpperCase();
-      setRequestId(`REQ-403-${hex}`);
-    }
-    setTimestamp(new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
-  }, [requestId]);
+  const [timestamp, setTimestamp] = useState(() => new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC');
 
   const handleCopy = () => {
     navigator.clipboard.writeText(requestId);
@@ -198,7 +189,7 @@ export function Error403({
               )}
 
               <Button
-                asChild
+                
                 className={`w-full justify-start gap-2 h-10 px-4 ${elevationRequested ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'variant-default'}`}
               >
                 <Link href="/cases">
@@ -217,7 +208,7 @@ export function Error403({
               </Button>
 
               <Button
-                asChild
+                
                 variant="outline"
                 className="w-full justify-start gap-2 border-border hover:bg-muted h-10 px-4"
               >

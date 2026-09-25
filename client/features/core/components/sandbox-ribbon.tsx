@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -25,11 +26,9 @@ export function SandboxRibbon({
   position = 'top-right',
   label = 'SANDBOX',
 }: SandboxRibbonProps) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  
 
   const envValue = process.env.NEXT_PUBLIC_SANDBOX_MODE;
   const isEnvSandbox =

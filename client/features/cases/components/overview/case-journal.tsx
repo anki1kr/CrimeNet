@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState } from 'react';
@@ -223,7 +222,7 @@ export function CaseJournal({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold uppercase text-foreground">Entry Type:</span>
-              <Select value={newKind} onValueChange={(val: JournalKind) => setNewKind(val)}>
+              <Select value={newKind} onValueChange={(val: any) => setNewKind(val)}>
                 <SelectTrigger className="h-8 w-36 text-xs bg-background">
                   <SelectValue placeholder="Select kind" />
                 </SelectTrigger>

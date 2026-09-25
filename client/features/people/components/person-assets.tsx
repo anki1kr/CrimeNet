@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useState } from 'react';
@@ -247,7 +246,7 @@ export function PersonAssets({ personId = 'per_01h8x9k4', className = '' }: Pers
                             {phone.deviceHistory.map((dev, idx) => (
                               <tr key={idx} className="hover:bg-foreground/[0.02]">
                                 <td className="py-2 px-3">
-                                  <HashBadge hash={dev.imei} label="IMEI" />
+                                  <HashBadge hash={dev.imei}  />
                                 </td>
                                 <td className="py-2 px-3 font-mono text-foreground/70">{dev.imsi || 'N/A'}</td>
                                 <td className="py-2 px-3 font-medium text-foreground">{dev.model || 'Unknown Handset'}</td>
@@ -281,7 +280,7 @@ export function PersonAssets({ personId = 'per_01h8x9k4', className = '' }: Pers
 
                 <div className="space-y-2">
                   <MaskedField
-                    label="Account Number"
+                    
                     value={acc.accountNumber}
                     reason="RESTRICTED FINANCIAL RECORD"
                     onUnmaskRequest={async () => true}

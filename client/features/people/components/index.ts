@@ -1,4 +1,3 @@
-// @ts-nocheck
 export * from './people-index';
 export * from './people-360-profile';
 export * from './relationship-mini-graph';

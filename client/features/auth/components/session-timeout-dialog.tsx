@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -47,7 +46,8 @@ export function SessionTimeoutDialog({
   const [reauthError, setReauthError] = useState<string | null>(null);
   const [reauthSuccess, setReauthSuccess] = useState(false);
 
-  const lastActivityRef = useRef(Date.now());
+  const [initialActivity] = useState(() => Date.now());
+  const lastActivityRef = useRef(initialActivity);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const isControlled = controlledIsOpen !== undefined;
   const isVisible = isControlled ? controlledIsOpen : internalOpen;
@@ -78,14 +78,22 @@ export function SessionTimeoutDialog({
     };
   }, [isControlled, idleTimeoutMinutes, warningSeconds, recordActivity, internalOpen]);
 
+  const handleTimeout = useCallback(async () => {
+    if (onTimeout) {
+      onTimeout();
+      return;
+    }
+    try {
+      await signOut();
+    } catch {
+      // Fallback
+    }
+    window.location.href = '/login?reason=session_timeout';
+  }, [onTimeout]);
+
   // Countdown timer when dialog is visible
   useEffect(() => {
     if (!isVisible) {
-      setRemainingSeconds(warningSeconds);
-      setShowPasswordInput(false);
-      setPassword('');
-      setReauthError(null);
-      setReauthSuccess(false);
       return;
     }
 
@@ -103,20 +111,7 @@ export function SessionTimeoutDialog({
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isVisible, warningSeconds]);
-
-  const handleTimeout = async () => {
-    if (onTimeout) {
-      onTimeout();
-      return;
-    }
-    try {
-      await signOut();
-    } catch {
-      // Fallback
-    }
-    window.location.href = '/login?reason=session_timeout';
-  };
+  }, [isVisible, warningSeconds, handleTimeout]);
 
   const handleExtend = async () => {
     setIsExtending(true);

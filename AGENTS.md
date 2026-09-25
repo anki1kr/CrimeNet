@@ -1,4 +1,4 @@
-﻿# CrimeNet Agent Rules
+# CrimeNet Agent Rules
 
 > **Source of truth for all AI coding agents working on this repo.**
 > Read this file before touching any code. Do not infer conventions from a single file you happen to open first.

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RBAC policy — backward-compatible re-export shim.
  *
  * All new code should import from "./policy/index.js" directly.

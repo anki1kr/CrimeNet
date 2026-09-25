@@ -1,4 +1,3 @@
-// @ts-nocheck
 export * from './case-overview';
 export * from './case-header';
 export * from './entities-strip';

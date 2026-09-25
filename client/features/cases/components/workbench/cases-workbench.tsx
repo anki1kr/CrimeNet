@@ -1,4 +1,3 @@
-// @ts-nocheck
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
@@ -160,8 +159,8 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
       id: c.id,
       timestamp: new Date(c.updatedAt || c.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
       action: `FIR ${c.firNumber || c.id} — Status: ${c.status}`,
-      actor: c.owner?.name || c.policeStation?.name || "Investigating Officer",
-      details: `${c.classification} Classification • ${c.offenseType || "General Offence"} — ${c.narrative || c.title || "No notes"}`,
+      actor: c.owner?.name || (c as any).policeStation?.name || "Investigating Officer",
+      details: `${c.classification} Classification • ${c.title || "General Offence"} — ${c.narrative || c.title || "No notes"}`,
     }));
   }, [filteredCases]);
 

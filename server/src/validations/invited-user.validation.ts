@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Invited-user validation schemas.
  * Role values mirror the `Role` Prisma enum exactly.
  */
