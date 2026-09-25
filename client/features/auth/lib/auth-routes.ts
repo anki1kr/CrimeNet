@@ -1,6 +1,6 @@
 export const authRoutes = {
     login: "/login",
-    dashboard: "/dashboard",
+    dashboard: "/home",
     home: "/",
 } as const;
 

@@ -16,7 +16,7 @@ function createPrismaClient(): PrismaClient {
 
     const adapter = new PrismaPg(pool);
 
-    return new PrismaClient({ adapter });
+    return new PrismaClient({ adapter, log: ['query', 'info', 'warn', 'error'] });
 }
 
 const prisma = globalForPrisma.prisma ?? createPrismaClient();

@@ -13,7 +13,7 @@ describe('graph-write-executor', () => {
         prisma.familyOrAssociate.create = mock(async () => ({ id: 'fa1' })) as any;
         prisma.ownership.create = mock(async () => ({ id: 'ow1' })) as any;
         prisma.auditLog.create = mock(async () => ({})) as any;
-        prisma.personEvidenceMention = { create: mock(async () => ({ id: 'pm1' })) } as any;
+        (prisma.personEvidenceMention as any).create = mock(async () => ({ id: 'pm1' })) as any;
     });
 
     test('executes LinkPersonToEvidence by creating outbox event', async () => {

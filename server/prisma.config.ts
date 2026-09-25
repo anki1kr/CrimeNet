@@ -14,6 +14,7 @@ export default defineConfig({
   },
   datasource: {
     url: process.env["DATABASE_URL"],
-    shadowDatabaseUrl: "postgresql://postgres:dummy@localhost:5432/shadow_crimenet",
+    // @ts-expect-error - Prisma config types may lack directUrl in this version
+    directUrl: process.env["DIRECT_URL"] || process.env["DATABASE_URL"],
   },
 });

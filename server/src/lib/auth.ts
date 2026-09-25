@@ -50,7 +50,7 @@ export const auth = betterAuth({
       // verified id_token — not just as a UI hint to Google's consent screen.
       // In demo/dev, set ALLOWED_GOOGLE_WORKSPACE_DOMAIN="gmail.com" to allow
       // personal accounts; in production set to the agency Workspace domain.
-      hd: env.ALLOWED_GOOGLE_WORKSPACE_DOMAIN,
+      hd: env.ALLOWED_GOOGLE_WORKSPACE_DOMAIN === 'gmail.com' ? undefined : env.ALLOWED_GOOGLE_WORKSPACE_DOMAIN,
     },
   },
 

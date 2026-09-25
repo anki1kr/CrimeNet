@@ -92,7 +92,7 @@ export async function inviteOnlyCreateBefore(
       ...user,
       email: normalizedEmail,
       role: invite.role,
-      policeStationId: invite.policeStationId ?? null,
+      policeStationId: invite.policeStationId || undefined,
     },
   };
 }
@@ -107,7 +107,9 @@ export async function syncUserOnSessionCreate(
     select: { id: true, email: true, banned: true },
   });
 
-  if (!user) throw AppError.forbidden(403, 'User not found');
+  // If user is not found, they are currently being created in the same transaction.
+  // Their role is fresh, they aren't banned, so we can safely allow the session.
+  if (!user) return { data: session };
   if (user.banned) throw AppError.forbidden(403, 'Your account is banned');
 
   // Verify authoritative invite

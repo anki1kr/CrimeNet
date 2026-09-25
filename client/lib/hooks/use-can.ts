@@ -7,7 +7,7 @@ export function usePermissions() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/api/me/permissions');
       if (error) throw error;
-      return data;
+      return data?.data ?? data ?? [];
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -20,12 +20,12 @@ export function useCan(resource: string, action: string, caseId?: string): boole
   
   // Assume permissions array from API looks like { resource, action, caseId?, scope }
   // Find a matching grant
-  const hasAccess = (permissions as any[]).some((p: any) => {
+  const hasAccess = Array.isArray(permissions) ? permissions.some((p: any) => {
     if (p.resource !== resource && p.resource !== '*') return false;
     if (p.action !== action && p.action !== '*') return false;
     if (caseId && p.caseId && p.caseId !== caseId) return false;
     return true;
-  });
+  }) : false;
   
   return hasAccess;
 }

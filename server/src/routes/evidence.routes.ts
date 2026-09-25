@@ -38,8 +38,8 @@ const downloadLimiter = rateLimit({
   // Use session user id as the key so limits are per-user, not per-IP.
   // Falls back to ip for anonymous requests (should not happen on authed routes).
   keyGenerator: (req) => {
-    const userId = (req.session as any)?.user?.id;
-    return typeof userId === 'string' ? userId : (req.ip ?? 'anon');
+    const userId = (req as any).session?.user?.id;
+    return typeof userId === 'string' ? userId : 'anon';
   },
   skip: (req) => {
     // Only apply to authenticated users — requireAuth already ran

@@ -34,8 +34,12 @@ import {
 
 // Better Auth session cookie names (presence-only check — validity is server-side).
 const SESSION_COOKIE_NAMES = [
+  'crimenet_session_token',
+  'crimenet.session_token',
+  '__Secure-crimenet_session_token',
+  '__Secure-crimenet.session_token',
   'better-auth.session_token',
-  '__Secure-better-auth.session_token', // HTTPS / production variant
+  '__Secure-better-auth.session_token',
 ];
 
 function hasSessionCookie(request: NextRequest): boolean {
