@@ -2,7 +2,7 @@ import type { VectorStore, VectorRecord, VectorQuery } from '../providers/vector
 
 /**
  * In-memory VectorStore implementation for tests.
- * Implements the VectorStore interface so it can replace Pinecone or pgvector.
+ * Implements the VectorStore interface for isolated tests.
  */
 export class FakeVectorStore implements VectorStore {
   public data: Record<string, Record<string, VectorRecord>> = {};

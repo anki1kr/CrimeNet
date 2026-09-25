@@ -1,23 +1,4 @@
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: crimenet-postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
-      POSTGRES_DB: crimenet
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-      - ./postgres-init:/docker-entrypoint-initdb.d
-  
   neo4j:
     image: neo4j:5-community
     container_name: crimenet-neo4j
@@ -85,26 +66,12 @@ services:
       context: ./ledger-service
     container_name: crimenet-ledger
     environment:
-      - DATABASE_URL=${LEDGER_DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/crimenet_ledger}
+      - DATABASE_URL=${DATABASE_URL:?required}
       - INTERNAL_SERVICE_KEY=
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
       - ALLOWED_ORIGIN=http://server:4000
-    depends_on:
-      postgres:
-        condition: service_healthy
     restart: unless-stopped
-
-  inngest-dev-server:
-    image: inngest/inngest
-    container_name: crimenet-inngest
-    command: inngest dev -u http://server:4000/api/inngest --no-discovery
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:8288 || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   server:
     image: oven/bun:1
@@ -124,7 +91,7 @@ services:
       - INNGEST_EVENT_KEY=local
       - INNGEST_SIGNING_KEY=local
       - INNGEST_DEV=1
-      - INNGEST_BASE_URL=http://inngest-dev-server:8288
+      - INNGEST_BASE_URL=http://host.docker.internal:8288
       - LEDGER_SERVICE_URL=http://ledger-service:3002
       - NODE_ENV=development
       - GATEWAY_SECRET_TOKEN=${GATEWAY_SECRET_TOKEN:?required}
@@ -132,11 +99,7 @@ services:
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
     depends_on:
-      postgres:
-        condition: service_healthy
       neo4j:
-        condition: service_healthy
-      inngest-dev-server:
         condition: service_healthy
       ner-service:
         condition: service_healthy
@@ -209,18 +172,6 @@ services:
       minio:
         condition: service_started
 
-  postgres-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:postgres
-    ports:
-      - "5432:5432"
-    profiles:
-      - dev-ports
-    depends_on:
-      postgres:
-        condition: service_started
-
   neo4j-ports:
     image: alpine
     command: sleep infinity
@@ -282,19 +233,6 @@ services:
       ledger-service:
         condition: service_started
 
-  inngest-dev-server-ports:
-    image: alpine
-    command: sleep infinity
-    network_mode: service:inngest-dev-server
-    ports:
-      - "8288:8288"
-    profiles:
-      - dev-ports
-    depends_on:
-      inngest-dev-server:
-        condition: service_started
-
 volumes:
   neo4j_data:
   minio_data:
-  pg_data:

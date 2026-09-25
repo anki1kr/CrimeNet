@@ -84,7 +84,7 @@ export const vectorReconciler = inngest.createFunction(
       });
 
       if (pendingFaces.length > 0) {
-        // Wait, pgvector was dropped. If face embedding is not stored in PG, how can we reconcile it?!
+        // Face embeddings live in Pinecone; Postgres stores the sync timestamp.
         // "Reconciler: an Inngest cron every 5 minutes finds rows with pineconeSyncedAt null older than 10 minutes (narrative and face), re-embeds and upserts them, raising an alert after 3 failures"
         // But faces are embeddings of cropped images! Re-embedding requires the image bytes! 
         // We'll throw an alert for faces directly.

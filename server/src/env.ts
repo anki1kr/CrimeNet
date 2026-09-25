@@ -9,8 +9,12 @@ import { logger } from './utils/logger.js';
  */
 
 import { z } from 'zod';
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import * as fs from 'fs';
+import { resolve } from 'node:path';
+
+dotenv.config({ path: resolve(process.cwd(), '../.env') });
+dotenv.config({ path: resolve(process.cwd(), '.env'), override: false });
 
 const rawEnv = { ...process.env };
 for (const key of Object.keys(rawEnv)) {
@@ -101,7 +105,7 @@ export const envSchema = z.object({
   // Comma-separated extra hostnames permitted in restricted/airgapped mode (e.g. local vLLM host)
   EGRESS_ALLOWLIST: z.string().optional(),
   EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: z.string().default('ROUTINE'),
-  VECTOR_STORE: z.enum(['pinecone', 'pgvector', 'qdrant']).default('pinecone'),
+  VECTOR_STORE: z.literal('pinecone').default('pinecone'),
   RERANKER_PROVIDER: z.enum(['pinecone', 'http', 'none']).default('none'),
   RERANKER_BASE_URL: z.string().optional(),
 

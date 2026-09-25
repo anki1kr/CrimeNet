@@ -134,9 +134,6 @@ DROP INDEX "call_record_occurredAt_brin_idx";
 -- DropIndex
 DROP INDEX "evidence_file_r2ObjectKey_key";
 
--- DropIndex
-DROP INDEX "pg_vector_record_values_idx";
-
 -- AlterTable
 ALTER TABLE "bank_account" ADD COLUMN     "holderName" TEXT;
 

@@ -4,7 +4,7 @@ import { env } from '../env.js';
 
 /**
  * Face vectors always use the dedicated Pinecone face index regardless of VECTOR_STORE setting.
- * Biometric embeddings are not supported in pgvector in this release.
+ * Biometric embeddings are stored in Pinecone, while Postgres stores metadata.
  */
 function getFaceStore() {
   return new PineconeStore(env.PINECONE_FACE_INDEX_NAME);

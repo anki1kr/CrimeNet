@@ -1,6 +1,6 @@
 // ============================================================================
 // VECTOR-BACKED MODELS — metadata only. `id` IS the Pinecone vector id.
-// (§8) No embeddingVector column — pgvector was dropped in v4.
+// Embeddings are stored in Pinecone; Postgres stores metadata and sync state.
 // ============================================================================
 enum FaceMatchStatus {
   PENDING
@@ -116,15 +116,4 @@ model RejectedFacePair {
   @@map("rejected_face_pair")
 }
 
-model PgVectorRecord {
-  id        String                      @id
-  namespace String
-  values    Unsupported("vector(1536)")
-  metadata  Json                        @default("{}")
-  text      String?
-  createdAt DateTime                    @default(now())
-  updatedAt DateTime                    @updatedAt
 
-  @@index([namespace])
-  @@map("pg_vector_record")
-}

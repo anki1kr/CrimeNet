@@ -13,7 +13,7 @@
 | Server framework | Express | ^5.2.1 |
 | Server ORM | Prisma | ^7.10.0 |
 | Server DB driver | pg | ^8.23.0 |
-| Primary database | PostgreSQL | 15-alpine (docker-compose) |
+| Primary database | Neon PostgreSQL |
 | Graph database | Neo4j | neo4j-driver ^6.2.0 |
 | Vector store | Pinecone | @pinecone-database/pinecone ^9.0.0 |
 | Job queue | Inngest | ^4.20.0 |
