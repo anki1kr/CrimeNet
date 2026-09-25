@@ -13,10 +13,9 @@ import { extractPages } from './extract-pages.js';
 import { env } from '../../env.js';
 
 const originalFetch = global.fetch;
-global.fetch = mock(async (url: string, opts?: any) => {) } as any;
-  }
+global.fetch = mock(async (url: string, opts?: any) => {
   return originalFetch(url as any, opts);
-});
+}) as any;
 
 describe('extractPages', () => {
   beforeEach(() => {

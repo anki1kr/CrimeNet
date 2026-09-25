@@ -98,35 +98,6 @@ export function GraphInspector({
         <p className="text-xs text-muted-foreground max-w-xs mt-1 mb-4">
           Click any node or edge in the graph canvas to inspect attributes, timeline, and provenance.
         </p>
-        <div className="flex flex-col gap-1.5 w-full max-w-xs text-xs">
-          <span className="text-[10px] uppercase font-semibold text-muted-foreground text-left">
-            Or Preview Sample Entity:
-          </span>
-          <button
-            type="button"
-            onClick={() => setInternalEntity(MOCK_ENTITY_PERSON)}
-            className="flex items-center justify-between p-2 rounded border bg-background hover:bg-muted text-left transition"
-          >
-            <span>Rajesh Kumar @ Goldy</span>
-            <span className="text-[10px] text-primary font-medium">Person</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setInternalEntity(MOCK_ENTITY_PHONE)}
-            className="flex items-center justify-between p-2 rounded border bg-background hover:bg-muted text-left transition"
-          >
-            <span>+91 98101 23456</span>
-            <span className="text-[10px] text-sky-600 font-medium">Phone</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setInternalEntity(MOCK_ENTITY_BANK)}
-            className="flex items-center justify-between p-2 rounded border bg-background hover:bg-muted text-left transition"
-          >
-            <span>HDFC A/C ••••8819</span>
-            <span className="text-[10px] text-emerald-600 font-medium">Bank</span>
-          </button>
-        </div>
       </div>
     );
   }
