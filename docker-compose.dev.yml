@@ -21,12 +21,12 @@ services:
       context: ./ner-service
     container_name: crimenet-ner-service
     environment:
-      - INTERNAL_SERVICE_KEY=
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')\" || exit 1"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,7 +36,7 @@ services:
       context: ./face-recognition-service
     container_name: crimenet-face-recognition-service
     environment:
-      - INTERNAL_SERVICE_KEY=
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
@@ -51,7 +51,7 @@ services:
       context: ./document-analysis-service
     container_name: crimenet-document-analysis-service
     environment:
-      - INTERNAL_SERVICE_KEY=
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
     restart: unless-stopped
@@ -67,7 +67,7 @@ services:
     container_name: crimenet-ledger
     environment:
       - DATABASE_URL=${DATABASE_URL:?required}
-      - INTERNAL_SERVICE_KEY=
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
       - ALLOWED_ORIGIN=http://server:4000
@@ -93,9 +93,12 @@ services:
       - INNGEST_DEV=1
       - INNGEST_BASE_URL=http://host.docker.internal:8288
       - LEDGER_SERVICE_URL=http://ledger-service:3002
+      - NER_SERVICE_URL=http://ner-service:8000
+      - FACE_RECOGNITION_SERVICE_URL=http://face-recognition-service:8000
+      - DOCUMENT_ANALYSIS_SERVICE_URL=http://document-analysis-service:8000
       - NODE_ENV=development
       - GATEWAY_SECRET_TOKEN=${GATEWAY_SECRET_TOKEN:?required}
-      - INTERNAL_SERVICE_KEY=
+      - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY:?required}
       - FACE_MODEL_LICENSE_ACK=true
       - S3_ENDPOINT=http://minio:9000
     depends_on:
@@ -125,7 +128,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://server:4000
+      - BACKEND_URL=http://server:4000
     depends_on:
       server:
         condition: service_healthy
@@ -133,7 +136,7 @@ services:
 
 
   minio:
-    image: minio/minio:latest
+    image: bitnamilegacy/minio:latest
     container_name: crimenet-minio
     command: server /data --console-address ":9001"
     environment:
@@ -142,14 +145,14 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 5
     restart: unless-stopped
 
   minio-create-bucket:
-    image: minio/mc
+    image: bitnamilegacy/minio-client:latest
     depends_on:
       minio:
         condition: service_healthy
