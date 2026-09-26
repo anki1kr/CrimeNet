@@ -11,1004 +11,162 @@
     }
   ],
   "components": {
-    "schemas": {
-      "Case": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "cuid"
-          },
-          "firNumber": {
-            "type": "string"
-          },
-          "policeStationId": {
-            "type": "string",
-            "format": "cuid"
-          },
-          "offenseType": {
-            "type": "string"
-          },
-          "narrative": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "UNDER_INVESTIGATION",
-              "CLOSED",
-              "ARCHIVED"
-            ]
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "firNumber",
-          "policeStationId",
-          "offenseType",
-          "narrative",
-          "status",
-          "latitude",
-          "longitude",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "CreateCaseBody": {
-        "type": "object",
-        "properties": {
-          "firNumber": {
-            "type": "string",
-            "minLength": 1
-          },
-          "firYear": {
-            "type": "integer",
-            "minimum": 1900,
-            "maximum": 2100
-          },
-          "policeStationId": {
-            "type": "string",
-            "format": "cuid"
-          },
-          "offenseType": {
-            "type": "string",
-            "minLength": 1
-          },
-          "narrative": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200000
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "UNDER_INVESTIGATION",
-              "CLOSED",
-              "ARCHIVED"
-            ],
-            "default": "OPEN"
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -90,
-            "maximum": 90
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -180,
-            "maximum": 180
-          },
-          "occurredAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "registeredAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "firNumber",
-          "firYear",
-          "policeStationId",
-          "offenseType",
-          "narrative",
-          "occurredAt",
-          "registeredAt"
-        ]
-      },
-      "UpdateCaseBody": {
-        "type": "object",
-        "properties": {
-          "firNumber": {
-            "type": "string",
-            "minLength": 1
-          },
-          "firYear": {
-            "type": "integer",
-            "minimum": 1900,
-            "maximum": 2100
-          },
-          "policeStationId": {
-            "type": "string",
-            "format": "cuid"
-          },
-          "offenseType": {
-            "type": "string",
-            "minLength": 1
-          },
-          "narrative": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200000
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "UNDER_INVESTIGATION",
-              "CLOSED",
-              "ARCHIVED"
-            ]
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -90,
-            "maximum": 90
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true,
-            "minimum": -180,
-            "maximum": 180
-          },
-          "occurredAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          },
-          "registeredAt": {
-            "type": "string",
-            "nullable": true,
-            "format": "date-time"
-          }
-        }
-      },
-      "UploadEvidenceBody": {
-        "type": "object",
-        "properties": {
-          "caseId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "sourceType": {
-            "type": "string",
-            "enum": [
-              "FIR",
-              "CDR",
-              "BANK_STATEMENT",
-              "SURVEILLANCE",
-              "SOCIAL_MEDIA",
-              "CRIMINAL_DB",
-              "PHOTO"
-            ]
-          }
-        },
-        "required": [
-          "caseId",
-          "sourceType"
-        ]
-      },
-      "CreateInvitedUserBody": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "INSPECTOR",
-              "SUPERVISOR",
-              "ANALYST",
-              "FORENSIC_EXPERT",
-              "ADMIN",
-              "AUDIT_LOGGER"
-            ]
-          },
-          "policeStationId": {
-            "type": "string",
-            "format": "cuid"
-          }
-        },
-        "required": [
-          "email",
-          "role"
-        ]
-      },
-      "PoliceStation": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "cuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          },
-          "district": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "code",
-          "district",
-          "state",
-          "createdAt"
-        ]
-      },
-      "CreatePoliceStationBody": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1
-          },
-          "district": {
-            "type": "string",
-            "minLength": 1
-          },
-          "state": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "name",
-          "code",
-          "district",
-          "state"
-        ]
-      },
-      "UpdatePoliceStationBody": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1
-          },
-          "district": {
-            "type": "string",
-            "minLength": 1
-          },
-          "state": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "DashboardSummary": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "role": {
-                "type": "string",
-                "enum": [
-                  "INSPECTOR"
-                ]
-              },
-              "openCases": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "evidenceReadiness": {
-                      "type": "number",
-                      "minimum": 0,
-                      "maximum": 100
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "evidenceReadiness",
-                    "updatedAt"
-                  ]
-                }
-              },
-              "evidencePipeline": {
-                "type": "object",
-                "properties": {
-                  "processing": {
-                    "type": "number"
-                  },
-                  "failed": {
-                    "type": "number"
-                  },
-                  "needsReview": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "processing",
-                  "failed",
-                  "needsReview"
-                ]
-              },
-              "accessRequests": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "resourceId": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string"
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "resourceId",
-                    "status"
-                  ]
-                }
-              },
-              "reviewTasks": {
-                "type": "object",
-                "properties": {
-                  "entityResolution": {
-                    "type": "number"
-                  },
-                  "faceCandidates": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "entityResolution",
-                  "faceCandidates"
-                ]
-              },
-              "groupNotices": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "timestamp": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "message",
-                    "timestamp"
-                  ]
-                }
-              },
-              "recentActivity": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "action": {
-                      "type": "string"
-                    },
-                    "timestamp": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "action",
-                    "timestamp"
-                  ]
-                }
-              },
-              "lastUpdated": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "role",
-              "openCases",
-              "evidencePipeline",
-              "accessRequests",
-              "reviewTasks",
-              "groupNotices",
-              "recentActivity",
-              "lastUpdated"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "role": {
-                "type": "string",
-                "enum": [
-                  "SUPERVISOR"
-                ]
-              },
-              "approvalsQueue": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "type": {
-                      "type": "string"
-                    },
-                    "requester": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "role": {
-                          "type": "string"
-                        },
-                        "station": {
-                          "type": "string"
-                        },
-                        "activeGrants": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "role",
-                        "activeGrants"
-                      ]
-                    },
-                    "slaDeadline": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "urgency": {
-                      "type": "string",
-                      "enum": [
-                        "ROUTINE",
-                        "URGENT",
-                        "CRITICAL"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "type",
-                    "requester",
-                    "slaDeadline",
-                    "urgency"
-                  ]
-                }
-              },
-              "teamCaseload": {
-                "type": "object",
-                "properties": {
-                  "active": {
-                    "type": "number"
-                  },
-                  "stalled": {
-                    "type": "number"
-                  },
-                  "avgAgeDays": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "active",
-                  "stalled",
-                  "avgAgeDays"
-                ]
-              },
-              "exportsAwaiting": {
-                "type": "number"
-              },
-              "warrantsAwaiting": {
-                "type": "number"
-              },
-              "recentIncidents": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "lat": {
-                      "type": "number"
-                    },
-                    "lng": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "lat",
-                    "lng"
-                  ]
-                }
-              },
-              "approvalQuality": {
-                "type": "object",
-                "properties": {
-                  "score": {
-                    "type": "number"
-                  },
-                  "trend": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "score",
-                  "trend"
-                ]
-              },
-              "lastUpdated": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "role",
-              "approvalsQueue",
-              "teamCaseload",
-              "exportsAwaiting",
-              "warrantsAwaiting",
-              "recentIncidents",
-              "approvalQuality",
-              "lastUpdated"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "role": {
-                "type": "string",
-                "enum": [
-                  "AUDIT_LOGGER"
-                ]
-              },
-              "securityPosture": {
-                "type": "object",
-                "properties": {
-                  "auditChainIntact": {
-                    "type": "boolean"
-                  },
-                  "lastVerified": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "lastExternalCheckpoint": {
-                    "type": "string",
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "auditChainIntact",
-                  "lastVerified",
-                  "lastExternalCheckpoint"
-                ]
-              },
-              "alertsBySeverity": {
-                "type": "object",
-                "properties": {
-                  "critical": {
-                    "type": "number"
-                  },
-                  "high": {
-                    "type": "number"
-                  },
-                  "medium": {
-                    "type": "number"
-                  },
-                  "low": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "critical",
-                  "high",
-                  "medium",
-                  "low"
-                ]
-              },
-              "tripwireHits": {
-                "type": "number"
-              },
-              "reviewQueueCompletion": {
-                "type": "number"
-              },
-              "breakGlassUses": {
-                "type": "number"
-              },
-              "lastUpdated": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "role",
-              "securityPosture",
-              "alertsBySeverity",
-              "tripwireHits",
-              "reviewQueueCompletion",
-              "breakGlassUses",
-              "lastUpdated"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "role": {
-                "type": "string",
-                "enum": [
-                  "ADMIN"
-                ]
-              },
-              "users": {
-                "type": "object",
-                "properties": {
-                  "total": {
-                    "type": "number"
-                  },
-                  "activeToday": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "total",
-                  "activeToday"
-                ]
-              },
-              "invites": {
-                "type": "object",
-                "properties": {
-                  "pending": {
-                    "type": "number"
-                  },
-                  "expiringSoon": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "pending",
-                  "expiringSoon"
-                ]
-              },
-              "mfaAdoption": {
-                "type": "number"
-              },
-              "systemHealth": {
-                "type": "object",
-                "properties": {
-                  "queueDepth": {
-                    "type": "number"
-                  },
-                  "providerStatus": {
-                    "type": "string",
-                    "enum": [
-                      "HEALTHY",
-                      "DEGRADED",
-                      "DOWN"
-                    ]
-                  },
-                  "vectorDrift": {
-                    "type": "number"
-                  },
-                  "graphDrift": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "queueDepth",
-                  "providerStatus",
-                  "vectorDrift",
-                  "graphDrift"
-                ]
-              },
-              "backupStatus": {
-                "type": "object",
-                "properties": {
-                  "lastBackup": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "lastRestoreDrill": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "SUCCESS",
-                      "FAILED",
-                      "PENDING"
-                    ]
-                  }
-                },
-                "required": [
-                  "lastBackup",
-                  "lastRestoreDrill",
-                  "status"
-                ]
-              },
-              "lastUpdated": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "role",
-              "users",
-              "invites",
-              "mfaAdoption",
-              "systemHealth",
-              "backupStatus",
-              "lastUpdated"
-            ]
-          }
-        ]
-      },
-      "AuditStats": {
-        "type": "object",
-        "properties": {
-          "chainIntegrity": {
-            "type": "object",
-            "properties": {
-              "verifiedThroughSeq": {
-                "type": "number"
-              },
-              "lastVerificationTime": {
-                "type": "string"
-              },
-              "lastExternalCheckpoint": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "verifiedThroughSeq",
-              "lastVerificationTime",
-              "lastExternalCheckpoint"
-            ]
-          },
-          "eventsPerHour": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "hour": {
-                  "type": "string"
-                },
-                "count": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "hour",
-                "count"
-              ]
-            }
-          },
-          "outcomes": {
-            "type": "object",
-            "properties": {
-              "allowed": {
-                "type": "number"
-              },
-              "denied": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "allowed",
-              "denied"
-            ]
-          },
-          "alerts": {
-            "type": "object",
-            "properties": {
-              "critical": {
-                "type": "number"
-              },
-              "high": {
-                "type": "number"
-              },
-              "medium": {
-                "type": "number"
-              },
-              "low": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "critical",
-              "high",
-              "medium",
-              "low"
-            ]
-          },
-          "counters": {
-            "type": "object",
-            "properties": {
-              "tripwireHits": {
-                "type": "number"
-              },
-              "breakGlass": {
-                "type": "number"
-              }
-            },
-            "required": [
-              "tripwireHits",
-              "breakGlass"
-            ]
-          },
-          "topAccessedCases": {
-            "type": "array",
-            "items": {
-              "nullable": true
-            }
-          },
-          "topActors": {
-            "type": "array",
-            "items": {
-              "nullable": true
-            }
-          }
-        },
-        "required": [
-          "chainIntegrity",
-          "eventsPerHour",
-          "outcomes",
-          "alerts",
-          "counters",
-          "topAccessedCases",
-          "topActors"
-        ]
-      }
-    },
+    "schemas": {},
     "parameters": {}
   },
   "paths": {
-    "/api/cases/{caseId}/export": {
+    "/api/access-requests": {
       "post": {
-        "description": "Export a case to a JSON package",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/{id}/items/{itemId}/decide": {
+      "post": {
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "format": "cuid"
+              "type": "string"
             },
             "required": true,
-            "name": "caseId",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/{id}/withdraw": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/grants/mine": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/grants/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
             "in": "path"
           }
         ],
         "responses": {
-          "201": {
-            "description": "Case export initialized.",
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "caseId": {
-                          "type": "string"
-                        },
-                        "exportedById": {
-                          "type": "string"
-                        },
-                        "createdAt": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "caseId",
-                        "exportedById",
-                        "createdAt"
-                      ],
-                      "additionalProperties": {
-                        "nullable": true
-                      }
-                    }
-                  },
-                  "required": [
-                    "message",
-                    "data"
-                  ]
+                  "nullable": true
                 }
               }
             }
@@ -1016,11 +174,94 @@
         }
       }
     },
-    "/api/me/permissions": {
+    "/api/audit/stats": {
       "get": {
         "responses": {
           "200": {
-            "description": "Permissions",
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/tail": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/verify": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/export": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1033,35 +274,152 @@
       }
     },
     "/api/cases": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firNumber": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "firYear": {
+                    "type": "integer",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  },
+                  "policeStationId": {
+                    "type": "string",
+                    "format": "cuid"
+                  },
+                  "offenseType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "narrative": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200000
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "UNDER_INVESTIGATION",
+                      "CLOSED",
+                      "ARCHIVED"
+                    ],
+                    "default": "OPEN"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "date-time"
+                  },
+                  "registeredAt": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "firNumber",
+                  "firYear",
+                  "policeStationId",
+                  "offenseType",
+                  "narrative",
+                  "occurredAt",
+                  "registeredAt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "required": false,
-            "name": "page",
+            "name": "firNumber",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 2100
             },
             "required": false,
-            "name": "limit",
+            "name": "firYear",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "cuid"
             },
             "required": false,
-            "name": "q",
+            "name": "policeStationId",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "offenseType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200000
+            },
+            "required": false,
+            "name": "narrative",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "UNDER_INVESTIGATION",
+                "CLOSED",
+                "ARCHIVED"
+              ]
             },
             "required": false,
             "name": "status",
@@ -1069,16 +427,50 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "number",
+              "nullable": true,
+              "minimum": -90,
+              "maximum": 90
             },
             "required": false,
-            "name": "classification",
+            "name": "latitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "nullable": true,
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "longitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "occurredAt",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "registeredAt",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Cases list",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1090,7 +482,1386 @@
         }
       }
     },
-    "/api/cases/{caseId}": {
+    "/api/cases/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "firNumber",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 2100
+            },
+            "required": false,
+            "name": "firYear",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            },
+            "required": false,
+            "name": "policeStationId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "offenseType",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200000
+            },
+            "required": false,
+            "name": "narrative",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "UNDER_INVESTIGATION",
+                "CLOSED",
+                "ARCHIVED"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "nullable": true,
+              "minimum": -90,
+              "maximum": 90
+            },
+            "required": false,
+            "name": "latitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "number",
+              "nullable": true,
+              "minimum": -180,
+              "maximum": 180
+            },
+            "required": false,
+            "name": "longitude",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "occurredAt",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "format": "date-time"
+            },
+            "required": false,
+            "name": "registeredAt",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "firNumber": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "firYear": {
+                    "type": "integer",
+                    "minimum": 1900,
+                    "maximum": 2100
+                  },
+                  "policeStationId": {
+                    "type": "string",
+                    "format": "cuid"
+                  },
+                  "offenseType": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "narrative": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200000
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "UNDER_INVESTIGATION",
+                      "CLOSED",
+                      "ARCHIVED"
+                    ]
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "occurredAt": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "date-time"
+                  },
+                  "registeredAt": {
+                    "type": "string",
+                    "nullable": true,
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/archive": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/common-numbers": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 20
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "targets"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/top-contacts": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/first-last": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "counterparty": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "target",
+                  "counterparty"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/imei-imsi": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/tower-dump": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "towers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  },
+                  "window": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ]
+                  }
+                },
+                "required": [
+                  "towers",
+                  "window"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/location-trail": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/conference-calls": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  },
+                  "overlapSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600,
+                    "default": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/follow-up-calls": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "b": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "windowMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "default": 60
+                  }
+                },
+                "required": [
+                  "a",
+                  "b"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/activity-heatmap": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/burst-detection": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "windowMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "default": 60
+                  },
+                  "threshold": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 1000,
+                    "default": 10
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/roaming-periods": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "range": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "target"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/cdr/towers/import": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dlp/tripwires": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dlp/tripwires/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dlp/budget": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dlp/devices": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dlp/devices/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates/{id}/confirm": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates/{id}/reject": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/candidates/bulk-reject": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/entity-resolution/merges/{id}/undo": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erasure/request": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erasure/{id}/approve": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erasure/{id}/execute": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/cases/{caseId}": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "parameters": [
           {
@@ -1104,7 +1875,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Case detail",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1116,11 +1887,133 @@
         }
       }
     },
-    "/api/evidence": {
+    "/api/evidence/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/viewer-session": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/tile/{page}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "page",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/download-working-copy": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/verify": {
       "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
         "requestBody": {
           "content": {
-            "multipart/form-data": {
+            "application/json": {
               "schema": {
                 "nullable": true
               }
@@ -1129,7 +2022,42 @@
         },
         "responses": {
           "201": {
-            "description": "Evidence uploaded",
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evidence/{id}/reprocess": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1155,7 +2083,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Timeline",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1167,42 +2095,8 @@
         }
       }
     },
-    "/api/persons": {
-      "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Persons list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "nullable": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/persons/{id}": {
-      "get": {
+    "/api/evidence/{id}/import/preview": {
+      "post": {
         "parameters": [
           {
             "schema": {
@@ -1213,9 +2107,18 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
-            "description": "Person detail",
+          "201": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1227,7 +2130,137 @@
         }
       }
     },
-    "/api/graph/case/{caseId}": {
+    "/api/evidence/{id}/import/commit": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faces/{id}/confirm": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faces/{id}/reject": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faces/search": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{caseId}/centrality": {
       "get": {
         "parameters": [
           {
@@ -1241,7 +2274,193 @@
         ],
         "responses": {
           "200": {
-            "description": "Graph",
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{caseId}/communities": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{caseId}/link-predictions": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{caseId}/anomalies": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{caseId}/edges": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insider/admin/personnel-events": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insider/acknowledge-notice": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insider/heatmap": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/insider/alerts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1255,27 +2474,9 @@
     },
     "/api/ledger/tx-history": {
       "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          }
-        ],
         "responses": {
           "200": {
-            "description": "Tx history",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1287,29 +2488,62 @@
         }
       }
     },
-    "/api/entity-resolution/candidates": {
+    "/api/ledger/proof/{id}": {
       "get": {
         "parameters": [
           {
             "schema": {
               "type": "string"
             },
-            "required": false,
-            "name": "caseId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "status",
-            "in": "query"
+            "required": true,
+            "name": "id",
+            "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "Candidates",
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/verify-chain": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/verify-hash": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1323,35 +2557,9 @@
     },
     "/api/map/zones": {
       "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "offenseType",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "band",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": false,
-            "name": "windowDays",
-            "in": "query"
-          }
-        ],
         "responses": {
           "200": {
-            "description": "Map zones",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
@@ -1363,530 +2571,15 @@
         }
       }
     },
-    "/api/dashboard/summary": {
+    "/api/me/permissions": {
       "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "me",
-                "station",
-                "org"
-              ],
-              "default": "me"
-            },
-            "required": false,
-            "name": "scope",
-            "in": "query"
-          }
-        ],
         "responses": {
           "200": {
-            "description": "Dashboard summary",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "INSPECTOR"
-                          ]
-                        },
-                        "openCases": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "evidenceReadiness": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 100
-                              },
-                              "updatedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "title",
-                              "evidenceReadiness",
-                              "updatedAt"
-                            ]
-                          }
-                        },
-                        "evidencePipeline": {
-                          "type": "object",
-                          "properties": {
-                            "processing": {
-                              "type": "number"
-                            },
-                            "failed": {
-                              "type": "number"
-                            },
-                            "needsReview": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "processing",
-                            "failed",
-                            "needsReview"
-                          ]
-                        },
-                        "accessRequests": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "resourceId": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "expiresAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "resourceId",
-                              "status"
-                            ]
-                          }
-                        },
-                        "reviewTasks": {
-                          "type": "object",
-                          "properties": {
-                            "entityResolution": {
-                              "type": "number"
-                            },
-                            "faceCandidates": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "entityResolution",
-                            "faceCandidates"
-                          ]
-                        },
-                        "groupNotices": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "message": {
-                                "type": "string"
-                              },
-                              "timestamp": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "message",
-                              "timestamp"
-                            ]
-                          }
-                        },
-                        "recentActivity": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "action": {
-                                "type": "string"
-                              },
-                              "timestamp": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "action",
-                              "timestamp"
-                            ]
-                          }
-                        },
-                        "lastUpdated": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "role",
-                        "openCases",
-                        "evidencePipeline",
-                        "accessRequests",
-                        "reviewTasks",
-                        "groupNotices",
-                        "recentActivity",
-                        "lastUpdated"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "SUPERVISOR"
-                          ]
-                        },
-                        "approvalsQueue": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "type": {
-                                "type": "string"
-                              },
-                              "requester": {
-                                "type": "object",
-                                "properties": {
-                                  "id": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "role": {
-                                    "type": "string"
-                                  },
-                                  "station": {
-                                    "type": "string"
-                                  },
-                                  "activeGrants": {
-                                    "type": "number"
-                                  }
-                                },
-                                "required": [
-                                  "id",
-                                  "name",
-                                  "role",
-                                  "activeGrants"
-                                ]
-                              },
-                              "slaDeadline": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "urgency": {
-                                "type": "string",
-                                "enum": [
-                                  "ROUTINE",
-                                  "URGENT",
-                                  "CRITICAL"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "type",
-                              "requester",
-                              "slaDeadline",
-                              "urgency"
-                            ]
-                          }
-                        },
-                        "teamCaseload": {
-                          "type": "object",
-                          "properties": {
-                            "active": {
-                              "type": "number"
-                            },
-                            "stalled": {
-                              "type": "number"
-                            },
-                            "avgAgeDays": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "active",
-                            "stalled",
-                            "avgAgeDays"
-                          ]
-                        },
-                        "exportsAwaiting": {
-                          "type": "number"
-                        },
-                        "warrantsAwaiting": {
-                          "type": "number"
-                        },
-                        "recentIncidents": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "lat": {
-                                "type": "number"
-                              },
-                              "lng": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "title",
-                              "lat",
-                              "lng"
-                            ]
-                          }
-                        },
-                        "approvalQuality": {
-                          "type": "object",
-                          "properties": {
-                            "score": {
-                              "type": "number"
-                            },
-                            "trend": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "score",
-                            "trend"
-                          ]
-                        },
-                        "lastUpdated": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "role",
-                        "approvalsQueue",
-                        "teamCaseload",
-                        "exportsAwaiting",
-                        "warrantsAwaiting",
-                        "recentIncidents",
-                        "approvalQuality",
-                        "lastUpdated"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "AUDIT_LOGGER"
-                          ]
-                        },
-                        "securityPosture": {
-                          "type": "object",
-                          "properties": {
-                            "auditChainIntact": {
-                              "type": "boolean"
-                            },
-                            "lastVerified": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "lastExternalCheckpoint": {
-                              "type": "string",
-                              "format": "date-time"
-                            }
-                          },
-                          "required": [
-                            "auditChainIntact",
-                            "lastVerified",
-                            "lastExternalCheckpoint"
-                          ]
-                        },
-                        "alertsBySeverity": {
-                          "type": "object",
-                          "properties": {
-                            "critical": {
-                              "type": "number"
-                            },
-                            "high": {
-                              "type": "number"
-                            },
-                            "medium": {
-                              "type": "number"
-                            },
-                            "low": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "critical",
-                            "high",
-                            "medium",
-                            "low"
-                          ]
-                        },
-                        "tripwireHits": {
-                          "type": "number"
-                        },
-                        "reviewQueueCompletion": {
-                          "type": "number"
-                        },
-                        "breakGlassUses": {
-                          "type": "number"
-                        },
-                        "lastUpdated": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "role",
-                        "securityPosture",
-                        "alertsBySeverity",
-                        "tripwireHits",
-                        "reviewQueueCompletion",
-                        "breakGlassUses",
-                        "lastUpdated"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "ADMIN"
-                          ]
-                        },
-                        "users": {
-                          "type": "object",
-                          "properties": {
-                            "total": {
-                              "type": "number"
-                            },
-                            "activeToday": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "total",
-                            "activeToday"
-                          ]
-                        },
-                        "invites": {
-                          "type": "object",
-                          "properties": {
-                            "pending": {
-                              "type": "number"
-                            },
-                            "expiringSoon": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "pending",
-                            "expiringSoon"
-                          ]
-                        },
-                        "mfaAdoption": {
-                          "type": "number"
-                        },
-                        "systemHealth": {
-                          "type": "object",
-                          "properties": {
-                            "queueDepth": {
-                              "type": "number"
-                            },
-                            "providerStatus": {
-                              "type": "string",
-                              "enum": [
-                                "HEALTHY",
-                                "DEGRADED",
-                                "DOWN"
-                              ]
-                            },
-                            "vectorDrift": {
-                              "type": "number"
-                            },
-                            "graphDrift": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "queueDepth",
-                            "providerStatus",
-                            "vectorDrift",
-                            "graphDrift"
-                          ]
-                        },
-                        "backupStatus": {
-                          "type": "object",
-                          "properties": {
-                            "lastBackup": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "lastRestoreDrill": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "status": {
-                              "type": "string",
-                              "enum": [
-                                "SUCCESS",
-                                "FAILED",
-                                "PENDING"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "lastBackup",
-                            "lastRestoreDrill",
-                            "status"
-                          ]
-                        },
-                        "lastUpdated": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "role",
-                        "users",
-                        "invites",
-                        "mfaAdoption",
-                        "systemHealth",
-                        "backupStatus",
-                        "lastUpdated"
-                      ]
-                    }
-                  ]
+                  "nullable": true
                 }
               }
             }
@@ -1894,140 +2587,940 @@
         }
       }
     },
-    "/api/audit/stats": {
+    "/api/cases/{caseId}/threads": {
       "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Audit stats",
+            "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "chainIntegrity": {
-                          "type": "object",
-                          "properties": {
-                            "verifiedThroughSeq": {
-                              "type": "number"
-                            },
-                            "lastVerificationTime": {
-                              "type": "string"
-                            },
-                            "lastExternalCheckpoint": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "verifiedThroughSeq",
-                            "lastVerificationTime",
-                            "lastExternalCheckpoint"
-                          ]
-                        },
-                        "eventsPerHour": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "hour": {
-                                "type": "string"
-                              },
-                              "count": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "hour",
-                              "count"
-                            ]
-                          }
-                        },
-                        "outcomes": {
-                          "type": "object",
-                          "properties": {
-                            "allowed": {
-                              "type": "number"
-                            },
-                            "denied": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "allowed",
-                            "denied"
-                          ]
-                        },
-                        "alerts": {
-                          "type": "object",
-                          "properties": {
-                            "critical": {
-                              "type": "number"
-                            },
-                            "high": {
-                              "type": "number"
-                            },
-                            "medium": {
-                              "type": "number"
-                            },
-                            "low": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "critical",
-                            "high",
-                            "medium",
-                            "low"
-                          ]
-                        },
-                        "counters": {
-                          "type": "object",
-                          "properties": {
-                            "tripwireHits": {
-                              "type": "number"
-                            },
-                            "breakGlass": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "tripwireHits",
-                            "breakGlass"
-                          ]
-                        },
-                        "topAccessedCases": {
-                          "type": "array",
-                          "items": {
-                            "nullable": true
-                          }
-                        },
-                        "topActors": {
-                          "type": "array",
-                          "items": {
-                            "nullable": true
-                          }
-                        }
-                      },
-                      "required": [
-                        "chainIntegrity",
-                        "eventsPerHour",
-                        "outcomes",
-                        "alerts",
-                        "counters",
-                        "topAccessedCases",
-                        "topActors"
-                      ]
-                    }
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/journal": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{caseId}/facts": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads/{id}/messages": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/facts/{id}/{action}": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "action",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/money/trail": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/money/mule-score": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/money/upi-graph": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{id}/money/watch-list": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nl-query": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nl-query/chat": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/nl-query/chat/{threadId}/resume": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "threadId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/offences": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/police-stations": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
                   },
-                  "required": [
-                    "message",
-                    "data"
-                  ]
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "district": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "name",
+                  "code",
+                  "district",
+                  "state"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "name",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "district",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/police-stations/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "name",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "district",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "district": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/preferences": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/playbooks": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/semantic-search": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unmask": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/warrants": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/warrants/{id}/approve": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/warrants/{id}/reject": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/warrants/{id}/revoke": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
                 }
               }
             }

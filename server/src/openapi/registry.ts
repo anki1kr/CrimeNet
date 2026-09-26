@@ -1,172 +1,948 @@
-import { dashboardScopeSchema, dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
-import './setup.js';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { 
-  caseSchema, 
-  createCaseBodySchema, 
-  updateCaseBodySchema 
-} from '../validations/case.validation.js';
-import { 
-  uploadEvidenceBodySchema 
-} from '../validations/evidence.validation.js';
-import { 
-  createInvitedUserBodySchema 
-} from '../validations/invited-user.validation.js';
-import { 
-  policeStationSchema, 
-  createPoliceStationBodySchema, 
-  updatePoliceStationBodySchema 
-} from '../validations/police-station.validation.js';
+import { createPoliceStationBodySchema, updatePoliceStationBodySchema } from '../validations/police-station.validation.js';
+import './setup.js';
+import { dashboardScopeSchema, dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
+import { FollowUpCallsRequestSchema, TowerDumpRequestSchema, FirstLastContactRequestSchema, ConferenceCallsRequestSchema, TopContactsRequestSchema, ImeiImsiMapRequestSchema, BurstDetectionRequestSchema, RoamingPeriodsRequestSchema, CommonNumbersRequestSchema, LocationTrailRequestSchema, ActivityHeatmapRequestSchema } from '../cdr/cdr.schemas.js';
+import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
+import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
 
 export const registry = new OpenAPIRegistry();
 
-// Register Schemas
-registry.register('Case', caseSchema);
-registry.register('CreateCaseBody', createCaseBodySchema);
-registry.register('UpdateCaseBody', updateCaseBodySchema);
 
-registry.register('UploadEvidenceBody', uploadEvidenceBodySchema);
 
-registry.register('CreateInvitedUserBody', createInvitedUserBodySchema);
-
-registry.register('PoliceStation', policeStationSchema);
-registry.register('CreatePoliceStationBody', createPoliceStationBodySchema);
-registry.register('UpdatePoliceStationBody', updatePoliceStationBodySchema);
-
-// Define API Paths (we can just define a few core ones to seed the openapi.json, like Case Export as explicitly asked)
 registry.registerPath({
   method: 'post',
-  path: '/api/cases/{caseId}/export',
-  description: 'Export a case to a JSON package',
-  request: {
-    params: z.object({
-      caseId: z.string().cuid(),
-    }),
-  },
+  path: '/api/access-requests',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
   responses: {
-    201: {
-      description: 'Case export initialized.',
-      content: {
-        'application/json': {
-          schema: z.object({
-            message: z.string(),
-            data: z.object({
-              id: z.string(),
-              caseId: z.string(),
-              exportedById: z.string(),
-              createdAt: z.string()
-            }).passthrough()
-          })
-        }
-      }
-    }
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
   }
 });
 
-// Auto-appended paths for P23
+registry.registerPath({
+  method: 'get',
+  path: '/api/access-requests',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/access-requests/{id}/items/{itemId}/decide',
+  request: { params: z.object({ id: z.string(), itemId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/access-requests/{id}/withdraw',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
 
 registry.registerPath({
   method: 'get',
-  path: '/api/me/permissions',
-  responses: { 200: { description: 'Permissions', content: { 'application/json': { schema: z.any() } } } }
+  path: '/api/access-requests/grants/mine',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/access-requests/grants/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit/stats',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit/tail',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit/verify',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{id}/export',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases',
+  request: { body: { content: { 'application/json': { schema: createCaseBodySchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
   path: '/api/cases',
-  request: { query: z.object({ page: z.string().optional(), limit: z.string().optional(), q: z.string().optional(), status: z.string().optional(), classification: z.string().optional() }) },
-  responses: { 200: { description: 'Cases list', content: { 'application/json': { schema: z.any() } } } }
+  request: { query: updateCaseBodySchema },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
-  path: '/api/cases/{caseId}',
-  request: { params: z.object({ caseId: z.string() }) },
-  responses: { 200: { description: 'Case detail', content: { 'application/json': { schema: z.any() } } } }
+  path: '/api/cases/{id}',
+  request: { params: z.object({ id: z.string() }), query: updateCaseBodySchema },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/cases/{id}',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: updateCaseBodySchema } } } },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'post',
-  path: '/api/evidence',
-  request: { body: { content: { 'multipart/form-data': { schema: z.any() } } } },
-  responses: { 201: { description: 'Evidence uploaded', content: { 'application/json': { schema: z.any() } } } }
+  path: '/api/cases/{id}/archive',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/common-numbers',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: CommonNumbersRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/top-contacts',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: TopContactsRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/first-last',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: FirstLastContactRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/imei-imsi',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: ImeiImsiMapRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/tower-dump',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: TowerDumpRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/location-trail',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: LocationTrailRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/conference-calls',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: ConferenceCallsRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/follow-up-calls',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: FollowUpCallsRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/activity-heatmap',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: ActivityHeatmapRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/burst-detection',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: BurstDetectionRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/roaming-periods',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: RoamingPeriodsRequestSchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/cdr/towers/import',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/dlp/tripwires',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
-  path: '/api/evidence/{id}/timeline',
+  path: '/api/dlp/tripwires',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/dlp/tripwires/{id}',
   request: { params: z.object({ id: z.string() }) },
-  responses: { 200: { description: 'Timeline', content: { 'application/json': { schema: z.any() } } } }
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
-  path: '/api/persons',
-  request: { query: z.object({ q: z.string().optional(), page: z.string().optional() }) },
-  responses: { 200: { description: 'Persons list', content: { 'application/json': { schema: z.any() } } } }
+  path: '/api/dlp/budget',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
-  path: '/api/persons/{id}',
+  path: '/api/dlp/devices',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/dlp/devices',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/dlp/devices/{id}',
   request: { params: z.object({ id: z.string() }) },
-  responses: { 200: { description: 'Person detail', content: { 'application/json': { schema: z.any() } } } }
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/graph/case/{caseId}',
-  request: { params: z.object({ caseId: z.string() }) },
-  responses: { 200: { description: 'Graph', content: { 'application/json': { schema: z.any() } } } }
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/ledger/tx-history',
-  request: { query: z.object({ page: z.string().optional(), limit: z.string().optional() }) },
-  responses: { 200: { description: 'Tx history', content: { 'application/json': { schema: z.any() } } } }
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
   path: '/api/entity-resolution/candidates',
-  request: { query: z.object({ caseId: z.string().optional(), status: z.string().optional() }) },
-  responses: { 200: { description: 'Candidates', content: { 'application/json': { schema: z.any() } } } }
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/entity-resolution/candidates/{id}',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/entity-resolution/candidates/{id}/confirm',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/entity-resolution/candidates/{id}/reject',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/entity-resolution/candidates/bulk-reject',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/entity-resolution/merges/{id}/undo',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/erasure/request',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/erasure/{id}/approve',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/erasure/{id}/execute',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence/cases/{caseId}',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/cases/{caseId}',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}/viewer-session',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}/tile/{page}',
+  request: { params: z.object({ id: z.string(), page: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}/download-working-copy',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence/{id}/verify',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence/{id}/reprocess',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/evidence/{id}/timeline',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence/{id}/import/preview',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/evidence/{id}/import/commit',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/faces/{id}/confirm',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/faces/{id}/reject',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/faces/search',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/{caseId}/centrality',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/{caseId}/communities',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/{caseId}/link-predictions',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/{caseId}/anomalies',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/graph/{caseId}/edges',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/insider/admin/personnel-events',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/insider/acknowledge-notice',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/insider/heatmap',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/insider/alerts',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/ledger/tx-history',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/ledger/proof/{id}',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/ledger/verify-chain',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/ledger/verify-hash',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
 registry.registerPath({
   method: 'get',
   path: '/api/map/zones',
-  request: { query: z.object({ offenseType: z.string().optional(), band: z.string().optional(), windowDays: z.string().optional() }) },
-  responses: { 200: { description: 'Map zones', content: { 'application/json': { schema: z.any() } } } }
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
-registry.register('DashboardSummary', dashboardSummaryResponseSchema);
 registry.registerPath({
   method: 'get',
-  path: '/api/dashboard/summary',
-  request: { query: z.object({ scope: dashboardScopeSchema }) },
-  responses: { 200: { description: 'Dashboard summary', content: { 'application/json': { schema: dashboardSummaryResponseSchema } } } }
+  path: '/api/me/permissions',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
 
-const auditStatsSchema = z.object({
-  chainIntegrity: z.object({
-    verifiedThroughSeq: z.number(),
-    lastVerificationTime: z.string(),
-    lastExternalCheckpoint: z.string()
-  }),
-  eventsPerHour: z.array(z.object({ hour: z.string(), count: z.number() })),
-  outcomes: z.object({ allowed: z.number(), denied: z.number() }),
-  alerts: z.object({ critical: z.number(), high: z.number(), medium: z.number(), low: z.number() }),
-  counters: z.object({ tripwireHits: z.number(), breakGlass: z.number() }),
-  topAccessedCases: z.array(z.any()),
-  topActors: z.array(z.any())
-});
-
-registry.register('AuditStats', auditStatsSchema);
 registry.registerPath({
   method: 'get',
-  path: '/api/audit/stats',
-  responses: { 200: { description: 'Audit stats', content: { 'application/json': { schema: z.object({ message: z.string(), data: auditStatsSchema }) } } } }
+  path: '/api/cases/{caseId}/threads',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{caseId}/journal',
+  request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/facts',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/threads/{id}/messages',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/threads/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/facts/{id}/{action}',
+  request: { params: z.object({ id: z.string(), action: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{id}/money/trail',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{id}/money/mule-score',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{id}/money/upi-graph',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{id}/money/watch-list',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/nl-query',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/nl-query/chat',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/nl-query/chat/{threadId}/resume',
+  request: { params: z.object({ threadId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/offences',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/people/{id}',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/police-stations',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/police-stations',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/police-stations/{id}',
+  request: { params: z.object({ id: z.string() }), query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/police-stations/{id}',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/police-stations/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/me/preferences',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/api/me/preferences',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/playbooks',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/playbooks',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/semantic-search',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/unmask',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/warrants',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/warrants',
+  request: { body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/warrants/{id}/approve',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/warrants/{id}/reject',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/warrants/{id}/revoke',
+  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
 });
