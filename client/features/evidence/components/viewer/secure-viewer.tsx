@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -49,7 +50,7 @@ export function SecureViewer({
               onClick={() => setCurrentPage(i + 1)}
               className={`w-full aspect-[3/4] mb-2 border-2 rounded ${currentPage === i + 1 ? 'border-blue-500' : 'border-transparent'}`}
             >
-              <img
+              <Image unoptimized fill
                 src={`/api/evidence/${evidenceId}/tile/${i + 1}?watermark=true&thumb=true`}
                 alt={`Page ${i + 1}`}
                 className="w-full h-full object-cover"
@@ -82,7 +83,7 @@ export function SecureViewer({
             }}
           >
             {/* The tile is streamed with watermark from server */}
-            <img 
+            <Image unoptimized fill 
               src={tileUrl}
               alt={`Evidence ${evidenceId} page ${currentPage}`}
               className="max-w-none pointer-events-none"

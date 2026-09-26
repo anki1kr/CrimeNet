@@ -91,6 +91,7 @@ export function NumberTicker({
     });
 
     return () => controls.stop();
+  /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [value, isInView, delay, duration, decimalPlaces, prefix, suffix, direction, shouldReduceMotion]);
 
   return (

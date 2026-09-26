@@ -146,7 +146,7 @@ export function FirstRunTour({ isOpen: controlledIsOpen, onClose }: FirstRunTour
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, currentStep, handleDismiss]);
+  }, [isOpen, currentStep, handleDismiss, handleNext, handlePrev]);
 
   const step = TOUR_STEPS[currentStep];
   const StepIcon = step.icon;

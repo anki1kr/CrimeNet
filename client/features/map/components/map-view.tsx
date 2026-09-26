@@ -1,3 +1,4 @@
+import React from 'react';
 'use client';
 
 /**
@@ -144,9 +145,9 @@ export function MapView() {
   const jurisdictionQuery = useJurisdictionBoundaries();
   const trailsQuery = useLocationTrails([], timeRange); // caseIds populated after panel selection
 
-  const zones = zonesQuery.data ?? [];
-  const incidents = incidentsQuery.data ?? [];
-  const trails = trailsQuery.data ?? [];
+  const zones = React.useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);
+  const incidents = React.useMemo(() => incidentsQuery.data ?? [], [incidentsQuery.data]);
+  const trails = React.useMemo(() => trailsQuery.data ?? [], [trailsQuery.data]);
   const jurisdictionGeoJson = jurisdictionQuery.data ?? null;
 
   // Colour ramp computed from live data

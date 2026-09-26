@@ -139,7 +139,7 @@ export function HelpDrawer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, handleClose]);
 
   const handleRestartTour = () => {
     handleClose();

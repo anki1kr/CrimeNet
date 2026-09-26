@@ -65,7 +65,7 @@ export function UnifiedTimeline({
     enabled: Boolean(!propEvents && caseId)
   });
 
-  const rawEvents: TimelineEvent[] = propEvents || queryData || [];
+  const rawEvents = React.useMemo(() => propEvents || queryData || [], [propEvents, queryData]);
   const isLoading = propLoading || queryLoading;
 
   const [zoom, setZoom] = useState<TimelineZoomLevel>(initialZoom);

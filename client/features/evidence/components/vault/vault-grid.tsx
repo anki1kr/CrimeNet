@@ -1,3 +1,4 @@
+import Image from 'next/image';
 "use client";
 
 import React from "react";
@@ -81,7 +82,7 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
 
               <CardContent className="p-0 relative aspect-square bg-muted/20 flex items-center justify-center overflow-hidden">
                 {/* secure tile proxy */}
-                <img 
+                <Image unoptimized fill 
                   src={`/api/evidence/${item.id}/tile/1`} 
                   alt={item.title}
                   className={`w-full h-full object-cover transition-transform duration-300 ${item.quarantine ? "grayscale blur-[2px]" : "hover:scale-105"}`}

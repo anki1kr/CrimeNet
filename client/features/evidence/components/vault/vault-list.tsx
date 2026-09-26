@@ -1,3 +1,4 @@
+import Image from 'next/image';
 "use client";
 
 import React, { useMemo } from "react";
@@ -62,7 +63,7 @@ export const VaultList: React.FC<VaultListProps> = ({
         return (
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded overflow-hidden bg-muted flex-shrink-0 relative">
-              <img 
+              <Image unoptimized fill 
                 src={`/api/evidence/${item.id}/tile/1`} 
                 alt="" 
                 className={`w-full h-full object-cover ${item.quarantine ? 'grayscale blur-[1px]' : ''}`} 
