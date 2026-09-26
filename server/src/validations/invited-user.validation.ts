@@ -13,7 +13,7 @@ export const createInvitedUserBodySchema = z.object({
    * Required when role is INSPECTOR or SUPERVISOR (station-scoped).
    * Optional for ANALYST, FORENSIC_EXPERT, ADMIN, AUDIT_LOGGER.
    */
-  policeStationId: z.string().cuid('policeStationId must be a valid CUID').optional(),
+  policeStationId: z.string().cuid('policeStationId must be a valid CUID').nullish(),
 }).superRefine((data, ctx) => {
   if ((data.role === 'INSPECTOR' || data.role === 'SUPERVISOR') && !data.policeStationId) {
     ctx.addIssue({
