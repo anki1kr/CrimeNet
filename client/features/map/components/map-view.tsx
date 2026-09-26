@@ -28,6 +28,7 @@ import { getMapStyle } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
 import { useMapZones, useMapIncidents, useJurisdictionBoundaries, useLocationTrails } from '../hooks/use-map-data';
 import { useMapLayers } from '../hooks/use-map-layers';
+import { cn } from '@/lib/utils';
 import type { LayerVisibility, LayerOpacity } from '../hooks/use-map-layers';
 import type { MapTheme } from '../lib/map-config';
 import { MapSrTableAlternative } from '@/features/core/components/sr-table-alternative';
@@ -377,7 +378,12 @@ export function MapView() {
       </div>
 
       {/* Map Toolbar (top-right) */}
-      <div className="absolute right-0 top-0 z-10 m-2">
+      <div 
+        className={cn(
+          "absolute top-0 z-10 m-2 transition-all duration-300 ease-in-out",
+          panelOpen ? "right-[360px]" : "right-0"
+        )}
+      >
         <MapToolbar
           drawMode={drawMode}
           onDrawModeChange={setDrawMode}
