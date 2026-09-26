@@ -33,13 +33,12 @@ import {
 } from './features/auth/lib/auth-routes';
 
 // Better Auth session cookie names (presence-only check — validity is server-side).
+const cookiePrefix = process.env.BETTER_AUTH_COOKIE_PREFIX || 'crimenet';
 const SESSION_COOKIE_NAMES = [
-  'crimenet_session_token',
-  'crimenet.session_token',
-  '__Secure-crimenet_session_token',
-  '__Secure-crimenet.session_token',
-  'better-auth.session_token',
-  '__Secure-better-auth.session_token',
+  `${cookiePrefix}_session_token`,
+  `${cookiePrefix}.session_token`,
+  `__Secure-${cookiePrefix}_session_token`,
+  `__Secure-${cookiePrefix}.session_token`,
 ];
 
 function hasSessionCookie(request: NextRequest): boolean {

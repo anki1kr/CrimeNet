@@ -84,6 +84,11 @@ export async function inviteOnlyCreateBefore(
     throw AppError.forbidden(403, 'Your invite is no longer valid or has already been used.');
   }
 
+  // Set mid-creation flag for the session hook in the same context
+  if (_context) {
+    (_context as any).__isMidCreation = true;
+  }
+
   // Return the mutated user data — Better Auth's hook contract requires
   // wrapping it in `{ data: ... }` (see init-options type definition).
   // role and policeStationId land on the user row via additionalFields.
@@ -107,9 +112,12 @@ export async function syncUserOnSessionCreate(
     select: { id: true, email: true, banned: true },
   });
 
-  // If user is not found, they are currently being created in the same transaction.
-  // Their role is fresh, they aren't banned, so we can safely allow the session.
-  if (!user) return { data: session };
+  if (!user) {
+    if (_context && (_context as any).__isMidCreation) {
+      return { data: session };
+    }
+    throw AppError.forbidden(403, 'User record not found and not in creation context');
+  }
   if (user.banned) throw AppError.forbidden(403, 'Your account is banned');
 
   // Verify authoritative invite

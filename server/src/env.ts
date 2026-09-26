@@ -36,6 +36,7 @@ export const envSchema = z.object({
   // ── Better Auth ─────────────────────────────────────────────────────────────
   BETTER_AUTH_SECRET: z.string().min(16, 'BETTER_AUTH_SECRET must be at least 16 characters'),
   BETTER_AUTH_URL: z.string().url('BETTER_AUTH_URL must be a valid URL'),
+  BETTER_AUTH_COOKIE_PREFIX: z.string().optional().default('crimenet'),
   AUTH_PROVIDERS: z.string().default('google'),
   REQUIRE_MFA: stringbool().default(true),
   SESSION_MAX_HOURS: z.coerce.number().default(12),

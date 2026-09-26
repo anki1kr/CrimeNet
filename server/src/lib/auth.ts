@@ -149,7 +149,7 @@ export const auth = betterAuth({
   },
 
   advanced: {
-    cookiePrefix: "crimenet",
+    cookiePrefix: env.BETTER_AUTH_COOKIE_PREFIX || "crimenet",
     defaultCookieAttributes: {
       secure: true,
       httpOnly: true,
