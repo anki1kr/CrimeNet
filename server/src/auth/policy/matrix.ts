@@ -73,8 +73,6 @@ export const POLICY_MATRIX: PolicyMatrix = {
     person:   { read: { scope: 'assignment' } },
   },
 
-  // ADMIN: user/station/system management ONLY.
-  // Case content access requires ADMIN_CASE_ACCESS=true env flag.
   ADMIN: {
     user:          { invite: { scope: 'all' }, revoke: { scope: 'all' }, changeRole: { scope: 'all' } },
     station:       { manage: { scope: 'all' } },
@@ -83,6 +81,13 @@ export const POLICY_MATRIX: PolicyMatrix = {
     auditLog:      { read: { scope: 'all' } },
     userManagement:{ read: { scope: 'all' }, write: { scope: 'all' } },
     policeStation: { manage: { scope: 'all' } },
+    // Temporarily added for demo so Admin sees everything:
+    case:          { read: { scope: 'all' }, create: { scope: 'all' }, update: { scope: 'all' } },
+    graph:         { read: { scope: 'all' } },
+    map:           { read: { scope: 'all' } },
+    person:        { read: { scope: 'all' } },
+    evidence:      { read: { scope: 'all' }, upload: { scope: 'all' } },
+    accessRequest: { read: { scope: 'all' }, approve: { scope: 'all' } },
   },
 
   // AUDIT_LOGGER: audit log, security alerts, and tripwire management ONLY.

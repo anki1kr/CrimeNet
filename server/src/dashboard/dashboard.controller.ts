@@ -9,7 +9,7 @@ import { AuditAction, ActorType, Outcome } from '../generated/prisma/client.js';
 export const getDashboardSummary = asyncHandler(async (req: Request, res: Response) => {
   const scope = dashboardScopeSchema.parse(req.query.scope);
   const userId = req.session!.user.id as string;
-  const role = req.session!.user.role as string;
+  const role = (req.session!.user.role as string) || 'INSPECTOR';
 
   const summary = await DashboardService.getSummary(userId, role, scope as 'me' | 'station' | 'org');
 
