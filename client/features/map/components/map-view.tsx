@@ -1,5 +1,6 @@
+"use client";
+
 import React from 'react';
-'use client';
 
 /**
  * CrimeNet Command Map — MapLibre GL + deck.gl MapboxOverlay

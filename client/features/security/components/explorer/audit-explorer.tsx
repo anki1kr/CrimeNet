@@ -1,5 +1,6 @@
-import { apiClient } from '@/lib/api/client';
 "use client";
+
+import { apiClient } from '@/lib/api/client';
 
 import React, { useState, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';

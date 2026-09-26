@@ -1,5 +1,6 @@
+"use client";
+
 import { apiClient } from '@/lib/api/client';
-'use client';
 
 import { useQuery } from '@tanstack/react-query';
 import { VaultOrchestrator } from '@/features/evidence/components/vault/vault-orchestrator';
