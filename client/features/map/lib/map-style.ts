@@ -78,10 +78,12 @@ export function getMapStyle(
     ? tilesUrl
     : `pmtiles://${tilesUrl}`;
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
   return {
     version: 8,
-    glyphs: '/tiles/fonts/{fontstack}/{range}.pbf',
-    sprite: '/tiles/sprites/sprites',
+    glyphs: `${origin}/tiles/fonts/{fontstack}/{range}.pbf`,
+    sprite: `${origin}/tiles/sprites/sprites`,
     sources: {
       basemap: {
         type: 'vector',

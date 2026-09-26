@@ -6,6 +6,7 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 const apiUrl = process.env.BACKEND_URL;
 
 const nextConfig: NextConfig = {
+    transpilePackages: ['maplibre-gl'],
     async rewrites() {
         return [
             {
