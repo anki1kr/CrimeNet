@@ -1,3 +1,4 @@
+import { apiClient } from '@/lib/api/client';
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
@@ -8,9 +9,7 @@ export function EvidenceTab({ caseId }: { caseId: string }) {
   const { data: evidenceList, isLoading, isError, refetch } = useQuery({
     queryKey: ['evidence', caseId],
     queryFn: async () => {
-      const res = await fetch(`/api/evidence/cases/${caseId}`);
-      if (!res.ok) throw new Error('Failed to fetch evidence');
-      return res.json();
+      const res = await apiClient.GET('/api/evidence/cases/{caseId}', { params: { path: { caseId } } }); if (res.error) throw res.error; return res.data?.data || [];
     }
   });
 

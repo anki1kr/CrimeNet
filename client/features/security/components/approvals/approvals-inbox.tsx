@@ -1,3 +1,4 @@
+import { apiClient } from '@/lib/api/client';
 "use client";
 
 import React, { useState, useMemo } from 'react';
@@ -22,12 +23,7 @@ import type {
   BreakGlassReviewData,
   AccessItemStatus,
 } from './types';
-import {
-  mockAccessRequests,
-  mockExpiringGrants,
-  mockBreakGlassReviews,
-  mockQualityMetrics,
-} from './mock-data';
+
 import { ApproverQualityPanel } from './approver-quality-panel';
 import { RequestCard } from './request-card';
 import { RequestDetailDialog } from './request-detail-dialog';
@@ -43,51 +39,51 @@ export function ApprovalsInbox() {
   const [bannerFeedback, setBannerFeedback] = useState<string | null>(null);
 
   // 1. Pending Access Requests Query
-  const { data: requests = mockAccessRequests } = useQuery<AccessRequestData[]>({
+  const { data: requests = [] } = useQuery<AccessRequestData[]>({
     queryKey: ['access-requests-inbox'],
     queryFn: async () => {
       try {
-        const res = await fetch('/api/access-requests?box=inbox');
-        if (!res.ok) return mockAccessRequests;
-        const json = await res.json();
-        return json?.data?.requests || mockAccessRequests;
+        const res = await apiClient.GET('/api/access-requests', { params: { query: { box: 'inbox' } } as any });
+        if (res.error) return [];
+        const json = res.data;
+        return json?.data?.requests || [];
       } catch {
-        return mockAccessRequests;
+        return [];
       }
     },
-    initialData: mockAccessRequests,
+    initialData: [],
   });
 
   // 2. Expiring Grants Query
-  const { data: grants = mockExpiringGrants } = useQuery<ExpiringGrantData[]>({
+  const { data: grants = [] } = useQuery<ExpiringGrantData[]>({
     queryKey: ['access-grants-active'],
     queryFn: async () => {
       try {
-        const res = await fetch('/api/access-requests/grants/mine');
-        if (!res.ok) return mockExpiringGrants;
-        const json = await res.json();
-        return json?.data?.grants || mockExpiringGrants;
+        const res = await apiClient.GET('/api/access-requests/grants/mine' as any);
+        if (res.error) return [];
+        const json = res.data;
+        return json?.data?.grants || [];
       } catch {
-        return mockExpiringGrants;
+        return [];
       }
     },
-    initialData: mockExpiringGrants,
+    initialData: [],
   });
 
   // 3. Break-Glass Emergency Reviews Query
-  const { data: breakGlassReviews = mockBreakGlassReviews } = useQuery<BreakGlassReviewData[]>({
+  const { data: breakGlassReviews = [] } = useQuery<BreakGlassReviewData[]>({
     queryKey: ['break-glass-reviews'],
     queryFn: async () => {
       try {
-        const res = await fetch('/api/access/break-glass');
-        if (!res.ok) return mockBreakGlassReviews;
-        const json = await res.json();
-        return json?.data?.reviews || mockBreakGlassReviews;
+        const res = await apiClient.GET('/api/access/break-glass' as any);
+        if (res.error) return [];
+        const json = res.data;
+        return json?.data?.reviews || [];
       } catch {
-        return mockBreakGlassReviews;
+        return [];
       }
     },
-    initialData: mockBreakGlassReviews,
+    initialData: [],
   });
 
   const showNotification = (msg: string) => {
@@ -244,7 +240,7 @@ export function ApprovalsInbox() {
   return (
     <div className="space-y-6 w-full">
       {/* Approver Quality Panel for Self-Review */}
-      <ApproverQualityPanel metrics={mockQualityMetrics} />
+      <ApproverQualityPanel metrics={{ averageLatencyHours: 0, approvalRate: 0, overrideRate: 0, rank: "Unknown" }} />
 
       {/* Dynamic Notification Banner */}
       {bannerFeedback && (

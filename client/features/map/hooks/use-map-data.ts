@@ -57,7 +57,7 @@ export function useMapZones(filters?: {
             jurisdiction: filters?.jurisdictionId,
           },
         },
-      }) as any;
+      });
       if (res.error) throw res.error;
       const data = res.data?.data ?? res.data ?? [];
       return data as CrimeZoneScore[];
@@ -73,7 +73,7 @@ export function useMapIncidents(
   return useQuery({
     queryKey: ['map-incidents', timeRange.from.toISOString(), timeRange.to.toISOString(), filters],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/map/incidents' as any, {
+      const res = await apiClient.GET('/api/map/incidents' as never, {
         params: {
           query: {
             from: timeRange.from.toISOString(),
@@ -82,7 +82,7 @@ export function useMapIncidents(
             jurisdictionId: filters?.jurisdictionId,
           },
         },
-      }) as any;
+      });
       if (res.error) throw res.error;
       const data = res.data?.data ?? res.data ?? [];
       return data as MapIncident[];
@@ -95,7 +95,7 @@ export function useJurisdictionBoundaries() {
   return useQuery({
     queryKey: ['map-jurisdictions'],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/map/jurisdictions' as any) as any;
+      const res = await apiClient.GET('/api/map/jurisdictions' as never);
       if (res.error) throw res.error;
       return res.data?.data ?? res.data ?? { type: 'FeatureCollection', features: [] };
     },
@@ -110,9 +110,9 @@ export function useLocationTrails(
   return useQuery({
     queryKey: ['map-trails', caseIds, timeRange.from.toISOString()],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/map/trails' as any, {
+      const res = await apiClient.GET('/api/map/trails' as never, {
         params: { query: { caseIds: caseIds.join(','), from: timeRange.from.toISOString(), to: timeRange.to.toISOString() } },
-      }) as any;
+      });
       if (res.error) throw res.error;
       return (res.data?.data ?? res.data ?? []) as LocationTrail[];
     },
@@ -125,9 +125,9 @@ export function useMapGeocode(query: string) {
   return useQuery({
     queryKey: ['map-geocode', query],
     queryFn: async () => {
-      const res = await apiClient.GET('/api/map/geocode' as any, {
+      const res = await apiClient.GET('/api/map/geocode' as never, {
         params: { query: { q: query } },
-      }) as any;
+      });
       if (res.error) throw res.error;
       return (res.data?.data ?? res.data ?? []) as MapGeocodeSuggestion[];
     },

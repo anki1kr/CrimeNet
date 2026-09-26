@@ -1,3 +1,4 @@
+import { apiClient } from '@/lib/api/client';
 "use client";
 
 import React, { useState, useMemo, useRef } from 'react';
@@ -16,7 +17,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useAuditTail } from '@/features/security/api/use-audit-tail';
 import type { AuditLogEntry, AuditFilterState } from './types';
-import { MOCK_AUDIT_LOGS } from './mock-data';
+
 import { AuditFilterBar } from './audit-filter-bar';
 import { AuditDetailDrawer } from './audit-detail-drawer';
 import { AuditTableRow } from './audit-table-row';
@@ -68,9 +69,7 @@ export function AuditExplorer() {
         if (filters.action) params.append('action', filters.action);
         if (filters.actor) params.append('userId', filters.actor);
         
-        const res = await fetch(`/api/audit?${params.toString()}`);
-        if (res.ok) {
-          const json = await res.json();
+        const res = await apiClient.GET('/api/audit', { params: { query: Object.fromEntries(params.entries()) as any } }); if (!res.error) { const json = res.data;
           if (json?.data?.data && Array.isArray(json.data.data) && json.data.data.length > 0) {
             return json.data.data as AuditLogEntry[];
           }
@@ -78,14 +77,14 @@ export function AuditExplorer() {
       } catch (err) {
         console.warn('API /api/audit unavailable, falling back to verified offline logs', err);
       }
-      return MOCK_AUDIT_LOGS;
+      return [];
     },
     staleTime: 15000,
   });
 
   // Combine server logs + live tail streaming logs
   const combinedLogs = useMemo(() => {
-    const base = serverData && serverData.length > 0 ? serverData : MOCK_AUDIT_LOGS;
+    const base = serverData && serverData.length > 0 ? serverData : [];
     if (!liveTailLogs || liveTailLogs.length === 0) return base;
 
     const seen = new Set<string>();

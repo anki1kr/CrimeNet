@@ -2,7 +2,7 @@ import React from 'react';
 import { FileCheck2, Layers, Archive, Scale } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { AnchoredObject } from './types';
-import { MOCK_ANCHORED_OBJECTS } from './mock-ledger-data';
+
 
 export function formatIST(isoDateString?: string): string {
   if (!isoDateString) return '—';
@@ -72,7 +72,7 @@ export function normalizeTransactions(rawData: any): AnchoredObject[] {
   }
 
   if (apiTxs.length === 0) {
-    return MOCK_ANCHORED_OBJECTS;
+    return [];
   }
 
   const normalizedApiTxs: AnchoredObject[] = apiTxs.map((tx: any, idx: number) => {

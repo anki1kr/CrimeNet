@@ -44,9 +44,9 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
   const { data: fetchedData, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["cases"],
     queryFn: async () => {
-      const res = (await apiClient.GET("/api/cases")) as any;
+      const res = await apiClient.GET("/api/cases", { params: { query: {} } });
       if (res.error) throw res.error;
-      return res.data;
+      return res.data?.data || [];
     },
     enabled: !initialCases,
   });
@@ -134,7 +134,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ caseId, status }: { caseId: string; status: string }) => {
-      const res = (await apiClient.PATCH(`/api/cases/${caseId}` as any, { body: { status } })) as any;
+      const res = await apiClient.PATCH('/api/cases/{caseId}', { params: { path: { caseId } }, body: { status } });
       if (res.error) throw res.error;
       return res.data;
     },
