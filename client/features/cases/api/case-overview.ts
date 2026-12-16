@@ -58,6 +58,8 @@ export interface CasePerson {
   aliases: string[];
   roles: string[];
   protected: boolean;
+  /** Not sent by the overview endpoint yet; shown as soon as it is. */
+  identitySource?: string | null;
 }
 
 export interface CasePhone {

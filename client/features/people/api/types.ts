@@ -12,6 +12,8 @@ export interface PersonSummary {
   isProtected: boolean;
   isRedacted: boolean;
   caseCount: number;
+  /** Not sent by the list endpoint yet; shown as soon as it is. */
+  identitySource?: string | null;
 }
 
 export interface PeoplePage {
@@ -68,7 +70,7 @@ export interface PersonAssetSet {
 export interface Relationship {
   id: string;
   kind: 'FAMILY' | 'ASSOCIATE' | 'KNOWN_CRIMINAL_LINK' | 'CO_OCCURRENCE';
-  person: { id: string; fullName: string | null; isRedacted: boolean };
+  person: { id: string; fullName: string | null; isRedacted: boolean; identitySource?: string | null };
   caseId: string | null;
   occurredAt: string | null;
   reliability: string;

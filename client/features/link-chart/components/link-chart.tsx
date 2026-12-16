@@ -6,6 +6,7 @@ import { useCaseGraph } from '@/features/graph/api/use-case-graph';
 import { GraphAnalytics } from '@/features/graph/components/analytics/graph-analytics';
 import { FileSheet } from '@/features/evidence/components/detail/file-sheet';
 import { useChart } from '../api/use-chart';
+import { findingsFor } from '../findings';
 import { layout, type LayoutMode, type Positions } from '../layout';
 import { EVERYTHING, shortestPath, timeSpan, visibleChart, type Path, type ViewOptions } from '../model';
 import type { CaseChartData, ChartLink } from '../types';
@@ -72,6 +73,14 @@ export function LinkChart({ caseId }: { caseId: string }) {
         () => (path && path !== 'none' ? { nodes: new Set(path.nodes), links: new Set(path.links) } : null),
         [path],
     );
+
+    const findings = chart.data
+        ? findingsFor(
+            { node: all.nodes.find((n) => n.id === pickedNode), link: all.links.find((l) => l.id === pickedLink) },
+            { ...chart.data, links: all.links },
+            analysis,
+        )
+        : [];
 
     const pickNode = (id: string) => {
         if (pathFrom && !pathTo && id !== pathFrom) return setPathTo(id);
@@ -161,6 +170,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
                     onShowAll={() => setOptions({ ...options, around: null })}
                     onPathFrom={startPath}
                     onOpenFile={setFile}
+                    findings={findings}
                 >
                     <GraphAnalytics graph={analysis} />
                 </ChartInspector>

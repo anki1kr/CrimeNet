@@ -1,0 +1,78 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CaseGraph } from '@/features/graph/api/use-case-graph';
+import { ChartInspector, type InspectorProps } from '@/features/link-chart/components/chart-inspector';
+import { findingsFor } from '@/features/link-chart/findings';
+import type { CaseChartData, ChartLink, ChartNode } from '@/features/link-chart/types';
+
+const node = (id: string, label: string, kind: ChartNode['kind'] = 'person'): ChartNode => ({ id, label, kind, detail: null, protected: false });
+const tie = (source: string, target: string, file: string): ChartLink => ({
+  id: `seen-with:${source}>${target}`, source, target, kind: 'seen-with', note: null, confirmed: true, evidenceIds: [file], events: [],
+});
+const guess: ChartLink = { id: 'predicted:a>b', source: 'a', target: 'b', kind: 'predicted', note: null, confirmed: false, evidenceIds: [], events: [] };
+const transfer: ChartLink = {
+  id: 'money:x>y', source: 'x', target: 'y', kind: 'money', note: null, confirmed: true, evidenceIds: ['f3', 'f4'],
+  events: [
+    { at: '2026-01-05T00:00:00.000Z', evidenceId: 'f3', amount: 900000 },
+    { at: '2026-01-06T00:00:00.000Z', evidenceId: 'f4', amount: 100 },
+  ],
+};
+
+const chart: CaseChartData = {
+  nodes: [node('a', 'Asha'), node('b', 'Bilal'), node('c', 'Charu'), node('x', '1111', 'account'), node('y', '2222', 'account')],
+  links: [tie('a', 'c', 'f1'), tie('b', 'c', 'f2'), guess, transfer],
+  evidence: ['f1', 'f2', 'f3', 'f4'].map((id) => ({ id, fileName: `${id}.pdf`, uploadedAt: '2026-01-07T00:00:00Z' })),
+  truncated: false,
+  undrawable: 0,
+};
+
+const ready = <T,>(data: T) => ({ status: 'ready' as const, data, retry: vi.fn() });
+const graph: CaseGraph = {
+  edges: ready({ edges: [] }),
+  centrality: ready([{ data: { personId: 'c', fullName: 'Charu', score: 0.42, algorithm: 'pagerank', degreeScore: 2, betweennessScore: 1 }, explanation: 'PageRank of 0.420.' }]),
+  communities: ready([]),
+  predictions: ready([{ data: { node1Id: 'a', node1Name: 'Asha', node2Id: 'b', node2Name: 'Bilal', commonNeighbors: 1, jaccardScore: 1, adamicAdarScore: 1.44 }, explanation: 'One shared connection.' }]),
+  anomalies: ready({
+    transactionAnomalies: [{ data: { transactionId: 't1', fromAccountId: 'x', toAccountId: 'y', amount: 900000, occurredAt: '2026-01-05T00:00:00.000Z', zScore: 4.2, isIqrOutlier: true, method: 'both' }, explanation: 'Far above the rest.' }],
+  }),
+};
+
+const base: InspectorProps = {
+  view: { nodes: chart.nodes, links: chart.links }, evidence: chart.evidence, pickedNode: null, pickedLink: null,
+  focused: false, pathFrom: null, path: null, onPickNode: vi.fn(), onPickLink: vi.fn(), onFocus: vi.fn(),
+  onShowAll: vi.fn(), onPathFrom: vi.fn(), onOpenFile: vi.fn(),
+};
+const why = () => screen.getByRole('region', { name: 'Why is this flagged?' });
+
+afterEach(cleanup);
+
+describe('why is this flagged', () => {
+  it('gives a suggested line its method, scores and the files behind the shared ties', () => {
+    render(<ChartInspector {...base} pickedLink={guess.id} findings={findingsFor({ link: guess }, chart, graph)} />);
+    expect(why()).toHaveTextContent('Shared connections (Jaccard and Adamic-Adar)');
+    expect(why()).toHaveTextContent('1.44');
+    expect(why()).toHaveTextContent('Charu');
+    fireEvent.click(within(why()).getByRole('button', { name: 'f2.pdf' }));
+    expect(base.onOpenFile).toHaveBeenCalledWith(chart.evidence[1]);
+    expect(within(why()).getByRole('button', { name: 'f1.pdf' })).toBeInTheDocument();
+  });
+
+  it('gives an unusual transfer only the file that recorded it', () => {
+    render(<ChartInspector {...base} pickedLink={transfer.id} findings={findingsFor({ link: transfer }, chart, graph)} />);
+    expect(why()).toHaveTextContent('Z-score and interquartile range');
+    expect(why()).toHaveTextContent('4.20');
+    expect(within(why()).getByRole('button', { name: 'f3.pdf' })).toBeInTheDocument();
+    expect(within(why()).queryByRole('button', { name: 'f4.pdf' })).not.toBeInTheDocument();
+  });
+
+  it('explains a score on a person', () => {
+    render(<ChartInspector {...base} pickedNode="c" findings={findingsFor({ node: chart.nodes[2] }, chart, graph)} />);
+    expect(why()).toHaveTextContent('PageRank');
+    expect(why()).toHaveTextContent('0.420');
+  });
+
+  it('is absent where the analysis said nothing', () => {
+    render(<ChartInspector {...base} pickedNode="a" findings={findingsFor({ node: chart.nodes[0] }, chart, graph)} />);
+    expect(screen.queryByRole('region', { name: 'Why is this flagged?' })).not.toBeInTheDocument();
+  });
+});

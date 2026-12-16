@@ -1,5 +1,8 @@
 'use client';
 
+import { ExplainabilityPanel } from '@/components/graph/explainability-panel';
+import { InferredMark } from '@/features/people/components/inferred-mark';
+import type { ChartFinding } from '../findings';
 import { linkLabel, rupees, type ChartView, type Path } from '../model';
 import { LINK_KINDS, NODE_KINDS, type CaseChartData, type ChartLink } from '../types';
 
@@ -21,6 +24,8 @@ export interface InspectorProps {
     onShowAll: () => void;
     onPathFrom: (id: string | null) => void;
     onOpenFile: (file: CaseChartData['evidence'][number]) => void;
+    /** What the analysis says about the picked box or line. */
+    findings?: ChartFinding[];
     /** Shown while nothing is picked. */
     children?: React.ReactNode;
 }
@@ -48,6 +53,7 @@ function Records({ link }: { link: ChartLink }) {
 
 export function ChartInspector(props: InspectorProps) {
     const { view, evidence, pickedNode, pickedLink, focused, pathFrom, path } = props;
+    const why = <ExplainabilityPanel findings={props.findings ?? []} onOpenFile={props.onOpenFile} />;
     const name = (id: string) => view.nodes.find((n) => n.id === id)?.label ?? 'Not shown';
     const node = view.nodes.find((n) => n.id === pickedNode);
     const link = view.links.find((l) => l.id === pickedLink);
@@ -113,6 +119,7 @@ export function ChartInspector(props: InspectorProps) {
                         <Records link={link} />
                     </>
                 )}
+                {why}
             </div>
         );
     }
@@ -126,6 +133,7 @@ export function ChartInspector(props: InspectorProps) {
                     <p className="text-xs text-muted-foreground">{NODE_KINDS[node.kind]}</p>
                     <h2 className="text-base font-semibold break-all">{node.label}</h2>
                     {node.detail && <p className="text-sm text-muted-foreground">{node.detail}</p>}
+                    <InferredMark source={node.identitySource} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" className={button} onClick={() => props.onFocus(node.id)}>
@@ -135,6 +143,7 @@ export function ChartInspector(props: InspectorProps) {
                     <button type="button" className={button} onClick={() => props.onPathFrom(node.id)}>Find a path from here</button>
                     {file && <button type="button" className={button} onClick={() => props.onOpenFile(file)}>Open the file</button>}
                 </div>
+                {why}
                 <section className="space-y-1">
                     <h3 className="text-sm font-semibold">Lines ({touching.length})</h3>
                     <ul className="space-y-1">

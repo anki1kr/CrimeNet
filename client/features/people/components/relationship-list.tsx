@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
 import type { Relationship } from '../api/types';
+import { unidentified } from '../lib/identity';
+import { InferredMark } from './inferred-mark';
 
 const KIND_LABELS: Record<Relationship['kind'], string> = {
   FAMILY: 'Family',
@@ -22,8 +24,9 @@ export function RelationshipList({ relationships }: { relationships: Relationshi
         <li key={`${row.kind}-${row.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
           <div>
             <Link href={`/people/${row.person.id}`} className="font-semibold text-primary hover:underline">
-              {row.person.isRedacted ? 'Name withheld' : (row.person.fullName ?? 'Name not recorded')}
-            </Link>
+              {row.person.isRedacted ? 'Name withheld' : (row.person.fullName ?? unidentified(row.person.id))}
+            </Link>{' '}
+            <InferredMark source={row.person.identitySource} />
             <p className="text-xs text-foreground/60">
               {KIND_LABELS[row.kind]}
               {row.occurredAt ? ` · ${row.occurredAt.slice(0, 10)}` : ''}

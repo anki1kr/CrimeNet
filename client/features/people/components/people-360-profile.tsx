@@ -6,6 +6,8 @@ import { ChevronLeft, ShieldAlert } from 'lucide-react';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
 import { usePersonProfile } from '../api/use-people';
+import { IDENTITY_SOURCES, unidentified } from '../lib/identity';
+import { InferredMark } from './inferred-mark';
 import type { PersonProfile } from '../api/types';
 import { PersonAssets } from './person-assets';
 import { RelationshipList } from './relationship-list';
@@ -91,9 +93,12 @@ export function People360Profile({ personId, className = '' }: People360ProfileP
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-foreground">
-            {person.isRedacted ? 'Name withheld' : (person.fullName ?? 'Name not recorded')}
-          </h2>
+          <div className="space-y-1">
+            <h2 className="text-2xl font-bold text-foreground">
+              {person.isRedacted ? 'Name withheld' : (person.fullName ?? unidentified(person.id))}
+            </h2>
+            <InferredMark source={person.identitySource} />
+          </div>
           <StatusPill status={person.status === 'IDENTIFIED' ? 'success' : 'warning'} label={person.status} />
         </div>
         <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -101,7 +106,7 @@ export function People360Profile({ personId, className = '' }: People360ProfileP
             ['Aliases', person.isRedacted ? 'Withheld' : person.aliases.join(', ') || 'None recorded'],
             ['Date of birth', person.isRedacted ? 'Withheld' : (person.dateOfBirth?.slice(0, 10) ?? 'Not recorded')],
             ['Gender', person.gender ?? 'Not recorded'],
-            ['Identity source', person.identitySource?.replaceAll('_', ' ') ?? 'Not recorded'],
+            ['Identity source', person.identitySource ? (IDENTITY_SOURCES[person.identitySource] ?? person.identitySource) : 'Not recorded'],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-foreground/50">{label}</dt>

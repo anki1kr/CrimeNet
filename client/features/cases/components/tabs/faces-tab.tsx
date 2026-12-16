@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isInferred, unidentified } from '@/features/people/lib/identity';
 import { confirmFace, facesKey, fetchFaces, rejectFace } from '../../api/case-faces';
 import { useCaseOverview } from '../../api/case-overview';
 import { ErrorState, LoadingState, Note } from '../states';
@@ -37,7 +38,12 @@ export function FacesTab({ caseId }: { caseId: string }) {
 
   const people: PersonChoice[] = (overview.data?.people?.items ?? []).flatMap((person) =>
     person.personId
-      ? [{ id: person.personId, label: person.protected ? 'Protected identity (withheld)' : (person.name ?? 'Name not recorded') }]
+      ? [{
+          id: person.personId,
+          label: person.protected
+            ? 'Protected identity (withheld)'
+            : `${person.name ?? unidentified(person.personId)}${isInferred(person.identitySource) ? ' (inferred from a FIR)' : ''}`,
+        }]
       : [],
   );
 

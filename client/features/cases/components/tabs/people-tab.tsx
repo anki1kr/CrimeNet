@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { InferredMark } from '@/features/people/components/inferred-mark';
+import { unidentified } from '@/features/people/lib/identity';
 import { useCaseOverview } from '../../api/case-overview';
 import { humanise } from '../../lib/format';
 import { ErrorState, LoadingState, Note } from '../states';
@@ -21,8 +23,9 @@ export function PeopleTab({ caseId }: { caseId: string }) {
         <li key={person.key} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
           <div>
             <p className="font-medium">
-              {person.protected ? 'Protected identity (withheld)' : (person.name ?? 'Name not recorded')}
+              {person.protected ? 'Protected identity (withheld)' : (person.name ?? unidentified(person.personId ?? person.key))}
             </p>
+            <InferredMark source={person.identitySource} />
             <p className="text-xs text-muted-foreground">
               {person.roles.map(humanise).join(', ')}
               {person.aliases.length > 0 ? `, aka ${person.aliases.join(', ')}` : ''}

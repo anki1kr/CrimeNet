@@ -7,6 +7,8 @@ import { PageFrame } from '@/components/app-shell/page-frame';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
 import { usePeople, type PeopleQuery } from '../api/use-people';
+import { unidentified } from '../lib/identity';
+import { InferredMark } from './inferred-mark';
 import { ErrorState, LoadingState } from './request-state';
 
 export function PeopleIndex() {
@@ -77,8 +79,9 @@ export function PeopleIndex() {
               <li key={person.id} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
                 <div className="min-w-0">
                   <h2 className="font-semibold text-foreground">
-                    {person.isRedacted ? 'Name withheld' : (person.fullName ?? 'Name not recorded')}
+                    {person.isRedacted ? 'Name withheld' : (person.fullName ?? unidentified(person.id))}
                   </h2>
+                  <InferredMark source={person.identitySource} />
                   <p className="text-xs text-muted-foreground">
                     In {person.caseCount} of your cases
                     {!person.isRedacted && person.aliases.length > 0 ? `. Also known as ${person.aliases.join(', ')}` : ''}

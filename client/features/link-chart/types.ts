@@ -8,6 +8,8 @@ export interface ChartNode {
     label: string;
     detail: string | null;
     protected: boolean;
+    /** People only. Not sent by the chart endpoint yet; drawn as inferred as soon as it is. */
+    identitySource?: string | null;
 }
 
 export interface ChartEvent {

@@ -4,7 +4,8 @@ import { unwrap, type ApiResult } from '@/lib/api/unwrap';
 
 export interface FaceSuggestion {
   personId: string;
-  fullName: string;
+  /** Null for a person nobody has named yet. */
+  fullName: string | null;
   similarity: number;
   inThisCase: boolean;
 }

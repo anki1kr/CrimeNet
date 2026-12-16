@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { Car, CreditCard, Layers, Phone, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { InferredMark } from '@/features/people/components/inferred-mark';
+import { unidentified } from '@/features/people/lib/identity';
 import type { CaseAccount, CasePerson, CasePhone, CaseVehicle, Listed } from '../../api/case-overview';
 import { humanise } from '../../lib/format';
 import { Note, Panel } from '../states';
@@ -71,8 +73,9 @@ export function EntitiesStrip({ people, phones, accounts, vehicles }: EntitiesSt
           render={(p) => (
             <>
               <p className="font-semibold text-sm text-foreground">
-                {p.protected ? WITHHELD : (p.name ?? 'Name not recorded')}
+                {p.protected ? WITHHELD : (p.name ?? unidentified(p.personId ?? p.key))}
               </p>
+              <InferredMark source={p.identitySource} />
               {p.aliases.length > 0 && <p className="text-muted-foreground">aka {p.aliases.join(', ')}</p>}
               <div className="flex flex-wrap items-center gap-1.5">
                 {p.roles.map((role) => (

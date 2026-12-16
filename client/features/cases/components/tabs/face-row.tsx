@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { unidentified } from '@/features/people/lib/identity';
 import { Button } from '@/components/ui/button';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { faceImageUrl, type CaseFace } from '../../api/case-faces';
@@ -39,6 +40,9 @@ function Picture({ face }: { face: CaseFace }) {
 /** One face, and whatever an officer may still decide about it. */
 export function FaceRow({ face, people, busy, onConfirm, onReject }: FaceRowProps) {
   const [chosen, setChosen] = useState('');
+  // A withheld name and a missing one both arrive as null. Protected people are never in `people` by id.
+  const confirmedName = (id: string, fullName: string | null) =>
+    fullName ?? (people.some((p) => p.id === id) ? unidentified(id) : 'a protected person (name withheld)');
 
   return (
     <li className="flex flex-col gap-4 py-4 sm:flex-row">
@@ -51,7 +55,7 @@ export function FaceRow({ face, people, busy, onConfirm, onReject }: FaceRowProp
             <p className="border-l-2 border-verified pl-3">
               Confirmed as{' '}
               <Link href={`/people/${face.person.id}`} className="font-medium text-primary hover:underline">
-                {face.person.fullName ?? 'a protected person (name withheld)'}
+                {confirmedName(face.person.id, face.person.fullName)}
               </Link>
             </p>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onReject(face.person!.id)}>
@@ -63,27 +67,30 @@ export function FaceRow({ face, people, busy, onConfirm, onReject }: FaceRowProp
             {!face.comparable && <p>This face has not been prepared for comparison yet.</p>}
             {face.comparable && face.suggestions.length === 0 && <p>No confirmed face resembles this one.</p>}
             <ul className="space-y-2">
-              {face.suggestions.map((suggestion) => (
-                <li
-                  key={suggestion.personId}
-                  className="flex flex-wrap items-center gap-3 border-l-2 border-attention pl-3"
-                >
-                  <span>
-                    May be <span className="font-medium">{suggestion.fullName}</span>
-                    <span className="text-muted-foreground">
-                      {' '}
-                      (similarity {suggestion.similarity.toFixed(2)}
-                      {suggestion.inThisCase ? '' : ', not yet on this case'})
+              {face.suggestions.map((suggestion) => {
+                const who = suggestion.fullName ?? unidentified(suggestion.personId);
+                return (
+                  <li
+                    key={suggestion.personId}
+                    className="flex flex-wrap items-center gap-3 border-l-2 border-attention pl-3"
+                  >
+                    <span>
+                      May be <span className="font-medium">{who}</span>
+                      <span className="text-muted-foreground">
+                        {' '}
+                        (similarity {suggestion.similarity.toFixed(2)}
+                        {suggestion.inThisCase ? '' : ', not yet on this case'})
+                      </span>
                     </span>
-                  </span>
-                  <Button size="sm" disabled={busy} onClick={() => onConfirm(suggestion.personId)}>
-                    Yes, it is {suggestion.fullName}
-                  </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => onReject(suggestion.personId)}>
-                    Not {suggestion.fullName}
-                  </Button>
-                </li>
-              ))}
+                    <Button size="sm" disabled={busy} onClick={() => onConfirm(suggestion.personId)}>
+                      Yes, it is {who}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => onReject(suggestion.personId)}>
+                      Not {who}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
             <form
               className="flex flex-wrap items-center gap-2"

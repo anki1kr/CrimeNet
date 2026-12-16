@@ -1,55 +1,66 @@
 'use client';
 
-import { Info, Activity, ShieldAlert, GitCommit } from 'lucide-react';
+export interface FindingSource {
+  id: string;
+  fileName: string;
+}
 
-export function ExplainabilityPanel({ insight }: { insight: any }) {
-  if (!insight) return null;
+/** One thing software said about the box or line, with what it was worked out from. */
+export interface Finding {
+  key: string;
+  heading: string;
+  method: string;
+  scores: Array<[label: string, value: string]>;
+  explanation: string;
+  sources: FindingSource[];
+  /** Said about the files above: which lines or records they belong to. */
+  basis: string;
+}
+
+export function ExplainabilityPanel<T extends FindingSource>({
+  findings,
+  onOpenFile,
+}: {
+  findings: Array<Omit<Finding, 'sources'> & { sources: T[] }>;
+  onOpenFile: (file: T) => void;
+}) {
+  if (findings.length === 0) return null;
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="border-b pb-4">
-        <h3 className="font-semibold text-lg flex items-center gap-2">
-          {insight.type === 'centrality' && <Activity className="w-5 h-5 text-blue-500" />}
-          {insight.type === 'anomaly' && <ShieldAlert className="w-5 h-5 text-red-500" />}
-          {insight.type === 'prediction' && <GitCommit className="w-5 h-5 text-purple-500" />}
-          {insight.type === 'reliability' && <Info className="w-5 h-5 text-green-500" />}
-          AI Insight
-        </h3>
-      </div>
-
-      {insight.explanation && (
-        <div className="space-y-2">
-          <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-            <Info className="w-4 h-4" /> Explanation
-          </h4>
-          <p className="text-sm leading-relaxed bg-muted/30 p-3 rounded-md border border-muted">
-            {insight.explanation}
-          </p>
+    <section aria-label="Why is this flagged?" className="space-y-3 rounded-lg border border-dashed border-attention p-3">
+      <h3 className="text-sm font-semibold">Why is this flagged?</h3>
+      {findings.map((finding) => (
+        <div key={finding.key} className="space-y-1 text-sm">
+          <h4 className="font-medium">{finding.heading}</h4>
+          <p className="text-muted-foreground">{finding.explanation}</p>
+          <dl className="text-xs">
+            {[['Method', finding.method], ...finding.scores].map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 break-words text-right tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs font-medium">Source records</p>
+          {finding.sources.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No file is recorded for {finding.basis}.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">Files behind {finding.basis}.</p>
+              {finding.sources.map((file) => (
+                <button
+                  key={file.id}
+                  type="button"
+                  className="block text-left text-xs break-all text-primary underline"
+                  onClick={() => onOpenFile(file)}
+                >
+                  {file.fileName}
+                </button>
+              ))}
+            </>
+          )}
         </div>
-      )}
-
-      {insight.communityExplanation && (
-        <div className="space-y-2">
-          <h4 className="text-sm font-medium text-muted-foreground">Community Structure</h4>
-          <p className="text-sm leading-relaxed bg-muted/30 p-3 rounded-md border border-muted">
-            {insight.communityExplanation}
-          </p>
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <h4 className="text-sm font-medium text-muted-foreground">Raw Metrics</h4>
-        <div className="bg-muted p-3 rounded-md text-xs font-mono space-y-1">
-          {Object.entries(insight.data || {}).map(([key, val]) => (
-            <div key={key} className="flex justify-between">
-              <span className="text-muted-foreground">{key}:</span>
-              <span className="truncate max-w-[150px]" title={String(val)}>
-                {typeof val === 'number' ? val.toFixed(3) : String(val)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      ))}
+    </section>
   );
 }

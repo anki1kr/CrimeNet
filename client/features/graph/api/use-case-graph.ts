@@ -7,20 +7,33 @@ export interface Explained<T> {
   data: T;
   explanation: string;
 }
-export type CentralityRow = Explained<{ personId: string; fullName: string | null; score: number }>;
+export type CentralityRow = Explained<{
+  personId: string;
+  fullName: string | null;
+  score: number;
+  algorithm: 'degree' | 'betweenness' | 'eigenvector' | 'pagerank';
+  degreeScore: number;
+  betweennessScore: number;
+}>;
 export type CommunityRow = Explained<{ personId: string; fullName: string | null; communityId: number }>;
 export type PredictionRow = Explained<{
   node1Id: string;
   node1Name: string | null;
   node2Id: string;
   node2Name: string | null;
+  commonNeighbors: number;
   jaccardScore: number;
+  adamicAdarScore: number;
 }>;
 export type AnomalyRow = Explained<{
   transactionId: string;
   fromAccountId: string | null;
   toAccountId: string | null;
   amount: number;
+  occurredAt: string;
+  zScore: number | null;
+  isIqrOutlier: boolean;
+  method: 'z_score' | 'iqr' | 'both';
 }>;
 export interface CaseEdge {
   id: string;
