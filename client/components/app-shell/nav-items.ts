@@ -22,7 +22,7 @@ export const workItems: NavItem[] = [
 
 export const oversightItems: NavItem[] = [
     { title: "Access requests", href: "/approvals", icon: FileKey, resource: "accessRequest" },
-    { title: "Audit log", href: "/admin/audit-log", icon: ScrollText, resource: "auditLog" },
+    { title: "Audit log", href: "/admin/audit-log", icon: ScrollText, resource: "audit" },
     { title: "Ledger", href: "/ledger", icon: Vault, resource: "audit" },
 ];
 
