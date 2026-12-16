@@ -69,3 +69,5 @@
 | D-065 | The account list, suspend, restore and sign-out go through the app's own audited endpoints (`/api/users`), not the sign-in library's admin API | That API only admits a role spelled `admin`, which nobody has, so it refused every administrator |
 | D-066 | The sample loader stores short made-up text files and fingerprints what it stored; it writes no ledger id, and records itself through the audit service | It had written invented hashes, ids ending `-verified`, and a hand-made audit entry that would break the chain |
 | D-067 | A map cell is red at a weighted score of 10 (about five fresh thefts), on a fixed scale, not relative to the busiest cell | Relative scaling painted one theft in a quiet set red; the mark is a judgement call and can be tuned |
+| D-068 | The database refuses to update or delete audit entries, and the retention job only counts those past their period | The spec calls for an append-only log; deleting old rows also breaks the hash chain |
+| D-069 | Bulk export means 10 or more in 5 minutes (critical) or more than 50 in 30 days (high); refusals: 5 in 5 minutes | Three exports had raised a critical alert |

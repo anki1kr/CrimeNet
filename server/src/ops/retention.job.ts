@@ -24,7 +24,7 @@ export const runRetentionJob = inngest.createFunction(
       const auditPolicy = policies.find(p => p.category === 'AUDIT_LOGS');
 
       let casesPruned = 0;
-      let auditPruned = 0;
+      let auditPastRetention = 0;
       let actionTaken = '';
 
       if (casePolicy) {
@@ -66,29 +66,18 @@ export const runRetentionJob = inngest.createFunction(
       }
 
       if (auditPolicy) {
-        // Enforce AUDIT_RETENTION_DAYS (minimum 180 days per CERT-In)
+        // The audit log is append-only and hash-chained: entries past their period are
+        // counted for the report and left where they are.
         const minDays = Math.max(auditPolicy.days, parseInt(env.AUDIT_RETENTION_DAYS || '180'));
         const auditCutoff = new Date();
         auditCutoff.setDate(auditCutoff.getDate() - minDays);
-
-        if (env.RETENTION_DRY_RUN) {
-          const count = await prisma.auditLog.count({
-            where: { createdAt: { lt: auditCutoff } }
-          });
-          logger.info(`[DRY-RUN] Would erase ${count} audit logs.`);
-          auditPruned = count;
-        } else {
-          const res = await prisma.auditLog.deleteMany({
-            where: { createdAt: { lt: auditCutoff } }
-          });
-          auditPruned = res.count;
-        }
+        auditPastRetention = await prisma.auditLog.count({ where: { createdAt: { lt: auditCutoff } } });
       }
 
       return {
         dryRun: !!env.RETENTION_DRY_RUN,
         casesPruned,
-        auditPruned,
+        auditPastRetention,
         actionTaken
       };
     });

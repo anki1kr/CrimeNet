@@ -1,6 +1,7 @@
 import { inngest } from './client.js';
 import prisma from '../lib/db.js';
 import { logger } from '../utils/logger.js';
+import { threatAlerts } from './threat-rules.js';
 
 export const auditThreatMonitor = inngest.createFunction(
   { 
@@ -25,73 +26,27 @@ export const auditThreatMonitor = inngest.createFunction(
 
     const activeUserIds = recentActivity.map(a => a.userId as string);
 
-    // 2. Fetch trailing 30 days of activity for baselining these users
-    const baselines = await step.run('compute-baselines', async () => {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      
-      const stats = await prisma.auditLog.groupBy({
-        by: ['userId', 'action'],
-        where: {
-          userId: { in: activeUserIds },
-          createdAt: { gte: thirtyDaysAgo }
-        },
-        _count: { id: true }
-      });
-      
-      return stats;
-    });
-
-    // 3. Simple threshold checks
-    // If a user has done more than 50 exports in 30 days, or if they had 10 denials in 5 minutes
     await step.run('detect-anomalies', async () => {
-      const alerts = [];
       const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const exports = { in: ['EXPORT' as const, 'CASE_EXPORT' as const] };
+      let raised = 0;
 
       for (const userId of activeUserIds) {
-        // Count recent denials
-        const recentDenials = await prisma.auditLog.count({
-          where: {
-            userId,
-            createdAt: { gte: fiveMinsAgo },
-            outcome: 'DENIED'
-          }
+        const found = threatAlerts({
+          denialsLast5m: await prisma.auditLog.count({ where: { userId, outcome: 'DENIED', createdAt: { gte: fiveMinsAgo } } }),
+          exportsLast5m: await prisma.auditLog.count({ where: { userId, action: exports, createdAt: { gte: fiveMinsAgo } } }),
+          exportsLast30d: await prisma.auditLog.count({ where: { userId, action: exports, createdAt: { gte: thirtyDaysAgo } } }),
         });
-
-        if (recentDenials >= 5) {
-          alerts.push({
-            userId,
-            kind: 'REPEATED_DENIALS',
-            severity: 'HIGH',
-            evidence: { recentDenials, timeframe: '5m' }
-          });
-        }
-
-        // Count bulk exports in last 5 mins
-        const recentExports = await prisma.auditLog.count({
-          where: {
-            userId,
-            createdAt: { gte: fiveMinsAgo },
-            action: 'EXPORT'
-          }
-        });
-
-        if (recentExports >= 3) {
-          alerts.push({
-            userId,
-            kind: 'BULK_EXPORT',
-            severity: 'CRITICAL',
-            evidence: { recentExports, timeframe: '5m' }
-          });
+        for (const alert of found) {
+          // Not again while one of the same kind for this account is still open.
+          if (await prisma.securityAlert.findFirst({ where: { userId, kind: alert.kind, status: 'OPEN' } })) continue;
+          await prisma.securityAlert.create({ data: { userId, ...alert } });
+          raised++;
         }
       }
 
-      if (alerts.length > 0) {
-        await prisma.securityAlert.createMany({
-          data: alerts
-        });
-
-        logger.warn(`[insider-threat] Generated ${alerts.length} security alerts`);
-      }
+      if (raised > 0) logger.warn(`[insider-threat] Generated ${raised} security alerts`);
     });
 
     return { checkedUsers: activeUserIds.length };
