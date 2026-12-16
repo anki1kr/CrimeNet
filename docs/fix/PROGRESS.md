@@ -20,7 +20,7 @@ list are kept outside the repository history.
 ## Phase 0: understand
 
 - [x] P0.1 `AUDIT.md`: every defect with severity and reproduction (`AUDIT.md`, findings at audit time)
-- [ ] P0.2 `TRACEABILITY.md`: every requirement marked against the code
+- [x] P0.2 `TRACEABILITY.md`: every requirement marked against the code
 - [x] P0.3 Ordered task list (this file)
 
 ## Done before this list
