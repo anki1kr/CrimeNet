@@ -61,3 +61,6 @@
 | D-057 | The canned "insider inbox" and "random review" panels are removed; the alerts tab lists the alerts in the database, and nobody can act on an alert about themselves | Both panels showed made-up people and figures |
 | D-058 | A read is written to the audit log when the response is over, and only as SUCCESS if it succeeded | Logging on the way in recorded SUCCESS and then DENIED for the same refused request |
 | D-059 | The ledger explorer is headed "Audit entries", not "immutable" | Entries are hash-linked, but nothing in the database stops a row being changed |
+| D-060 | An alert the system raises about itself names no user, and is not raised again while one is open for the same thing | Ledger and face-index alerts had named a user that does not exist and were never saved |
+| D-061 | Reading a file again replaces what was read before; if an officer has decided about a face in it, its faces are not looked at again | A second run had added everything twice |
+| D-062 | A spreadsheet date is read as the clock time the sheet shows, and taken as Indian time | Excel stores no time zone |

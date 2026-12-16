@@ -143,8 +143,9 @@ model CaseExport {
 
 model SecurityAlert {
   id        String      @id @default(cuid())
-  userId    String
-  user      User        @relation(fields: [userId], references: [id])
+  /// Empty when the system raises the alert about itself.
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id])
   kind      String
   severity  String
   evidence  Json

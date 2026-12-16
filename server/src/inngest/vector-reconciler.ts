@@ -4,6 +4,7 @@ import { getVectorStore } from '../providers/vector-store.factory.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { env } from '../env.js';
 import { featureState } from '../config/features.js';
+import { raiseSystemAlert } from '../insider/system-alert.js';
 
 export const vectorReconciler = inngest.createFunction(
   {
@@ -86,20 +87,9 @@ export const vectorReconciler = inngest.createFunction(
       });
 
       if (pendingFaces.length > 0) {
-        // Face embeddings live in Pinecone; Postgres stores the sync timestamp.
-        // "Reconciler: an Inngest cron every 5 minutes finds rows with pineconeSyncedAt null older than 10 minutes (narrative and face), re-embeds and upserts them, raising an alert after 3 failures"
-        // But faces are embeddings of cropped images! Re-embedding requires the image bytes! 
-        // We'll throw an alert for faces directly.
-        
+        // Embedding a face again needs the image, so a stuck one is reported rather than retried.
         for (const face of pendingFaces) {
-          await prisma.securityAlert.create({
-            data: {
-              userId: 'SYSTEM',
-              kind: 'UNEXPECTED_DATA_ACCESS', // or similar
-              severity: 'HIGH',
-              evidence: { message: `Face embedding ${face.id} stuck in processing for > 10m` }
-            }
-          });
+          await raiseSystemAlert('FACE_INDEX_STUCK', 'HIGH', face.id, { faceEmbeddingId: face.id });
         }
       }
 

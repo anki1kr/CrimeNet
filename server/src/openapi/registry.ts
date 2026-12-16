@@ -687,7 +687,8 @@ const securityAlertSchema = z.object({
   severity: z.string(),
   status: z.enum(['OPEN', 'ACK', 'CLOSED']),
   createdAt: z.string(),
-  user: z.object({ id: z.string(), name: z.string(), role: z.string().nullable() }),
+  /** null: the system raised it about itself. */
+  user: z.object({ id: z.string(), name: z.string(), role: z.string().nullable() }).nullable(),
   handledBy: z.string().nullable(),
   facts: z.array(z.object({ name: z.string(), value: z.string() })),
 });

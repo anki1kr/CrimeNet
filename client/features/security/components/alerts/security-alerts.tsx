@@ -26,8 +26,8 @@ function AlertRow({ alert, busy, onSet }: { alert: SecurityAlert; busy: boolean;
           {words(alert.kind)} · {words(alert.severity)}
         </p>
         <p>
-          {alert.user.name}
-          {alert.user.role ? `, ${words(alert.user.role)}` : ''} · {when(alert.createdAt)} IST
+          {alert.user ? alert.user.name : 'Raised by the system'}
+          {alert.user?.role ? `, ${words(alert.user.role)}` : ''} · {when(alert.createdAt)} IST
         </p>
         {alert.facts.length > 0 && (
           <p className="break-all text-muted-foreground">

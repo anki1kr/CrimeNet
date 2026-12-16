@@ -3363,7 +3363,7 @@ export interface paths {
                                     id: string;
                                     name: string;
                                     role: string | null;
-                                };
+                                } | null;
                                 handledBy: string | null;
                                 facts: {
                                     name: string;
