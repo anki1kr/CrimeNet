@@ -66,7 +66,7 @@ list are kept outside the repository history.
 - [ ] D11 duplicated graph toolbar panels
 - [ ] D12 invented AI brief, citations and mock inspector data
 - [x] D13 ledger "verify" shows verified when the request failed (most dangerous) (`63327f6`, `317ccd8`)
-- [ ] D14 `/verify` has no submit logic
+- [x] D14 `/verify` has no submit logic
 - [ ] D15 evidence upload is not reachable from the UI
 - [ ] D16 `/cases/new` does not exist
 - [ ] D17 client calls missing routes (face-boxes, exif, citations, offsets, timeline, trails, geocode, people list, audit snapshot, chat stream)
