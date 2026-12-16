@@ -5,7 +5,8 @@
 import { z } from 'zod';
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import './setup.js';
-import { decideItemSchema, listBoxSchema, revokeGrantSchema } from '../access/access.schemas.js';
+import { crossScopeSearchSchema, decideItemSchema, listBoxSchema, revokeGrantSchema } from '../access/access.schemas.js';
+import { blindHitSchema } from '../access/access-view.schemas.js';
 import { accessGrantViewSchema, accessRequestViewSchema } from '../access/access-view.schemas.js';
 import { invokeBreakGlassSchema, reviewBreakGlassSchema } from '../access/break-glass.schemas.js';
 import { breakGlassViewSchema } from '../access/break-glass-view.schemas.js';
@@ -51,6 +52,18 @@ export function registerAccessPaths(registry: OpenAPIRegistry): void {
     path: '/api/access-requests/grants/mine',
     responses: {
       200: json('Own active grants', envelope(z.object({ grants: z.array(AccessGrantView) }))),
+      default: failure,
+    },
+  });
+
+  const BlindHit = registry.register('BlindHit', blindHitSchema);
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/search/cross-scope',
+    request: { body: { content: { 'application/json': { schema: crossScopeSearchSchema } } } },
+    responses: {
+      200: json('Files of other cases that hold the words', envelope(z.object({ hits: z.array(BlindHit), budgetRemaining: z.number() }))),
       default: failure,
     },
   });

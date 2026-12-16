@@ -108,7 +108,8 @@ function toRequestView(
       return {
         id: item.id,
         evidenceFileId: item.evidenceFileId,
-        originalFileName: file.originalFileName,
+        // A file name can carry a person's name, so it waits for the approval like the rest.
+        originalFileName: visible ? file.originalFileName : 'Name shown after approval',
         mimeType: visible ? file.detectedMimeType : null,
         sizeBytes: visible ? Number(file.sizeBytes) : null,
         classification: visible ? file.case.classification : null,

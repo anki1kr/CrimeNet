@@ -81,3 +81,15 @@ export const accessGrantViewSchema = z.object({
 
 export type AccessRequestView = z.infer<typeof accessRequestViewSchema>;
 export type AccessGrantView = z.infer<typeof accessGrantViewSchema>;
+
+/** What may be said about a file in a case the officer cannot open. No names, numbers or text. */
+export const blindHitSchema = z.object({
+  evidenceFileId: z.string(),
+  exists: z.literal(true),
+  originatingStationId: z.string(),
+  originatingStationName: z.string(),
+  offenceCategory: z.string(),
+  yearRange: z.object({ from: z.number(), to: z.number() }),
+  requestAccessAction: z.string(),
+  dutyDeskContact: z.string().nullable(),
+});

@@ -29,6 +29,8 @@ import { listAccessRequests, listOwnGrants } from '../access/access-view.service
 import { toBlindHits } from '../access/blind-hit.service.js';
 import prisma from '../lib/db.js';
 import type { Role } from '../auth/policy/types.js';
+import { findInOtherCases } from '../access/cross-case-search.service.js';
+import type { CaseUser } from '../auth/case-access.service.js';
 
 export const accessRouter = Router();
 export const inquiryRouter = Router();
@@ -58,9 +60,6 @@ crossScopeSearchRouter2.post('/cross-scope',
     const userId = req.session!.user.id;
     const body = crossScopeSearchSchema.parse(req.body);
 
-    // Consume search budget
-    const remaining = await consumeSearchBudget(userId, body.inquiryId);
-
     // Verify user is assigned to the linked case
     const assignment = await prisma.caseAssignment.findFirst({
       where: { caseId: body.linkedCaseId, userId, revokedAt: null },
@@ -69,22 +68,11 @@ crossScopeSearchRouter2.post('/cross-scope',
       throw AppError.forbidden(403, 'You must be assigned to the linked case to perform cross-scope search.');
     }
 
-    // Semantic search across all accessible cases using narrative embeddings
-    // We query the vector store without a namespace filter (cross-scope)
-    const { searchCaseNarrative } = await import('../vector-search/narrative-vector.service.js');
+    // Counted only after the request is known to be allowed, on the officer's own inquiry.
+    const inquiry = await createInquiry({ userId, reason: `Search linked to case ${body.linkedCaseId}` });
+    const remaining = await consumeSearchBudget(userId, inquiry.id);
 
-    // Use the linked case for initial narrative search — cross-case semantics
-    const results = await searchCaseNarrative(body.linkedCaseId, {
-      retrievalQuery: body.query,
-      rerankQuery: body.query,
-    }, 20);
-
-    // Convert to blind hits
-    const evidenceIds = [...new Set(
-      results
-        .map(r => (r.metadata as any)?.evidenceFileId)
-        .filter(Boolean) as string[]
-    )];
+    const evidenceIds = await findInOtherCases(req.session!.user as CaseUser, body.query);
     const blindHits = await toBlindHits(evidenceIds);
 
     await logAuditAction({

@@ -307,6 +307,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/cross-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        query: string;
+                        /** @enum {string} */
+                        purposeCode: "ACTIVE_INVESTIGATION" | "INTELLIGENCE_GATHERING" | "COURT_PROCEEDINGS" | "INTER_AGENCY_SHARING" | "SUPERVISORY_REVIEW" | "AUDIT";
+                        /** Format: cuid */
+                        linkedCaseId: string;
+                        /** Format: cuid */
+                        inquiryId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Files of other cases that hold the words */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                hits: components["schemas"]["BlindHit"][];
+                                budgetRemaining: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/access/break-glass": {
         parameters: {
             query?: never;
@@ -4830,6 +4893,20 @@ export interface components {
         ApiFailure: {
             success: boolean;
             message: string;
+        };
+        BlindHit: {
+            evidenceFileId: string;
+            /** @enum {boolean} */
+            exists: true;
+            originatingStationId: string;
+            originatingStationName: string;
+            offenceCategory: string;
+            yearRange: {
+                from: number;
+                to: number;
+            };
+            requestAccessAction: string;
+            dutyDeskContact: string | null;
         };
         BreakGlassView: {
             id: string;

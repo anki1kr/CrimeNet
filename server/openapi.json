@@ -778,6 +778,61 @@
           "message"
         ]
       },
+      "BlindHit": {
+        "type": "object",
+        "properties": {
+          "evidenceFileId": {
+            "type": "string"
+          },
+          "exists": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "originatingStationId": {
+            "type": "string"
+          },
+          "originatingStationName": {
+            "type": "string"
+          },
+          "offenceCategory": {
+            "type": "string"
+          },
+          "yearRange": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ]
+          },
+          "requestAccessAction": {
+            "type": "string"
+          },
+          "dutyDeskContact": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "evidenceFileId",
+          "exists",
+          "originatingStationId",
+          "originatingStationName",
+          "offenceCategory",
+          "yearRange",
+          "requestAccessAction",
+          "dutyDeskContact"
+        ]
+      },
       "BreakGlassView": {
         "type": "object",
         "properties": {
@@ -1172,6 +1227,103 @@
                       },
                       "required": [
                         "grants"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/search/cross-scope": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 500
+                  },
+                  "purposeCode": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE_INVESTIGATION",
+                      "INTELLIGENCE_GATHERING",
+                      "COURT_PROCEEDINGS",
+                      "INTER_AGENCY_SHARING",
+                      "SUPERVISORY_REVIEW",
+                      "AUDIT"
+                    ]
+                  },
+                  "linkedCaseId": {
+                    "type": "string",
+                    "format": "cuid"
+                  },
+                  "inquiryId": {
+                    "type": "string",
+                    "format": "cuid"
+                  }
+                },
+                "required": [
+                  "query",
+                  "purposeCode",
+                  "linkedCaseId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Files of other cases that hold the words",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "hits": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/BlindHit"
+                          }
+                        },
+                        "budgetRemaining": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "hits",
+                        "budgetRemaining"
                       ]
                     }
                   },

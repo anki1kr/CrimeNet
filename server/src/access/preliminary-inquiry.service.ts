@@ -17,8 +17,24 @@ export interface CreateInquiryInput {
   daysValid?: number;
 }
 
-/** Create or return the active inquiry for a user. */
+const BUDGET_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Create or return the user's inquiry of the last 24 hours. The search budget is counted on the
+ * inquiry, so handing out a second one inside that window would hand out a second budget.
+ */
 export async function createInquiry(input: CreateInquiryInput): Promise<{ id: string; expiresAt: Date }> {
+  const current = await prisma.preliminaryInquiry.findFirst({
+    where: {
+      userId: input.userId,
+      createdAt: { gt: new Date(Date.now() - BUDGET_WINDOW_MS) },
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, expiresAt: true },
+  });
+  if (current) return current;
+
   const daysValid = Math.min(input.daysValid ?? 3, 7);
   const expiresAt = new Date(Date.now() + daysValid * 24 * 60 * 60 * 1000);
 
@@ -62,8 +78,13 @@ export async function getActiveInquiry(userId: string): Promise<{ id: string; se
 export async function consumeSearchBudget(userId: string, inquiryId?: string): Promise<number> {
   const budget = env.CROSS_SCOPE_DAILY_BUDGET;
 
-  // Use the provided inquiryId or find the active one
-  const id = inquiryId ?? (await getActiveInquiry(userId))?.id;
+  // An id supplied by the caller counts only when it is their own inquiry and still open.
+  const id = inquiryId
+    ? (await prisma.preliminaryInquiry.findFirst({
+        where: { id: inquiryId, userId, expiresAt: { gt: new Date() } },
+        select: { id: true },
+      }))?.id
+    : (await getActiveInquiry(userId))?.id;
   if (!id) {
     throw AppError.badRequest(400, 'A PreliminaryInquiry is required for cross-scope search. POST /api/inquiries first.');
   }
@@ -79,7 +100,7 @@ export async function consumeSearchBudget(userId: string, inquiryId?: string): P
   }
 
   if (inquiry.searchBudgetUsed > budget) {
-    throw AppError.tooManyRequests(429, `Daily cross-scope search budget (${budget}) exhausted for this inquiry.`);
+    throw AppError.tooManyRequests(429, `All ${budget} searches of other cases for today are used.`);
   }
 
   return budget - inquiry.searchBudgetUsed;

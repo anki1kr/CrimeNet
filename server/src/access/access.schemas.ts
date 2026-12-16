@@ -27,7 +27,8 @@ export const createInquirySchema = z.object({
 });
 
 export const crossScopeSearchSchema = z.object({
-  query: z.string().min(2).max(500),
+  // Shorter words would match almost every file and turn the search into a listing.
+  query: z.string().trim().min(4).max(500),
   purposeCode: PurposeCodeEnum,
   linkedCaseId: z.string().cuid(),  // requester's own assigned case
   inquiryId: z.string().cuid().optional(), // optional PI session
