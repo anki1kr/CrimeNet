@@ -16,6 +16,7 @@ jobs:
           bun-version: 1.3.14
       - run: cd server && bun install
       - run: cd server && bun run check:size
+      - run: cd server && bun x prisma generate
       - run: cd server && bun run typecheck
       - run: cd server && bun test --isolate
 
