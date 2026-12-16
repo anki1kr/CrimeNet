@@ -1,12 +1,13 @@
 /**
  * roamingPeriods — detect periods where target is outside home circle.
- * Also includes SMS analysis (callType = 'SMS').
+ * Also includes SMS analysis (callType SMS_MO or SMS_MT).
  *
  * roamingCircle is set by the CDR importer when the call originates from
  * a different telecom circle (e.g., "MH" for Maharashtra vs. home "DL").
  * Abroad is detected when mcc ≠ 404 and ≠ 405 (Indian MCCs).
  */
 import { cdrQuery, dateRangeClause } from './cdr.db.js';
+import { SUBJECT_JOINS, SUBJECT_NUMBER } from './subject.js';
 import type { CdrPage } from './cdr.db.js';
 import type { RoamingPeriod } from './cdr.schemas.js';
 
@@ -22,13 +23,13 @@ export async function roamingPeriods(
   const sql = `
     WITH roaming_calls AS (
       SELECT
-        COALESCE(cr."roamingCircle", 'ABROAD') AS circle,
+        cr."roamingCircle" AS circle,
         cr."occurredAt",
         cr."callType"
       FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
+      ${SUBJECT_JOINS}
       WHERE cr."caseId" = $1
-        AND ph.number = $2
+        AND ${SUBJECT_NUMBER} = $2
         AND cr."roamingCircle" IS NOT NULL
         ${rangeClause}
     ),
@@ -37,8 +38,8 @@ export async function roamingPeriods(
         circle,
         MIN("occurredAt")                                     AS start_time,
         MAX("occurredAt")                                     AS end_time,
-        COUNT(*) FILTER (WHERE "callType" <> 'SMS')::int     AS call_count,
-        COUNT(*) FILTER (WHERE "callType" = 'SMS')::int      AS sms_count
+        COUNT(*) FILTER (WHERE "callType" NOT IN ('SMS_MO', 'SMS_MT'))::int AS call_count,
+        COUNT(*) FILTER (WHERE "callType" IN ('SMS_MO', 'SMS_MT'))::int     AS sms_count
       FROM roaming_calls
       GROUP BY circle
     )
@@ -86,10 +87,10 @@ export async function smsAnalysis(
     JOIN phone callee ON callee.id = cr."calleePhoneId"
     WHERE cr."caseId" = $1
       AND (caller.number = $2 OR callee.number = $2)
-      AND cr."callType" = 'SMS'
+      AND cr."callType" IN ('SMS_MO', 'SMS_MT')
       ${rangeClause}
     GROUP BY counterparty
-    ORDER BY ("sentCount" + "receivedCount") DESC
+    ORDER BY COUNT(*) DESC
     LIMIT 10001
   `;
 

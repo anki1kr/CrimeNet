@@ -8,6 +8,7 @@
  * and how many times they appeared (repeated presence).
  */
 import { cdrQuery } from './cdr.db.js';
+import { SUBJECT_JOINS, SUBJECT_NUMBER } from './subject.js';
 import type { CdrPage } from './cdr.db.js';
 import type { TowerDumpRow } from './cdr.schemas.js';
 
@@ -32,39 +33,24 @@ export async function towerDump(
       params.push(cellId, lac);
       const c1 = params.length - 1;
       const c2 = params.length;
-      towerConditions.push(`(ct."cellId" = $${c1} AND ct."lac" = $${c2})`);
+      towerConditions.push(`(cr."firstCellId" = $${c1} AND cr."lac" = $${c2})`);
     } else {
       params.push(cellId);
-      towerConditions.push(`ct."cellId" = $${params.length}`);
+      towerConditions.push(`cr."firstCellId" = $${params.length}`);
     }
   }
 
   const towerWhere = towerConditions.join(' OR ');
 
+  // Only the subject of a record was at its cell; the other party's place is not recorded.
   const sql = `
     WITH matching_calls AS (
       SELECT
-        ph.number,
-        ct."cellId"  AS tower_cell_id,
+        ${SUBJECT_NUMBER}  AS number,
+        cr."firstCellId"   AS tower_cell_id,
         cr."occurredAt"
       FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
-      LEFT JOIN cell_tower ct
-        ON (ct."cellId" = cr."firstCellId" AND ct."lac" = cr."lac")
-      WHERE cr."caseId" = $1
-        AND cr."occurredAt" >= $2
-        AND cr."occurredAt" <= $3
-        AND (${towerWhere})
-      UNION ALL
-      -- Also include callee (MT calls)
-      SELECT
-        ph2.number,
-        ct."cellId",
-        cr."occurredAt"
-      FROM call_record cr
-      JOIN phone ph2 ON ph2.id = cr."calleePhoneId"
-      LEFT JOIN cell_tower ct
-        ON (ct."cellId" = cr."firstCellId" AND ct."lac" = cr."lac")
+      ${SUBJECT_JOINS}
       WHERE cr."caseId" = $1
         AND cr."occurredAt" >= $2
         AND cr."occurredAt" <= $3
@@ -77,6 +63,7 @@ export async function towerDump(
       MAX("occurredAt")                    AS "lastSeen",
       array_agg(DISTINCT tower_cell_id)    AS "towerIds"
     FROM matching_calls
+    WHERE number IS NOT NULL
     GROUP BY number
     ORDER BY "presenceCount" DESC
     LIMIT 10001

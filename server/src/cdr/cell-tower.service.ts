@@ -94,6 +94,26 @@ export async function importCellTowersFromCsv(csvText: string): Promise<{ upsert
   return { upserted, invalid };
 }
 
+// Column names are fixed here; only the case id and the limit are bound.
+function resolveSql(cellColumn: 'firstCellId' | 'lastCellId', towerColumn: 'firstCellTowerId' | 'lastCellTowerId') {
+  return `
+    UPDATE call_record AS cr
+    SET "${towerColumn}" = ct.id
+    FROM cell_tower ct
+    WHERE ct."cellId" = cr."${cellColumn}"
+      AND ct."lac" = cr."lac"
+      AND cr.id IN (
+        SELECT c.id
+        FROM call_record c
+        JOIN cell_tower t ON t."cellId" = c."${cellColumn}" AND t."lac" = c."lac"
+        WHERE c."${towerColumn}" IS NULL
+          AND ($1::text IS NULL OR c."caseId" = $1)
+        LIMIT $2
+      )
+    RETURNING cr.id
+  `;
+}
+
 /**
  * Resolve firstCellId / lastCellId strings on call_record rows to tower FKs.
  * Safe to call repeatedly — only updates rows where the FK is still null.
@@ -105,32 +125,9 @@ export async function resolveCellTowerFks(
   caseId?: string,
   limit = 5000,
 ): Promise<number> {
-  // Update firstCellTowerId
-  const firstResult: { count: bigint }[] = await prisma.$queryRawUnsafe(`
-    UPDATE call_record cr
-    SET "firstCellTowerId" = ct.id
-    FROM cell_tower ct
-    WHERE ct."cellId" = cr."firstCellId"
-      AND ct."lac"    = cr."lac"
-      AND cr."firstCellTowerId" IS NULL
-      AND cr."firstCellId" IS NOT NULL
-      ${caseId ? `AND cr."caseId" = '${caseId.replace(/'/g, "''")}'` : ''}
-    LIMIT ${limit}
-    RETURNING cr.id
-  `);
-
-  // Update lastCellTowerId
-  await prisma.$queryRawUnsafe(`
-    UPDATE call_record cr
-    SET "lastCellTowerId" = ct.id
-    FROM cell_tower ct
-    WHERE ct."cellId" = cr."lastCellId"
-      AND ct."lac"    = cr."lac"
-      AND cr."lastCellTowerId" IS NULL
-      AND cr."lastCellId" IS NOT NULL
-      ${caseId ? `AND cr."caseId" = '${caseId.replace(/'/g, "''")}'` : ''}
-    LIMIT ${limit}
-  `);
-
-  return firstResult.length;
+  const first = await prisma.$queryRawUnsafe<{ id: string }[]>(
+    resolveSql('firstCellId', 'firstCellTowerId'), caseId ?? null, limit,
+  );
+  await prisma.$queryRawUnsafe(resolveSql('lastCellId', 'lastCellTowerId'), caseId ?? null, limit);
+  return first.length;
 }

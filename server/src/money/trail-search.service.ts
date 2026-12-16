@@ -12,7 +12,7 @@ export async function findMoneyTrails(
       SELECT 
         1 AS depth,
         "toAccountId" AS "finalAccountId",
-        amount AS "cumulativeAmount",
+        amount::numeric AS "cumulativeAmount",
         "occurredAt" AS "lastTxAt",
         ARRAY[id] AS path_ids,
         jsonb_build_array(

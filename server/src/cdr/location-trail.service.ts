@@ -9,6 +9,7 @@
  * still get their own cluster rather than being discarded as noise).
  */
 import { cdrQuery, dateRangeClause } from './cdr.db.js';
+import { SUBJECT_JOINS, SUBJECT_NUMBER } from './subject.js';
 import type { CdrPage } from './cdr.db.js';
 import type { LocationTrailStep } from './cdr.schemas.js';
 
@@ -105,11 +106,11 @@ export async function locationTrail(
       ct.sector,
       cr."occurredAt"
     FROM call_record cr
-    JOIN phone ph ON ph.id = cr."callerPhoneId"
+    ${SUBJECT_JOINS}
     LEFT JOIN cell_tower ct
       ON ct."cellId" = cr."firstCellId" AND ct."lac" = cr."lac"
     WHERE cr."caseId" = $1
-      AND ph.number = $2
+      AND ${SUBJECT_NUMBER} = $2
       ${rangeClause}
     ORDER BY cr."occurredAt" ASC
     LIMIT 10001

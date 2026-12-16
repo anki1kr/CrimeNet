@@ -15,7 +15,7 @@ export async function commonNumbers(
 ): Promise<CdrPage<CommonNumberRow>> {
   // Build array literal for SQL ANY()
   const targetPlaceholders = targets.map((_, i) => `$${i + 2}`).join(', ');
-  let paramIdx = targets.length + 2;
+  const paramIdx = targets.length + 2;
 
   const { clause: rangeClause, args: rangeArgs } = dateRangeClause(
     'cr."occurredAt"',
@@ -70,6 +70,7 @@ export async function commonNumbers(
     LIMIT ${10001}
   `;
 
-  const params: unknown[] = [caseId, ...targets, ...targets, ...targets, ...targets, ...rangeArgs];
+  // The placeholders $2.. are reused through the query, so each target is bound once.
+  const params: unknown[] = [caseId, ...targets, ...rangeArgs];
   return cdrQuery<CommonNumberRow>(sql, params);
 }

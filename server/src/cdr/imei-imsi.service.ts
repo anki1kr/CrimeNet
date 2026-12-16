@@ -9,6 +9,7 @@
  * This is an INFERENCE metric and is labelled as such in the response.
  */
 import { cdrQuery } from './cdr.db.js';
+import { SUBJECT_JOINS, SUBJECT_NUMBER } from './subject.js';
 import type { CdrPage } from './cdr.db.js';
 import type { ImeiImsiRow } from './cdr.schemas.js';
 
@@ -22,12 +23,12 @@ export async function imeiImsiMap(
       SELECT
         cr.imei,
         cr.imsi,
-        ph.number,
+        ${SUBJECT_NUMBER} AS number,
         cr."occurredAt"
       FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
+      ${SUBJECT_JOINS}
       WHERE cr."caseId" = $1
-        AND ph.number = $2
+        AND ${SUBJECT_NUMBER} = $2
         AND cr.imei IS NOT NULL
     ),
     sim_swaps AS (
@@ -65,12 +66,12 @@ export async function imeiImsiMap(
     WITH target_records AS (
       SELECT
         cr.imei,
-        ph.number,
+        ${SUBJECT_NUMBER} AS number,
         cr."occurredAt"
       FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
+      ${SUBJECT_JOINS}
       WHERE cr."caseId" = $1
-        AND ph.number = $2
+        AND ${SUBJECT_NUMBER} = $2
         AND cr.imei IS NOT NULL
     ),
     by_imei AS (
@@ -127,9 +128,9 @@ export async function locationContinuityScore(
         cr."firstCellId",
         LAG(cr."firstCellId") OVER (ORDER BY cr."occurredAt") AS prev_cell
       FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
+      ${SUBJECT_JOINS}
       WHERE cr."caseId" = $1
-        AND ph.number = $2
+        AND ${SUBJECT_NUMBER} = $2
         AND cr."firstCellId" IS NOT NULL
     ),
     counts AS (

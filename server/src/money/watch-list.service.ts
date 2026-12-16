@@ -1,25 +1,36 @@
 import prisma from '../lib/db.js';
+import { AppError } from '../types/app-error.js';
+import { transactsInCase } from './case-accounts.js';
 import type { AccountWatchExport } from './money.schemas.js';
 
+/** A quoted CSV cell that a spreadsheet will not run as a formula. */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
+ * The CSV and draft freeze letter state that the accounts took part in this case, so every
+ * account asked for must appear in one of the case's transactions.
+ */
 export async function generateWatchList(
   caseId: string,
   accountIds: string[],
   exporterName: string
 ): Promise<AccountWatchExport> {
+  const wanted = [...new Set(accountIds)];
   const accounts = await prisma.bankAccount.findMany({
-    where: {
-      id: { in: accountIds }
-    }
+    where: { id: { in: wanted }, ...transactsInCase(caseId) }
   });
 
-  if (accounts.length === 0) {
-    throw new Error('No valid accounts found');
+  if (accounts.length !== wanted.length) {
+    throw AppError.notFound(404, 'One or more accounts are not part of this case');
   }
 
   // Generate CSV
   let csv = 'Account Number,IFSC,Bank Name,Holder Name\n';
   for (const acc of accounts) {
-    csv += `${acc.accountNumber},${acc.ifsc},"${acc.bankName || ''}","${acc.holderName || ''}"\n`;
+    csv += [acc.accountNumber, acc.ifsc, acc.bankName, acc.holderName ?? ''].map(csvCell).join(',') + '\n';
   }
 
   const letterTemplate = `To,
