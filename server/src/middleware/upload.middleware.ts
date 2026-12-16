@@ -22,6 +22,7 @@ const ACCEPTED_MIME_TYPES = new Set([
 // ---------------------------------------------------------------------------
 
 const fileUpload = multer({
+  defParamCharset: 'utf8',
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_FILE_SIZE_BYTES },
     fileFilter: (_req, file, callback) => {

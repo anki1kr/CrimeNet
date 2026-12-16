@@ -16,7 +16,7 @@ import { checkExportPackage, type PackageCheck } from '../case-export/export-pac
 
 const MAX_PACKAGE_BYTES = 500 * 1024 * 1024;
 
-const upload = multer({ dest: tmpdir(), limits: { fileSize: MAX_PACKAGE_BYTES, files: 1 } }).single('package');
+const upload = multer({ defParamCharset: 'utf8', dest: tmpdir(), limits: { fileSize: MAX_PACKAGE_BYTES, files: 1 } }).single('package');
 
 export type LedgerState = 'matches' | 'differs' | 'not_anchored' | 'unavailable';
 

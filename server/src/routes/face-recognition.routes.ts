@@ -32,7 +32,7 @@ faceRecognitionRouter.post('/:id/reject',
 );
 
 import multer from 'multer';
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // No case resolver: a search is scoped to a station, not to a case. The permission is checked
 // before the upload is read.

@@ -40,7 +40,7 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
   const fromQuery = evidenceSourceTypeSchema.optional().parse(req.query.sourceType);
   let declaredType: string | undefined;
 
-  const bb = busboy({ headers: req.headers, limits: { files: 20 } });
+  const bb = busboy({ headers: req.headers, limits: { files: 20 }, defParamCharset: 'utf8' });
   
   const results: any[] = [];
   const errors: any[] = [];
@@ -319,9 +319,10 @@ export async function downloadWorkingCopy(req: Request, res: Response): Promise<
     sizeBytes: BigInt(markedBuffer.length), role, classification,
   });
 
+  // Encodes names a header cannot carry as written (Hindi, quotes); sets a type that is replaced below.
+  res.attachment(evidence.originalFileName);
   res.set({
     'Content-Type': evidence.detectedMimeType ?? 'application/octet-stream',
-    'Content-Disposition': `attachment; filename="${evidence.originalFileName}"`,
     'Cache-Control': 'no-store',
     'X-Watermark-Id': watermarkId.slice(0, 8),
     ...(stepUpRequired ? { 'X-Step-Up-Required': '1' } : {}),

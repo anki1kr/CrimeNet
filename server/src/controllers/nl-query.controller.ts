@@ -66,7 +66,7 @@ function readChatForm(
 ): Promise<ChatForm> {
   let parser: busboy.Busboy;
   try {
-    parser = busboy({ headers: req.headers, limits: { files: 1 } });
+    parser = busboy({ headers: req.headers, limits: { files: 1 }, defParamCharset: 'utf8' });
   } catch {
     throw AppError.badRequest(400, 'A multipart form is required');
   }

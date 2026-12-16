@@ -39,17 +39,18 @@ export async function resolveEvidenceAccess(
   });
   if (!file) throw AppError.notFound(404, 'Evidence not found');
 
-  // 2. Check if user has case-level access (assigned case)
-  const caseAccess = await resolveCaseAccess(user, file.caseId, 'read');
+  // 2. Check if user has case-level access (assigned case). Downloading is asked for by name, so that
+  //    a view-only assignment or emergency access cannot take a copy.
+  const caseAccess = await resolveCaseAccess(user, file.caseId, level === 'DOWNLOAD' ? 'download' : 'read');
   if (caseAccess.allowed) {
     await logAuditAction({
       userId: user.id,
       action: level === 'DOWNLOAD' ? 'EVIDENCE_DOWNLOAD' : 'EVIDENCE_VIEW',
       resourceType: 'evidence',
       resourceId: evidenceFileId,
-      metadata: { via: 'case-assignment', caseId: file.caseId },
+      metadata: { via: caseAccess.via, caseId: file.caseId },
     });
-    return { allowed: true, via: 'case-assignment' };
+    return { allowed: true, via: caseAccess.via === 'break-glass' ? 'break-glass' : 'case-assignment' };
   }
 
   // 3. Check for an active AccessGrant
