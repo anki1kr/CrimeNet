@@ -162,7 +162,8 @@ def rasterize_svg(file: UploadFile = File(...), key: str = Depends(verify_intern
             if 'script' in elem.tag.lower() or 'foreignobject' in elem.tag.lower():
                 elem.clear()
         sanitized = ElementTree.tostring(tree)
-        png_data = cairosvg.svg2png(bytestring=sanitized)
+        # An SVG may declare no size; fall back to the 300x150 a browser would use.
+        png_data = cairosvg.svg2png(bytestring=sanitized, parent_width=300, parent_height=150)
         return Response(content=png_data, media_type="image/png")
     except Exception:
         raise HTTPException(400, "Invalid or hostile SVG")
