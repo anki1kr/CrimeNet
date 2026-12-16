@@ -35,7 +35,8 @@ export async function extractPages(buffer: Buffer, password?: string): Promise<P
       totalPages: result.totalPages,
       text,
       tables: page.tables,
-      pageClass: page.pageClass
+      pageClass: page.pageClass,
+      confidence: page.confidence ?? undefined
     });
   }
 

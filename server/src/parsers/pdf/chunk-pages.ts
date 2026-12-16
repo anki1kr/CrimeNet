@@ -117,7 +117,7 @@ const pdfParser: FileParser = {
         await createAndAnchorArtifact(opts.sourceId, 'TABLE_JSON', JSON.stringify(fullTables, null, 2), 'document-analysis-service', '1.0');
       }
       
-      const hasLowConfidence = pages.some(p => (p as any).confidence !== undefined && (p as any).confidence < 0.7);
+      const hasLowConfidence = pages.some(p => p.confidence !== undefined && p.confidence < 0.7);
       if (hasLowConfidence) {
         await prisma.evidenceFile.update({
           where: { id: opts.sourceId },

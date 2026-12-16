@@ -75,6 +75,8 @@ export interface PageText {
   text: string;
   tables?: any[];
   pageClass?: string;
+  /** Mean OCR score of the page, 0 to 1; absent when the text was not read by OCR. */
+  confidence?: number;
 }
 
 // ---------------------------------------------------------------------------
