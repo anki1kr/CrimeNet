@@ -170,6 +170,11 @@ export function UnifiedTimeline({
           <Badge variant="secondary" className="font-mono text-xs">
             {filteredEvents.length} / {rawEvents.length} Events
           </Badge>
+          {caseId && (
+            <Badge variant="outline" className="font-mono text-[11px] hidden sm:inline-flex">
+              Case: {caseId}
+            </Badge>
+          )}
         </div>
 
         {/* Search Input */}
