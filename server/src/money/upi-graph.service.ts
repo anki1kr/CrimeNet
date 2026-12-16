@@ -1,4 +1,5 @@
 import prisma from '../lib/db.js';
+import { loadCasePeople, protectedAssets } from '../cases/case-entities.service.js';
 
 export interface UpiGraphResult {
   nodes: {
@@ -69,7 +70,19 @@ export async function buildUpiGraph(caseId: string): Promise<UpiGraphResult> {
   }
   edges.push(...moved.values());
 
+  // A protected person's account and its handles leave the server as on the case chart: unnamed,
+  // under stand-in ids.
+  const hidden = await protectedAssets((await loadCasePeople(caseId)).protectedIds);
+  const standIns = new Map<string, string>();
+  const standIn = (id: string) => {
+    const shown = standIns.get(id) ?? `protected-${standIns.size + 1}`;
+    standIns.set(id, shown);
+    return shown;
+  };
+
   accounts.forEach(acc => {
+    const masked = hidden.has(acc.id);
+    const accountId = masked ? standIn(acc.id) : acc.id;
     const stats = accountStats.get(acc.id);
     let isCashOutPoint = false;
     
@@ -81,25 +94,31 @@ export async function buildUpiGraph(caseId: string): Promise<UpiGraphResult> {
     }
 
     nodes.push({
-      id: acc.id,
+      id: accountId,
       type: 'ACCOUNT',
-      label: acc.accountNumber,
+      label: masked ? 'Protected account' : acc.accountNumber,
       isCashOutPoint,
     });
 
     acc.paymentHandles.forEach(vpa => {
+      const handleId = masked ? standIn(vpa.id) : vpa.id;
       nodes.push({
-        id: vpa.id,
+        id: handleId,
         type: 'VPA',
-        label: vpa.vpa,
+        label: masked ? 'Protected handle' : vpa.vpa,
       });
       edges.push({
-        source: acc.id,
-        target: vpa.id,
+        source: accountId,
+        target: handleId,
         type: 'HAS_VPA'
       });
     });
   });
+
+  for (const edge of edges) {
+    edge.source = standIns.get(edge.source) ?? edge.source;
+    edge.target = standIns.get(edge.target) ?? edge.target;
+  }
 
   return { nodes, edges };
 }
