@@ -91,7 +91,7 @@ export function CaseChart() {
         <span className="ml-auto text-xs text-[#A3AEC6]">Invented sample case</span>
       </div>
 
-      <div className="h-[340px] sm:h-[380px] [--xy-attribution-background-color:transparent] [&_.react-flow__attribution_a]:!text-[#A3AEC6]">
+      <div className="h-[340px] sm:h-[380px] [--xy-attribution-background-color:transparent] [&_.react-flow]:!bg-transparent [&_.react-flow__attribution_a]:!text-[#A3AEC6]">
         <ReactFlow
           nodes={nodes}
           edges={edges}
