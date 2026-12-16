@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import * as warrantController from '../controllers/warrant.controller.js';
+import { AppError } from '../types/app-error.js';
 
 export const warrantRouter = Router();
 
@@ -12,7 +13,14 @@ warrantRouter.use(requireAuth);
 // GET /api/warrants?caseId=&status= — list warrants
 warrantRouter.get('/',
   withAudit('READ', 'warrant'),
-  requirePermission('warrant', 'read'),
+  requirePermission('warrant', 'read', {
+    // The list is case-scoped: caseId is mandatory and access-checked (no system-wide listing).
+    caseResolver: async (req) => {
+      const caseId = typeof req.query.caseId === 'string' ? req.query.caseId : undefined;
+      if (!caseId) throw AppError.badRequest(400, 'caseId query parameter is required');
+      return caseId;
+    },
+  }),
   asyncHandler(warrantController.listWarrants),
 );
 

@@ -252,8 +252,26 @@ export const envSchema = z.object({
   }
 });
 
+/**
+ * A variable set to an empty (or whitespace-only) string counts as unset, so a copied
+ * `.env.example` with blank optional keys (`OIDC_ISSUER=`, `COI_PEPPER=`, ...) does not fail
+ * `.url()` / `.email()` / `.min()` checks. Required keys left blank still fail as "required".
+ */
+export function normaliseRawEnv(raw: Record<string, string | undefined>): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined || value.trim() === '') continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+export function parseEnv(raw: Record<string, string | undefined>) {
+  return envSchema.safeParse(normaliseRawEnv(raw));
+}
+
 // Parse once — throws a ZodError with a clear message if validation fails.
-const parsed = envSchema.safeParse(rawEnv);
+const parsed = parseEnv(rawEnv);
 
 if (!parsed.success) {
   logger.error('❌ Invalid environment variables:');

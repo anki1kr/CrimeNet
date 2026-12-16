@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "gen:api": "openapi-typescript ../server/openapi.json -o lib/api/generated-types.ts",
     "check:size": "bun run ../server/scripts/check-file-size.ts"
   },
   "dependencies": {

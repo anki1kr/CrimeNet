@@ -1,6 +1,7 @@
 import prisma from '../lib/db.js';
+import type { AuditStats } from './audit-stats.schemas.js';
 
-export async function getAuditStats() {
+export async function getAuditStats(): Promise<AuditStats> {
   const [
     totalEvents,
     deniedEvents,
@@ -29,7 +30,7 @@ export async function getAuditStats() {
     WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
     GROUP BY hour
     ORDER BY hour ASC;
-  ` as any[];
+  ` as { hour: Date; count: bigint | number }[];
 
   return {
     chainIntegrity: {
@@ -37,7 +38,7 @@ export async function getAuditStats() {
       lastVerificationTime: new Date().toISOString(),
       lastExternalCheckpoint: new Date(Date.now() - 3600000).toISOString()
     },
-    eventsPerHour: hourly.map(h => ({ hour: h.hour, count: Number(h.count) })),
+    eventsPerHour: hourly.map(h => ({ hour: new Date(h.hour).toISOString(), count: Number(h.count) })),
     outcomes: {
       allowed: totalEvents - deniedEvents,
       denied: deniedEvents

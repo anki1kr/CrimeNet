@@ -53,9 +53,9 @@ export function UnifiedTimeline({
   isLoading: propLoading
 }: UnifiedTimelineProps) {
   // Query case timeline if propEvents not provided
-  const { data: queryData, isLoading: queryLoading } = useQuery({
+  const { data: queryData, isLoading: queryLoading } = useQuery<TimelineEvent[]>({
     queryKey: ['case-timeline', caseId],
-    queryFn: async () => {
+    queryFn: async (): Promise<TimelineEvent[]> => {
       if (!caseId) return [];
       const res = await fetch(`/api/cases/${caseId}/timeline`);
       if (!res.ok) return [];
@@ -65,7 +65,7 @@ export function UnifiedTimeline({
     enabled: Boolean(!propEvents && caseId)
   });
 
-  const rawEvents = React.useMemo(() => propEvents || queryData || [], [propEvents, queryData]);
+  const rawEvents = React.useMemo<TimelineEvent[]>(() => propEvents || queryData || [], [propEvents, queryData]);
   const isLoading = propLoading || queryLoading;
 
   const [zoom, setZoom] = useState<TimelineZoomLevel>(initialZoom);

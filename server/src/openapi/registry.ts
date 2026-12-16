@@ -2,7 +2,7 @@ import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { createPoliceStationBodySchema, updatePoliceStationBodySchema } from '../validations/police-station.validation.js';
 import './setup.js';
-import { dashboardScopeSchema, dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
+import { registerComponents } from './components.js';
 import { FollowUpCallsRequestSchema, TowerDumpRequestSchema, FirstLastContactRequestSchema, ConferenceCallsRequestSchema, TopContactsRequestSchema, ImeiImsiMapRequestSchema, BurstDetectionRequestSchema, RoamingPeriodsRequestSchema, CommonNumbersRequestSchema, LocationTrailRequestSchema, ActivityHeatmapRequestSchema } from '../cdr/cdr.schemas.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
 import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
@@ -65,14 +65,8 @@ registry.registerPath({
   }
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/audit/stats',
-  request: { query: z.object({}).passthrough() },
-  responses: {
-    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
-});
+// /api/audit/stats and /api/dashboard/summary are registered with named schemas in components.ts
+registerComponents(registry);
 
 registry.registerPath({
   method: 'get',

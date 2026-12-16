@@ -19,10 +19,18 @@ export const POLICY_MATRIX: PolicyMatrix = {
     entityResolution: { read: { scope: 'assignment' }, decide: { scope: 'assignment' } },
     face:             { search: { scope: 'station' },  decide: { scope: 'assignment' } },
     faceMatch:        { read: { scope: 'station' }, write: { scope: 'station' } },
-    warrant:          { request: { scope: 'assignment' } },
+    warrant:          { read: { scope: 'assignment' }, request: { scope: 'assignment' } },
     memory:           { readOwn: { scope: 'assignment' }, eraseOwn: { scope: 'assignment' } },
+    // CDR analytics + tower-master import, money-trail tracer (P13 / P22-A)
+    cdr:              { read: { scope: 'assignment' }, write: { scope: 'assignment' } },
+    money:            { read: { scope: 'assignment' } },
+    // Offence catalogue picker (reference data, P22-D)
+    offence:          { read: { scope: 'all' } },
+    // Station list (needed to create cases / pick a station); no write
+    policeStation:    { read: { scope: 'all' } },
     // Legacy resource aliases
-    person:           { read: { scope: 'assignment' } },
+    // viewSensitive: investigating officer's recorded order (P22-C), assignment-scoped
+    person:           { read: { scope: 'assignment' }, viewSensitive: { scope: 'assignment' } },
     map:              { read: { scope: 'station' } },
     graphWrite:       { write: { scope: 'assignment' } },
     caseExport:       { write: { scope: 'assignment' } },
@@ -41,29 +49,38 @@ export const POLICY_MATRIX: PolicyMatrix = {
     entityResolution: { read: { scope: 'station' }, decide: { scope: 'station' }, unmerge: { scope: 'station' } },
     face:             { search: { scope: 'station' }, decide: { scope: 'station' } },
     faceMatch:        { read: { scope: 'station' }, write: { scope: 'station' } },
-    warrant:          { request: { scope: 'station' }, approve: { scope: 'station' }, revoke: { scope: 'station' } },
+    warrant:          { read: { scope: 'station' }, request: { scope: 'station' }, approve: { scope: 'station' }, revoke: { scope: 'station' } },
     user:             { invite: { scope: 'station' }, revoke: { scope: 'station' } },
     station:          { manage: { scope: 'station' } },
     memory:           { readOwn: { scope: 'station' }, eraseOwn: { scope: 'station' } },
-    person:           { read: { scope: 'station' } },
+    cdr:              { read: { scope: 'station' }, write: { scope: 'station' } },
+    money:            { read: { scope: 'station' } },
+    offence:          { read: { scope: 'all' } },
+    // viewSensitive: SUPERVISOR approves unmasking (P04 design 1, P22-C)
+    person:           { read: { scope: 'station' }, viewSensitive: { scope: 'station' } },
     map:              { read: { scope: 'station' } },
     graphWrite:       { write: { scope: 'station' } },
     caseExport:       { write: { scope: 'station' } },
     auditLog:         { read: { scope: 'station' } },
     crossCaseSearch:  { read: { scope: 'station' } },
-    policeStation:    { manage: { scope: 'station' } },
+    policeStation:    { read: { scope: 'all' }, manage: { scope: 'station' } },
     // X1 Need-to-Know
     accessRequest:    { read: { scope: 'station' }, write: { scope: 'station' } },
     accessGrant:      { read: { scope: 'station' }, write: { scope: 'station' } },
     inquiry:          { write: { scope: 'station' } },
   },
 
+  // ANALYST: read-only analytics on granted cases (P04 design 1).
   ANALYST: {
     case:    { read: { scope: 'assignment' } },
     graph:   { read: { scope: 'assignment' } },
     map:     { read: { scope: 'assignment' } },
     person:  { read: { scope: 'assignment' } },
     evidence:{ read: { scope: 'assignment' } },
+    cdr:     { read: { scope: 'assignment' } },
+    money:   { read: { scope: 'assignment' } },
+    offence: { read: { scope: 'all' } },
+    policeStation: { read: { scope: 'all' } },
   },
 
   FORENSIC_EXPERT: {
@@ -71,8 +88,12 @@ export const POLICY_MATRIX: PolicyMatrix = {
     evidence: { read: { scope: 'assignment' }, download: { scope: 'assignment' }, verify: { scope: 'assignment' } },
     graph:    { read: { scope: 'assignment' } },
     person:   { read: { scope: 'assignment' } },
+    offence:  { read: { scope: 'all' } },
+    policeStation: { read: { scope: 'all' } },
   },
 
+  // ADMIN: users / stations / config only. Case content only through
+  // ADMIN_CASE_ACCESS=true, enforced in case-access.service.ts — never here.
   ADMIN: {
     user:          { invite: { scope: 'all' }, revoke: { scope: 'all' }, changeRole: { scope: 'all' } },
     station:       { manage: { scope: 'all' } },
@@ -80,14 +101,8 @@ export const POLICY_MATRIX: PolicyMatrix = {
     audit:         { read: { scope: 'all' }, verify: { scope: 'all' } },
     auditLog:      { read: { scope: 'all' } },
     userManagement:{ read: { scope: 'all' }, write: { scope: 'all' } },
-    policeStation: { manage: { scope: 'all' } },
-    // Temporarily added for demo so Admin sees everything:
-    case:          { read: { scope: 'all' }, create: { scope: 'all' }, update: { scope: 'all' } },
-    graph:         { read: { scope: 'all' } },
-    map:           { read: { scope: 'all' } },
-    person:        { read: { scope: 'all' } },
-    evidence:      { read: { scope: 'all' }, upload: { scope: 'all' } },
-    accessRequest: { read: { scope: 'all' }, approve: { scope: 'all' } },
+    policeStation: { read: { scope: 'all' }, write: { scope: 'all' }, manage: { scope: 'all' } },
+    offence:       { read: { scope: 'all' } },
   },
 
   // AUDIT_LOGGER: audit log, security alerts, and tripwire management ONLY.

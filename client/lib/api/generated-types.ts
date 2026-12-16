@@ -217,6 +217,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    scope?: "me" | "station" | "org";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Role-specific dashboard summary */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: components["schemas"]["DashboardSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit/stats": {
         parameters: {
             query?: never;
@@ -233,13 +274,17 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Success */
+                /** @description Audit dashboard statistics */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: components["schemas"]["AuditStats"];
+                        };
                     };
                 };
             };
@@ -3438,12 +3483,7 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    name?: string;
-                    code?: string;
-                    district?: string;
-                    state?: string;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -3471,12 +3511,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": {
-                        name: string;
-                        code: string;
-                        district: string;
-                        state: string;
-                    };
+                    "application/json": unknown;
                 };
             };
             responses: {
@@ -3506,12 +3541,7 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    name?: string;
-                    code?: string;
-                    district?: string;
-                    state?: string;
-                };
+                query?: never;
                 header?: never;
                 path: {
                     id: string;
@@ -3568,12 +3598,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": {
-                        name?: string;
-                        code?: string;
-                        district?: string;
-                        state?: string;
-                    };
+                    "application/json": unknown;
                 };
             };
             responses: {
@@ -3964,7 +3989,172 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        DashboardSummary: {
+            /** @enum {string} */
+            role: "INSPECTOR";
+            openCases: {
+                id: string;
+                title: string;
+                evidenceReadiness: number;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+            evidencePipeline: {
+                processing: number;
+                failed: number;
+                needsReview: number;
+            };
+            accessRequests: {
+                id: string;
+                resourceId: string;
+                status: string;
+                /** Format: date-time */
+                expiresAt?: string;
+            }[];
+            reviewTasks: {
+                entityResolution: number;
+                faceCandidates: number;
+            };
+            groupNotices: {
+                id: string;
+                message: string;
+                /** Format: date-time */
+                timestamp: string;
+            }[];
+            recentActivity: {
+                id: string;
+                action: string;
+                /** Format: date-time */
+                timestamp: string;
+            }[];
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "SUPERVISOR";
+            approvalsQueue: {
+                id: string;
+                type: string;
+                requester: {
+                    id: string;
+                    name: string;
+                    role: string;
+                    station?: string;
+                    activeGrants: number;
+                };
+                /** Format: date-time */
+                slaDeadline: string;
+                /** @enum {string} */
+                urgency: "ROUTINE" | "URGENT" | "CRITICAL";
+            }[];
+            teamCaseload: {
+                active: number;
+                stalled: number;
+                avgAgeDays: number;
+            };
+            exportsAwaiting: number;
+            warrantsAwaiting: number;
+            recentIncidents: {
+                id: string;
+                title: string;
+                lat: number;
+                lng: number;
+            }[];
+            approvalQuality: {
+                score: number;
+                trend: number;
+            };
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "AUDIT_LOGGER";
+            securityPosture: {
+                auditChainIntact: boolean;
+                /** Format: date-time */
+                lastVerified: string;
+                /** Format: date-time */
+                lastExternalCheckpoint: string;
+            };
+            alertsBySeverity: {
+                critical: number;
+                high: number;
+                medium: number;
+                low: number;
+            };
+            tripwireHits: number;
+            reviewQueueCompletion: number;
+            breakGlassUses: number;
+            /** Format: date-time */
+            lastUpdated: string;
+        } | {
+            /** @enum {string} */
+            role: "ADMIN";
+            users: {
+                total: number;
+                activeToday: number;
+            };
+            invites: {
+                pending: number;
+                expiringSoon: number;
+            };
+            mfaAdoption: number;
+            systemHealth: {
+                queueDepth: number;
+                /** @enum {string} */
+                providerStatus: "HEALTHY" | "DEGRADED" | "DOWN";
+                vectorDrift: number;
+                graphDrift: number;
+            };
+            backupStatus: {
+                /** Format: date-time */
+                lastBackup: string;
+                /** Format: date-time */
+                lastRestoreDrill: string;
+                /** @enum {string} */
+                status: "SUCCESS" | "FAILED" | "PENDING";
+            };
+            /** Format: date-time */
+            lastUpdated: string;
+        };
+        AuditStats: {
+            chainIntegrity: {
+                verifiedThroughSeq: number;
+                lastVerificationTime: string;
+                lastExternalCheckpoint: string;
+            };
+            eventsPerHour: {
+                hour: string;
+                count: number;
+            }[];
+            outcomes: {
+                allowed: number;
+                denied: number;
+            };
+            alerts: {
+                critical: number;
+                high: number;
+                medium: number;
+                low: number;
+            };
+            counters: {
+                tripwireHits: number;
+                breakGlass: number;
+            };
+            topAccessedCases: {
+                caseId: string;
+                title?: string;
+                count: number;
+            }[];
+            topActors: {
+                userId: string;
+                name?: string;
+                role?: string;
+                count: number;
+            }[];
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;

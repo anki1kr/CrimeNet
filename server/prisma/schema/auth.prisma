@@ -92,6 +92,8 @@ model User {
   banReason  String?
   banExpires DateTime?
 
+  twoFactorEnabled Boolean? @default(false) // Better Auth `twoFactor` plugin
+
   sessions   Session[]
   accounts   Account[]
   twoFactors TwoFactor[]
@@ -155,6 +157,7 @@ model Session {
   expiresAt DateTime
   ipAddress String?
   userAgent String?
+  impersonatedBy String? // Better Auth `admin` plugin
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -279,12 +282,15 @@ model Passkey {
   publicKey      String
   userId         String
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  webauthnUserID String
+  credentialID   String
   counter        Int
   deviceType     String
   backedUp       Boolean
   transports     String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime? @default(now())
+  aaguid         String?
 
+  @@index([userId])
+  @@index([credentialID])
   @@map("passkey")
 }

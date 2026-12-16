@@ -24,7 +24,22 @@ import type {
   ExpiringGrantData,
   BreakGlassReviewData,
   AccessItemStatus,
+  ApproverQualityMetrics,
 } from './types';
+
+// No server endpoint serves approver metrics yet; show zeros (same as before) with the real type.
+const EMPTY_APPROVER_METRICS: ApproverQualityMetrics = {
+  avgLatencyMinutes: 0,
+  targetSlaMinutesRoutine: 60,
+  targetSlaMinutesUrgent: 10,
+  slaAdherenceRate: 0,
+  approvalRate: 0,
+  viewDowngradeRate: 0,
+  denyRate: 0,
+  avgResponseUrgentMinutes: 0,
+  totalReviewedThisMonth: 0,
+  twoApproverAgreedRate: 0,
+};
 
 import { ApproverQualityPanel } from './approver-quality-panel';
 import { RequestCard } from './request-card';
@@ -242,7 +257,7 @@ export function ApprovalsInbox() {
   return (
     <div className="space-y-6 w-full">
       {/* Approver Quality Panel for Self-Review */}
-      <ApproverQualityPanel metrics={{ averageLatencyHours: 0, approvalRate: 0, overrideRate: 0, rank: "Unknown" }} />
+      <ApproverQualityPanel metrics={EMPTY_APPROVER_METRICS} />
 
       {/* Dynamic Notification Banner */}
       {bannerFeedback && (

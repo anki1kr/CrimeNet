@@ -50,6 +50,7 @@ def test_rasterize_svg():
         "/rasterize-svg",
         headers=HEADERS,
         files={"file": ("test.svg", svg_content, "image/svg+xml")}
+    )
     assert response.status_code == 200
 
 from unittest.mock import patch

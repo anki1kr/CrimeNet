@@ -24,5 +24,5 @@ export const getDashboardSummary = asyncHandler(async (req: Request, res: Respon
     metadata: { scope, role }
   });
 
-  return AppResponse.ok(res, summary);
+  return AppResponse.ok(res, 'Dashboard summary retrieved', summary);
 });

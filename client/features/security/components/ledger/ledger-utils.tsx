@@ -110,7 +110,6 @@ export function normalizeTransactions(rawData: any): AnchoredObject[] {
     };
   });
 
-  const categoriesPresent = new Set(normalizedApiTxs.map(t => t.category));
-  const backfill = MOCK_ANCHORED_OBJECTS.filter(m => !categoriesPresent.has(m.category));
-  return [...normalizedApiTxs, ...backfill].sort((a, b) => b.seq - a.seq);
+  // Only real ledger rows are shown; the former mock backfill (MOCK_ANCHORED_OBJECTS) no longer exists.
+  return normalizedApiTxs.sort((a, b) => b.seq - a.seq);
 }

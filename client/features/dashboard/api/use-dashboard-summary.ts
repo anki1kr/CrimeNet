@@ -14,7 +14,8 @@ export function useDashboardSummary(scope: 'me' | 'station' | 'org' = 'me') {
         }
       });
       if (error) throw error;
-      return data as DashboardSummary;
+      // Server answers with the AppResponse envelope { success, message, data }.
+      return data?.data as DashboardSummary;
     },
     // The server caches for 30s, so we can set staleTime to 30s as well
     staleTime: 30000,
