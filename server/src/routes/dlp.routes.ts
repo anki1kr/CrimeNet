@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
+import { withAudit } from '../middleware/audit.middleware.js';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { createTripwire, deactivateTripwire, getTripwireStats } from '../dlp/tripwire.service.js';
@@ -59,6 +60,7 @@ dlpRouter.post('/tripwires',
 );
 
 dlpRouter.get('/tripwires',
+  withAudit('READ', 'tripwire'),
   requirePermission('tripwire', 'read'),
   asyncHandler(async (req, res) => {
     const stationId = (req.query.stationId as string | undefined);
@@ -127,6 +129,7 @@ dlpRouter.delete('/devices/:id',
 // ── Watermark trace (AUDIT_LOGGER only) ──────────────────────────────────────
 
 watermarkRouter.post('/trace',
+  withAudit('READ', 'watermark-trace'),
   requirePermission('tripwire', 'read'), // Reuse tripwire read = AUDIT_LOGGER
   express.raw({ type: ['image/*', 'application/octet-stream'], limit: '25mb' }),
   asyncHandler(async (req, res) => {

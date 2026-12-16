@@ -24,11 +24,13 @@ async function faceCaseResolver(req: Request): Promise<string | null> {
 }
 
 faceRecognitionRouter.get('/case/:caseId',
+  withAudit('READ', 'face-recognition'),
   requirePermission('face', 'decide', { caseResolver: async (req) => String(req.params.caseId) }),
   asyncHandler(faceController.listFaces),
 );
 
 faceRecognitionRouter.get('/:id/image',
+  withAudit('READ', 'face-recognition'),
   requirePermission('evidence', 'read', { caseResolver: faceCaseResolver }),
   asyncHandler(sendFaceImage),
 );

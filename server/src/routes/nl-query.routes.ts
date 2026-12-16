@@ -12,7 +12,7 @@ export const nlQueryRouter = Router();
 nlQueryRouter.use(requireAuth);
 
 // GET /api/nl-query/changes — proposed changes this user may decide
-nlQueryRouter.get('/changes', requirePermission('graph', 'approveWrite'), asyncHandler(handleListChanges));
+nlQueryRouter.get('/changes', withAudit('READ', 'pending-change'), requirePermission('graph', 'approveWrite'), asyncHandler(handleListChanges));
 
 // POST /api/nl-query — case access checked in controller (caseId in body)
 nlQueryRouter.post('/',

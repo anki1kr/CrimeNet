@@ -50,6 +50,7 @@ auditRouter.get(
 
 auditRouter.get(
   '/tail',
+  withAudit('READ', 'audit-log'),
   requirePermission('auditLog', 'read'),
   asyncHandler(async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');

@@ -1,23 +1,94 @@
 import { describe, it, expect } from 'bun:test';
-import { app } from '../src/app.js';
+import { registerRoutes } from '../src/routes/index.js';
 import { getRegisteredRoutes } from '../src/utils/route-registry.js';
 
-describe('Route Registry (P04 & P06)', () => {
-  it('should list registered routes', () => {
-    const routes = getRegisteredRoutes(app);
-    expect(routes).toBeDefined();
+/** No wrapper here because the handler, or the service under it, writes a fuller entry itself. */
+const RECORDS_ITS_OWN = [
+  'GET /api/dashboard/summary',
+  'POST /api/users/:id/suspend',
+  'POST /api/users/:id/restore',
+  'POST /api/users/:id/end-sessions',
+  'POST /api/cases/:caseId/team',
+  'DELETE /api/cases/:caseId/team/:userId',
+  'GET /api/cases/:caseId/cdr/numbers',
+  'POST /api/cases/:caseId/cdr/common-numbers',
+  'POST /api/cases/:caseId/cdr/top-contacts',
+  'POST /api/cases/:caseId/cdr/first-last',
+  'POST /api/cases/:caseId/cdr/imei-imsi',
+  'POST /api/cases/:caseId/cdr/tower-dump',
+  'POST /api/cases/:caseId/cdr/location-trail',
+  'POST /api/cases/:caseId/cdr/conference-calls',
+  'POST /api/cases/:caseId/cdr/follow-up-calls',
+  'POST /api/cases/:caseId/cdr/activity-heatmap',
+  'POST /api/cases/:caseId/cdr/burst-detection',
+  'POST /api/cases/:caseId/cdr/roaming-periods',
+  'POST /api/cases/:caseId/cdr/towers/import',
+  'POST /api/cases/:id/money/trail',
+  'POST /api/cases/:id/money/mule-score',
+  'GET /api/cases/:id/money/upi-graph',
+  'POST /api/cases/:id/money/watch-list',
+  'POST /api/faces/search',
+  'POST /api/audit/snapshot',
+  'POST /api/unmask',
+  'POST /api/erasure/request',
+  'POST /api/erasure/:id/execute',
+  'GET /api/cases/:caseId/threads',
+  'GET /api/cases/:caseId/journal',
+  'POST /api/cases/:caseId/facts',
+  'GET /api/threads/:id/messages',
+  'DELETE /api/threads/:id',
+  'POST /api/facts/:id/:action',
+  'POST /api/inquiries',
+  'POST /api/search/cross-scope',
+  'POST /api/access-requests',
+  'GET /api/access-requests',
+  'POST /api/access-requests/:id/items/:itemId/decide',
+  'POST /api/access-requests/:id/withdraw',
+  'DELETE /api/access-requests/grants/:id',
+  'POST /api/dlp/tripwires',
+  'DELETE /api/dlp/tripwires/:id',
+  'POST /api/insider/admin/personnel-events',
+  'POST /api/insider/acknowledge-notice',
+  'GET /api/insider/heatmap',
+  'GET /api/insider/alerts',
+];
+
+/** Holds no case data: service health, the caller's own settings and limits, reference lists. */
+const NOT_CASE_DATA = [
+  'GET /healthz',
+  'GET /readyz',
+  'GET /api/health/ready',
+  'GET /api/me/permissions',
+  'GET /api/me/preferences',
+  'PUT /api/me/preferences',
+  'GET /api/playbooks',
+  'POST /api/playbooks',
+  'GET /api/offences',
+  'POST /api/telemetry',
+  'GET /api/dlp/budget',
+  'GET /api/dlp/devices',
+  'POST /api/dlp/devices',
+  'DELETE /api/dlp/devices/:id',
+  'GET /api/access-requests/grants/mine',
+  'GET /api/cases/:caseId/team/candidates',
+];
+
+describe('Route Registry', () => {
+  const routes = getRegisteredRoutes(registerRoutes);
+  const name = (r: { method: string; path: string }) => `${r.method} ${r.path}`;
+
+  it('sees the mounted routes', () => {
+    expect(routes.length).toBeGreaterThan(100);
+    expect(routes.map(name)).toContain('GET /api/cases/:id');
   });
 
-  it('every non-auth /api route must have an audit tag', () => {
-    const routes = getRegisteredRoutes(app);
-    const apiRoutes = routes.filter(r => r.path.startsWith('/api/') && !r.path.startsWith('/api/auth') && !r.path.startsWith('/api/inngest'));
-    
-    for (const route of apiRoutes) {
-      if (route.path === '/api/health') continue;
-      
-      if (!route.hasAudit) {
-        throw new Error(`Route ${route.method} ${route.path} is missing withAudit wrapper.`);
-      }
-    }
+  it('every route that touches case data has an audit tag or records its own entry', () => {
+    const listed = new Set([...RECORDS_ITS_OWN, ...NOT_CASE_DATA]);
+    expect(routes.filter((r) => !r.hasAudit && !listed.has(name(r))).map(name)).toEqual([]);
+  });
+
+  it('lists no route that is gone or has since been tagged', () => {
+    const untagged = new Set(routes.filter((r) => !r.hasAudit).map(name));
+    expect([...RECORDS_ITS_OWN, ...NOT_CASE_DATA].filter((entry) => !untagged.has(entry))).toEqual([]);
   });
 });
