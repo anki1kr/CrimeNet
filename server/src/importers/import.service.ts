@@ -17,7 +17,7 @@ import type {
   ColumnMapping, RowError, NormalisedCdrRow, NormalisedTxRow,
 } from './types.js';
 import { AppError } from '../types/app-error.js';
-import { requestGraphProjection } from '../graph/request-projection.js';
+import { requestGraphProjection, requestTowerResolve } from '../graph/request-projection.js';
 
 const MAX_PREVIEW_ROWS = 20;
 const SLICE_SIZE = 50000;
@@ -157,9 +157,10 @@ export async function commitImport(
   });
   if (!file) throw AppError.notFound(404, 'Evidence file not found');
 
-  // Idempotency guard. A summary that imported nothing does not count.
+  // A file that came in whole is not imported twice. One with rejected rows can be run again with
+  // a corrected mapping: rows already in are recognised and skipped.
   const previous = file.importSummary as unknown as ImportCommitResult | null;
-  if (previous && previous.inserted + previous.skipped > 0) return previous;
+  if (previous && previous.inserted + previous.skipped > 0 && previous.errorRows.length === 0) return previous;
 
   const fileType = importType(file.sourceType, options.sourceType);
   const caseId = file.caseId;
@@ -247,6 +248,7 @@ export async function commitImport(
     },
   });
   await requestGraphProjection([caseId]);
+  if (fileType === 'CDR') await requestTowerResolve(caseId);
 
   return summary;
 }

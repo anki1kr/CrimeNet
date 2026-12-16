@@ -14,3 +14,8 @@ export async function requestGraphProjection(
     await db.outboxEvent.create({ data: { topic: 'graph.project', payload: { caseId } } });
   }
 }
+
+/** Asks for call records to be matched to the towers on record; every case when none is named. */
+export async function requestTowerResolve(caseId?: string): Promise<void> {
+  await prisma.outboxEvent.create({ data: { topic: 'cdr.towers.resolve', payload: caseId ? { caseId } : {} } });
+}

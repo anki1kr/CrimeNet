@@ -12,6 +12,7 @@
 import { parse } from 'csv-parse/sync';
 import prisma from '../lib/db.js';
 import { logger } from '../utils/logger.js';
+import { requestTowerResolve } from '../graph/request-projection.js';
 
 export interface CellTowerRow {
   cellId:   string;
@@ -91,6 +92,8 @@ export async function importCellTowersFromCsv(csvText: string): Promise<{ upsert
       else { invalid++; logger.warn({ err: r.reason }, '[cell-tower] upsert failed'); }
     }
   }
+  // Calls already on record may name towers that were unknown until now.
+  if (upserted > 0) await requestTowerResolve();
   return { upserted, invalid };
 }
 
@@ -128,6 +131,8 @@ export async function resolveCellTowerFks(
   const first = await prisma.$queryRawUnsafe<{ id: string }[]>(
     resolveSql('firstCellId', 'firstCellTowerId'), caseId ?? null, limit,
   );
-  await prisma.$queryRawUnsafe(resolveSql('lastCellId', 'lastCellTowerId'), caseId ?? null, limit);
-  return first.length;
+  const last = await prisma.$queryRawUnsafe<{ id: string }[]>(
+    resolveSql('lastCellId', 'lastCellTowerId'), caseId ?? null, limit,
+  );
+  return Math.max(first.length, last.length);
 }

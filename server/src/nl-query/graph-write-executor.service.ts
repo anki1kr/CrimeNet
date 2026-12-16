@@ -173,7 +173,11 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
         const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
         if (!e) throw AppError.badRequest(400, `Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
         
-        let result = await commitImport(proposal.evidenceFileId, {}, null, approvedByUserId, 'unknown-holder');
+        // Who holds the account cannot be told from a conversation, and no statement imports without it.
+        if (proposal.format === 'TRANSACTION') {
+          throw AppError.unprocessable(422, 'Import a bank statement from the case screen, where the account holder is chosen.');
+        }
+        let result = await commitImport(proposal.evidenceFileId, undefined, null, approvedByUserId);
         
         await prisma.outboxEvent.create({
             data: {
