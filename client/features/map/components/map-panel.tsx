@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { X, AlertTriangle, Info } from 'lucide-react';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { humanise } from '@/features/cases/lib/format';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,7 +17,7 @@ export interface MapPanelCase {
   offenseType: string;
   status: string;
   occurredAt: string;
-  location: string;
+  location?: string;
   caseNumber?: string;
 }
 
@@ -111,14 +112,14 @@ function CaseRow({ c }: { c: MapPanelCase }) {
             </p>
           )}
           <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-            {formatOccurredAt(c.occurredAt)} · {c.location}
+            {[formatOccurredAt(c.occurredAt), c.location, c.status].filter(Boolean).join(' · ')}
           </p>
         </div>
         <Badge
           variant={offenseBadgeVariant(c.offenseType)}
           className="shrink-0 text-[10px]"
         >
-          {c.offenseType.replace('_', ' ')}
+          {humanise(c.offenseType)}
         </Badge>
       </div>
     </Link>
@@ -219,7 +220,7 @@ export function MapPanel({
         ) : cases.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-32 gap-2 text-center">
             <p className="text-sm text-muted-foreground">
-              No cases visible to you in this area.
+              No incident shown on the map is recorded here.
             </p>
           </div>
         ) : (

@@ -32,8 +32,10 @@ import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 import { registerPMTilesProtocol } from '../lib/pmtiles-protocol';
 import { getMapStyle, getPlainStyle, hasBasemap } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
-import { useMapZones, useMapIncidents, type LocationTrail } from '../hooks/use-map-data';
+import { useMapZones, useMapIncidents, type LocationTrail, type MapIncident } from '../hooks/use-map-data';
 import { useMapLayers } from '../hooks/use-map-layers';
+import { panelCases, type MapSelection } from '../lib/panel-cases';
+import { humanise } from '@/features/cases/lib/format';
 import { cn } from '@/lib/utils';
 import type { LayerVisibility, LayerOpacity } from '../hooks/use-map-layers';
 import type { MapTheme } from '../lib/map-config';
@@ -157,6 +159,7 @@ export function MapView() {
   const [panelH3, setPanelH3] = useState<string | undefined>();
   const [panelRisk, setPanelRisk] = useState<number | undefined>();
   const [panelSample, setPanelSample] = useState<number | undefined>();
+  const [selection, setSelection] = useState<MapSelection | null>(null);
 
   // Toolbar state
   const [isExporting, setIsExporting] = useState(false);
@@ -196,13 +199,15 @@ export function MapView() {
       setPanelH3(h3Index);
       setPanelRisk(riskScore);
       setPanelSample(sampleSize);
+      setSelection({ kind: 'cell', h3Index });
       setPanelOpen(true);
     },
     [],
   );
 
-  const handleIncidentClick = useCallback((incident: any) => {
-    setPanelTitle(`Incident: ${incident.offenseType}`);
+  const handleIncidentClick = useCallback((incident: MapIncident) => {
+    setPanelTitle(`Incident: ${humanise(incident.offenseType).toLowerCase()}`);
+    setSelection({ kind: 'point', lat: incident.lat, lng: incident.lng });
     setPanelH3(undefined);
     setPanelRisk(undefined);
     setPanelSample(undefined);
@@ -463,7 +468,7 @@ export function MapView() {
         isOpen={panelOpen}
         onClose={() => setPanelOpen(false)}
         title={panelTitle}
-        cases={[]}
+        cases={panelCases(selection, incidents)}
         isLoading={false}
         h3Index={panelH3}
         riskScore={panelRisk}
