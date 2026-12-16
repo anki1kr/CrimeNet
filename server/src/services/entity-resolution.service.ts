@@ -1,4 +1,5 @@
 import prisma from '../lib/db.js';
+import type { PersonRoleInCase } from '../generated/prisma/enums.js';
 import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
 import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
 import { metaphone } from 'metaphone';
@@ -28,7 +29,12 @@ export function generateIndicPhoneticKey(name: string): string {
   return key;
 }
 
-export async function resolveExtractedPersons(personNames: string[], caseId: string, evidenceFileId?: string) {
+export async function resolveExtractedPersons(
+  personNames: string[],
+  caseId: string,
+  evidenceFileId?: string,
+  roles: ReadonlyMap<string, PersonRoleInCase> = new Map(),
+) {
   if (!personNames || personNames.length === 0) return [];
   
   const resolvedPersons: any[] = [];
@@ -43,6 +49,8 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
     const nameNormalized = cleaned.toLowerCase();
     const phoneticKeyLat = metaphone(cleaned);
     const phoneticKeyIndic = generateIndicPhoneticKey(cleaned);
+
+    const role = roles.get(rawName) ?? 'ASSOCIATE';
 
     await prisma.$transaction(async (tx) => {
       let newPerson = await tx.person.findFirst({
@@ -60,13 +68,30 @@ export async function resolveExtractedPersons(personNames: string[], caseId: str
             phoneticKeyLat,
             phoneticKeyIndic,
             status: 'UNIDENTIFIED',
+            // Named by the extractor from a document; no officer has confirmed who this is.
+            ...(evidenceFileId ? { identitySource: 'FIR_INFERRED' as const } : {}),
             caseLinks: {
               create: {
                 caseId,
-                role: 'ASSOCIATE'
+                role
               }
             }
           }
+        });
+      } else if (role !== 'ASSOCIATE') {
+        await tx.personCase.upsert({
+          where: { personId_caseId_role: { personId: newPerson.id, caseId, role } },
+          create: { personId: newPerson.id, caseId, role },
+          update: {},
+        });
+      }
+
+      // Where the name came from, so an officer can check it against the page.
+      if (evidenceFileId) {
+        await tx.personEvidenceMention.upsert({
+          where: { personId_evidenceFileId: { personId: newPerson.id, evidenceFileId } },
+          create: { personId: newPerson.id, evidenceFileId },
+          update: {},
         });
       }
 
