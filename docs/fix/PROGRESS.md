@@ -45,7 +45,7 @@ list are kept outside the repository history.
 
 - [ ] P2.1 Integration tests against the real containers
 - [ ] P2.2 Route sweep: every route, every role, empty and seeded database
-- [ ] P2.3 Client/server contract test; no `as any` / `as never` on API paths
+- [x] P2.3 Client/server contract test (passing); `as any` / `as never` on API paths still to review
 - [ ] P2.4 Playwright end to end on the real stack
 - [ ] P2.5 `pytest` per Python service
 - [x] P2.6 `scripts/verify.sh`, run by CI, nothing hidden (defect 22) (`74e5577`; CI runs on `main` only, so it has not run there yet)

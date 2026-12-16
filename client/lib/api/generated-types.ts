@@ -309,6 +309,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/access/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Emergency access records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                reviews: components["schemas"]["BreakGlassView"][];
+                            };
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        caseId: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Emergency access granted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                id: string;
+                                expiresAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/break-glass/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        verdict: "LEGITIMATE" | "QUESTIONABLE" | "ESCALATE";
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: unknown;
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/access-requests/grants/{id}": {
         parameters: {
             query?: never;
@@ -4647,6 +4797,26 @@ export interface components {
         ApiFailure: {
             success: boolean;
             message: string;
+        };
+        BreakGlassView: {
+            id: string;
+            reason: string;
+            createdAt: string;
+            expiresAt: string;
+            reviewedAt: string | null;
+            /** @enum {string|null} */
+            reviewVerdict: "LEGITIMATE" | "QUESTIONABLE" | "ESCALATE" | null;
+            overdue: boolean;
+            officer: {
+                name: string;
+                stationName: string | null;
+            };
+            case: {
+                firNumber: string;
+                firYear: number;
+                /** @enum {string} */
+                classification: "ROUTINE" | "SENSITIVE" | "RESTRICTED";
+            };
         };
     };
     responses: never;

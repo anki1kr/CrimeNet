@@ -32,8 +32,8 @@ export interface CaseAccessResult {
   reason?: string;
 }
 
-/** What a VIEWER assignment may do. Every other action on the case is refused. */
-const VIEWER_ACTIONS: ReadonlySet<string> = new Set(['read', 'readOwn', 'verify', 'search']);
+/** What a VIEWER assignment or emergency access may do. Every other action is refused. */
+const VIEW_ONLY_ACTIONS: ReadonlySet<string> = new Set(['read', 'readOwn', 'verify', 'search']);
 
 export async function resolveCaseAccess(
   user: CaseUser,
@@ -85,7 +85,7 @@ export async function resolveCaseAccess(
     },
   });
   if (assignment) {
-    if (assignment.role === 'VIEWER' && !VIEWER_ACTIONS.has(action)) {
+    if (assignment.role === 'VIEWER' && !VIEW_ONLY_ACTIONS.has(action)) {
       return { allowed: false, via: 'denied', reason: 'Your assignment to this case is read-only' };
     }
     return { allowed: true, via: 'assignment' };
@@ -100,6 +100,9 @@ export async function resolveCaseAccess(
     },
   });
   if (breakGlass) {
+    if (!VIEW_ONLY_ACTIONS.has(action)) {
+      return { allowed: false, via: 'denied', reason: 'Emergency access is view only' };
+    }
     // Audit every access via break-glass; no audit record, no access.
     await logAuditAction({
       userId: user.id,
@@ -150,7 +153,11 @@ export async function buildCaseScope(user: CaseUser): Promise<Record<string, unk
       where: { userId: user.id, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
       select: { caseId: true },
     });
-    const assignedIds = assignedCaseIds.map((a) => a.caseId);
+    const emergency = await prisma.breakGlassGrant.findMany({
+      where: { userId: user.id, expiresAt: { gt: new Date() } },
+      select: { caseId: true },
+    });
+    const assignedIds = [...assignedCaseIds, ...emergency].map((a) => a.caseId);
     return {
       OR: [
         // Station-scoped non-restricted

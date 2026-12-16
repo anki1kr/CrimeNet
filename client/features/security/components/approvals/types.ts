@@ -23,6 +23,9 @@ export interface BreakGlassReviewData {
   reason: string;
   createdAt: string;
   expiresAt: string;
+  reviewedAt: string | null;
+  reviewVerdict: 'LEGITIMATE' | 'QUESTIONABLE' | 'ESCALATE' | null;
+  overdue: boolean;
   officer: { name: string; stationName: string | null };
   case: { firNumber: string; firYear: number; classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED' };
 }

@@ -5,7 +5,9 @@ import {
   fetchBreakGlass,
   fetchInbox,
   fetchMyGrants,
+  reviewBreakGlass,
   revokeGrant,
+  type BreakGlassVerdict,
 } from '../../api/approvals';
 import { shortId } from './format';
 import type { AccessRequestData, ItemDecisionInput } from './types';
@@ -17,6 +19,7 @@ export interface Feedback {
 
 const INBOX_KEY = ['access-requests-inbox'];
 const GRANTS_KEY = ['access-grants-active'];
+const BREAK_GLASS_KEY = ['break-glass-reviews'];
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Request failed');
 
@@ -27,7 +30,7 @@ export function useApprovals() {
 
   const inbox = useQuery({ queryKey: INBOX_KEY, queryFn: fetchInbox });
   const grants = useQuery({ queryKey: GRANTS_KEY, queryFn: fetchMyGrants });
-  const breakGlass = useQuery({ queryKey: ['break-glass-reviews'], queryFn: fetchBreakGlass });
+  const breakGlass = useQuery({ queryKey: BREAK_GLASS_KEY, queryFn: fetchBreakGlass });
 
   // Success notices fade; errors stay until the next action.
   useEffect(() => {
@@ -81,6 +84,20 @@ export function useApprovals() {
     return result.kind === 'success';
   };
 
+  const review = async (id: string, verdict: BreakGlassVerdict, reason: string): Promise<boolean> => {
+    setFeedback(null);
+    let result: Feedback;
+    try {
+      await reviewBreakGlass(id, verdict, reason);
+      result = { kind: 'success', text: `Verdict recorded for emergency access #${shortId(id)}.` };
+    } catch (error) {
+      result = { kind: 'error', text: messageOf(error) };
+    }
+    await queryClient.invalidateQueries({ queryKey: BREAK_GLASS_KEY });
+    setFeedback(result);
+    return result.kind === 'success';
+  };
+
   return {
     inbox,
     grants,
@@ -90,5 +107,6 @@ export function useApprovals() {
     isDeciding,
     decide,
     revoke,
+    review,
   };
 }

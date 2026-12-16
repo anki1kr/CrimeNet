@@ -7,6 +7,7 @@ import { breakGlassReview, grant, requests } from './approvals-fixtures';
 
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn(), DELETE: vi.fn() }));
 vi.mock('@/lib/api/client', () => ({ apiClient: api, typedApiClient: api }));
+vi.mock('@/lib/hooks/use-can', () => ({ useCan: () => true }));
 
 const DECIDE = '/api/access-requests/{id}/items/{itemId}/decide';
 
@@ -187,14 +188,35 @@ describe('ApprovalsInbox Component', () => {
     });
   });
 
-  it('says break-glass reviews are not available when the server has no such route', async () => {
-    serve({ breakGlass: refused(404, 'Not found') });
+  it('shows why break-glass records could not be loaded, and no rows', async () => {
+    serve({ breakGlass: refused(403, 'Only supervisors review emergency access') });
     await renderLoaded();
 
     fireEvent.click(screen.getByRole('tab', { name: /Break-Glass Reviews/i }));
 
-    expect(await screen.findByText('Not available yet')).toBeInTheDocument();
+    expect(await screen.findByText(/Only supervisors review emergency access/)).toBeInTheDocument();
     expect(screen.queryByText('Sub-Insp. Arjun Rao')).not.toBeInTheDocument();
+  });
+
+  it('sends the verdict and reason for an unreviewed emergency access', async () => {
+    api.POST.mockResolvedValue(ok(null));
+    await renderLoaded();
+    fireEvent.click(screen.getByRole('tab', { name: /Break-Glass Reviews/i }));
+
+    const record = await screen.findByRole('button', { name: 'Record verdict' });
+    expect(record).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Reason for the verdict'), { target: { value: 'Confirmed with duty officer' } });
+    fireEvent.click(record);
+
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith(
+        '/api/access/break-glass/{id}/review',
+        expect.objectContaining({
+          params: { path: { id: 'bg-001' } },
+          body: { verdict: 'LEGITIMATE', reason: 'Confirmed with duty officer' },
+        }),
+      ),
+    );
   });
 
   it('opens Inspect & Decide modal and displays per-item decision options', async () => {

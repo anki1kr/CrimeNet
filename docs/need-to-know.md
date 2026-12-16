@@ -32,7 +32,10 @@ The `resolveApprovers` function determines who can approve an access request:
 ### 5. Urgency and SLAs
 * Requests can be flagged as `URGENT`, which shortens the SLA (e.g., 10 minutes vs. 60 minutes for `ROUTINE`).
 * Urgent requests trigger SSE and webhook notifications to the case owner, supervisor, and duty desk.
-* SLA breaches trigger escalations. If an urgent request goes unaddressed, a break-glass emergency access path becomes available, which grants temporary access (≤ 4 hours) but generates high-priority audit alerts.
+* SLA breaches trigger escalations.
+* Break-glass (emergency access): opens only when the officer's own urgent request for evidence of that case is past its deadline and unanswered (`POST /api/access/break-glass`). It allows viewing only, not download, upload or changes, lasts 4 hours, writes an audit entry and a high-severity alert, and names a supervisor of the owning station.
+* A supervisor of that station records a verdict (Legitimate, Questionable or Escalate) within 24 hours. The audit cell can read the records. A record with no verdict after 24 hours is flagged by an hourly job.
+* Not built yet: a screen for the officer to invoke it, and push or webhook notices to the supervisor (they see it in the approvals inbox).
 
 ## Implementation Details
 

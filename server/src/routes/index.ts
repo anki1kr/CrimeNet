@@ -49,6 +49,7 @@ import { meRouter } from './me.routes.js';
 import { erasureRouter } from './erasure.routes.js';
 import { accessRouter, inquiryRouter, crossScopeSearchRouter2 } from './access.routes.js';
 import { dlpRouter, watermarkRouter } from './dlp.routes.js';
+import { breakGlassRouter } from './break-glass.routes.js';
 import { insiderRouter } from './insider.routes.js';
 import dashboardRouter from './dashboard.routes.js';
 
@@ -92,6 +93,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/inquiries', inquiryRouter);
   app.use('/api/search', crossScopeSearchRouter2);
   app.use('/api/access-requests', accessRouter);
+  app.use('/api/access/break-glass', breakGlassRouter);
   // X2 DLP routes
   app.use('/api/dlp', dlpRouter);
   app.use('/api/watermark', watermarkRouter);

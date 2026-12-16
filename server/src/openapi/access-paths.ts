@@ -7,6 +7,8 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import './setup.js';
 import { decideItemSchema, listBoxSchema, revokeGrantSchema } from '../access/access.schemas.js';
 import { accessGrantViewSchema, accessRequestViewSchema } from '../access/access-view.schemas.js';
+import { invokeBreakGlassSchema, reviewBreakGlassSchema } from '../access/break-glass.schemas.js';
+import { breakGlassViewSchema } from '../access/break-glass-view.schemas.js';
 
 function envelope<T extends z.ZodType>(data: T) {
   return z.object({ success: z.boolean(), message: z.string(), data });
@@ -51,6 +53,37 @@ export function registerAccessPaths(registry: OpenAPIRegistry): void {
       200: json('Own active grants', envelope(z.object({ grants: z.array(AccessGrantView) }))),
       default: failure,
     },
+  });
+
+  const BreakGlassView = registry.register('BreakGlassView', breakGlassViewSchema);
+
+  registry.registerPath({
+    method: 'get',
+    path: '/api/access/break-glass',
+    responses: {
+      200: json('Emergency access records', envelope(z.object({ reviews: z.array(BreakGlassView) }))),
+      default: failure,
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/access/break-glass',
+    request: { body: { content: { 'application/json': { schema: invokeBreakGlassSchema } } } },
+    responses: {
+      201: json('Emergency access granted', envelope(z.object({ id: z.string(), expiresAt: z.string() }))),
+      default: failure,
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/api/access/break-glass/{id}/review',
+    request: {
+      params: z.object({ id: z.string() }),
+      body: { content: { 'application/json': { schema: reviewBreakGlassSchema } } },
+    },
+    responses: { 200: done, default: failure },
   });
 
   registry.registerPath({

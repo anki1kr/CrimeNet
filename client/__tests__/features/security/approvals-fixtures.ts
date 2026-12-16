@@ -85,6 +85,9 @@ export const breakGlassReview: BreakGlassReviewData = {
   reason: 'Abduction in progress, location history needed immediately.',
   createdAt: inMinutes(-60),
   expiresAt: inMinutes(180),
+  reviewedAt: null,
+  reviewVerdict: null,
+  overdue: false,
   officer: { name: 'Sub-Insp. Arjun Rao', stationName: 'Whitefield' },
   case: { firNumber: 'FIR-2024-KA-0901', firYear: 2024, classification: 'RESTRICTED' },
 };

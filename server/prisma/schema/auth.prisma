@@ -256,9 +256,22 @@ model BreakGlassGrant {
   notifiedSupervisor   User?    @relation("NotifiedSupervisor", fields: [notifiedSupervisorId], references: [id])
   createdAt            DateTime @default(now())
 
+  // Post-hoc review, due within 24 hours; `flaggedAt` marks one that was not done in time.
+  reviewedAt    DateTime?
+  reviewedById  String?
+  reviewVerdict BreakGlassVerdict?
+  reviewReason  String?
+  flaggedAt     DateTime?
+
   @@index([userId])
   @@index([caseId])
   @@map("break_glass_grant")
+}
+
+enum BreakGlassVerdict {
+  LEGITIMATE
+  QUESTIONABLE
+  ESCALATE
 }
 
 model TwoFactor {

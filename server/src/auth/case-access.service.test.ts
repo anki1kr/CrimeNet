@@ -98,4 +98,15 @@ describe('resolveCaseAccess', () => {
     expect(result.allowed).toBeTrue();
     expect(result.via).toBe('break-glass');
   });
+
+  it('break-glass grant is view only', async () => {
+    let callCount = 0;
+    mockFindFirst.mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve(null) as any;
+      return Promise.resolve({ id: 'bg-1', expiresAt: new Date(Date.now() + 3600000) }) as any;
+    });
+    const result = await resolveCaseAccess({ id: 'u1', role: 'INSPECTOR', policeStationId: 'ps-1' }, 'case-1', 'download');
+    expect(result.allowed).toBeFalse();
+  });
 });

@@ -5,16 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Flame } from 'lucide-react';
+import { ReviewCell } from './break-glass-review-cell';
 import { caseLabel } from './format';
 import type { BreakGlassReviewData } from './types';
 
 interface BreakGlassReviewsTableProps {
   reviews: BreakGlassReviewData[];
+  /** Absent for viewers who may read the record but not judge it. */
+  onReview?: React.ComponentProps<typeof ReviewCell>['onReview'];
   className?: string;
 }
 
-/** Read-only: the server has no route that records a review verdict. */
-export function BreakGlassReviewsTable({ reviews, className = '' }: BreakGlassReviewsTableProps) {
+export function BreakGlassReviewsTable({ reviews, onReview, className = '' }: BreakGlassReviewsTableProps) {
   return (
     <Card className={`border-border ${className}`}>
       <CardHeader className="pb-4">
@@ -22,7 +24,7 @@ export function BreakGlassReviewsTable({ reviews, className = '' }: BreakGlassRe
           <Flame className="w-4 h-4 text-red-500" />
           Break-Glass Emergency Reviews
         </CardTitle>
-        <CardDescription className="text-xs">Emergency access bypasses, limited to 4 hours.</CardDescription>
+        <CardDescription className="text-xs">View-only access for 4 hours. A verdict is due within 24 hours.</CardDescription>
       </CardHeader>
 
       <CardContent className="p-0">
@@ -35,12 +37,13 @@ export function BreakGlassReviewsTable({ reviews, className = '' }: BreakGlassRe
                 <TableHead>Emergency Justification</TableHead>
                 <TableHead>Triggered Time</TableHead>
                 <TableHead>Expires</TableHead>
+                <TableHead>Review</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="text-xs">
               {reviews.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     No emergency break-glass incidents recorded.
                   </TableCell>
                 </TableRow>
@@ -67,6 +70,9 @@ export function BreakGlassReviewsTable({ reviews, className = '' }: BreakGlassRe
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{new Date(rev.createdAt).toLocaleString()}</TableCell>
                     <TableCell className="whitespace-nowrap">{new Date(rev.expiresAt).toLocaleString()}</TableCell>
+                    <TableCell>
+                      <ReviewCell entry={rev} onReview={onReview} />
+                    </TableCell>
                   </TableRow>
                 ))
               )}

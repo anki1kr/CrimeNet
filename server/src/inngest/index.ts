@@ -2,6 +2,7 @@ import { vectorReconciler } from './vector-reconciler.js';
 import { zoneRiskRecompute } from './zone-risk-recompute.js';
 import { auditThreatMonitor } from './audit-threat-monitor.js';
 import { verifyAuditChain } from './audit-verify.js';
+import { flagBreakGlassReviews } from './break-glass-review.js';
 import { processEvidence } from './functions/process-evidence.js';
 import { graphProjector } from './functions/graph-projector.js';
 import { graphDriftMonitor } from './functions/graph-drift.js';
@@ -18,6 +19,7 @@ export const functions = [
   zoneRiskRecompute,
   auditThreatMonitor,
   verifyAuditChain,
+  flagBreakGlassReviews,
   graphProjector,
   graphDriftMonitor,
   computeAnalytics,

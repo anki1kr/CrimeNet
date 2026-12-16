@@ -34,3 +34,6 @@
 | D-030 | People named in documents get a case role from the recogniser's label; a complainant is stored as `WITNESS` | The role list has no complainant value |
 | D-031 | Victims of sexual offences are not yet marked sensitive automatically | Needs a rule on which offence sections trigger it; open follow-up |
 | D-032 | Flagged libraries are fixed by upgrading, with `overrides` only where a parent pins an old version; Next.js moves to 16.5.2 | Published critical flaws in 16.3.3 |
+| D-033 | Emergency access needs the officer's own urgent request for the case to be past its deadline and still unanswered; it is view only | The later need-to-know section narrows the earlier general description |
+| D-034 | The officer-side button for emergency access is left to the frontend redesign; the server route is complete | The screen it belongs on is being rebuilt |
+| D-035 | Downloading asks for the `download` right by name, so view-only assignments and emergency access cannot take a copy | They could, because the check only asked for `read` |

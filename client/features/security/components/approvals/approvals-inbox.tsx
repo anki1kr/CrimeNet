@@ -16,6 +16,7 @@ import { RequestCard } from './request-card';
 import { RequestDetailDialog } from './request-detail-dialog';
 import { ExpiringGrantsList } from './expiring-grants-list';
 import { BreakGlassReviewsTable } from './break-glass-reviews-table';
+import { useCan } from '@/lib/hooks/use-can';
 
 // No server endpoint serves approver metrics yet.
 const NO_METRICS: ApproverQualityMetrics = {
@@ -45,7 +46,7 @@ function matches(request: AccessRequestData, query: string): boolean {
 }
 
 export function ApprovalsInbox() {
-  const { inbox, grants, breakGlass, feedback, dismissError, isDeciding, decide, revoke } = useApprovals();
+  const { inbox, grants, breakGlass, feedback, dismissError, isDeciding, decide, revoke, review } = useApprovals();
   const [activeTab, setActiveTab] = useState<TabName>('requests');
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -59,7 +60,8 @@ export function ApprovalsInbox() {
   const expiringSoonCount = (grants.data ?? []).filter(
     (g) => new Date(g.expiresAt).getTime() - now < 60 * 60 * 1000
   ).length;
-  const breakGlassCount = breakGlass.data?.available ? breakGlass.data.reviews.length : 0;
+  const canReview = useCan('accessRequest', 'write');
+  const breakGlassCount = breakGlass.data?.filter((entry) => !entry.reviewedAt).length ?? 0;
   // Looked up by id so the dialog follows refetched data.
   const selectedRequest = pendingRequests.find((r) => r.id === selectedId) ?? null;
 
@@ -137,10 +139,7 @@ export function ApprovalsInbox() {
         />
       );
     }
-    if (!breakGlass.data.available) {
-      return <PlainNotice title="Not available yet" detail="The server does not provide break-glass reviews." />;
-    }
-    return <BreakGlassReviewsTable reviews={breakGlass.data.reviews} />;
+    return <BreakGlassReviewsTable reviews={breakGlass.data} onReview={canReview ? review : undefined} />;
   };
 
   const filterButton = (value: UrgencyFilter, label: string, className = '') => (

@@ -1,4 +1,4 @@
-import { apiClient, typedApiClient } from '@/lib/api/client';
+import { typedApiClient } from '@/lib/api/client';
 import { AppError } from '@/lib/api/error';
 import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 import type {
@@ -33,19 +33,23 @@ export async function fetchMyGrants(): Promise<ExpiringGrantData[]> {
   return data.data.grants;
 }
 
-export type BreakGlassResult =
-  | { available: false }
-  | { available: true; reviews: BreakGlassReviewData[] };
+export type BreakGlassVerdict = NonNullable<BreakGlassReviewData['reviewVerdict']>;
 
-/** The server has no review route yet, so a 404 is an expected answer. */
-export async function fetchBreakGlass(): Promise<BreakGlassResult> {
-  // Untyped client: the path is not in the OpenAPI spec because no route serves it.
-  const { data, error, response } = await apiClient.GET('/api/access/break-glass', {
+export async function fetchBreakGlass(): Promise<BreakGlassReviewData[]> {
+  const { data, error, response } = await typedApiClient.GET('/api/access/break-glass', {
     headers: INLINE_ERRORS,
   });
-  if (response.status === 404) return { available: false };
+  if (error || !data) throw failure(error, response.status);
+  return data.data.reviews;
+}
+
+export async function reviewBreakGlass(id: string, verdict: BreakGlassVerdict, reason: string): Promise<void> {
+  const { error, response } = await typedApiClient.POST('/api/access/break-glass/{id}/review', {
+    params: { path: { id } },
+    body: { verdict, reason },
+    headers: INLINE_ERRORS,
+  });
   if (error) throw failure(error, response.status);
-  return { available: true, reviews: data?.data?.reviews ?? [] };
 }
 
 export async function decideItem(
