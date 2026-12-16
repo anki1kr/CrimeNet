@@ -4,26 +4,36 @@ import type { NormalisedCdrRow, ColumnMapping, ImportProfileDef } from './types.
 import { parseIndianDate } from './normalise-date.js';
 import { normalisePhone, isValidImei, isValidImsi } from './normalise-phone.js';
 import { hashRow } from './normalise-misc.js';
-import { applyMapping, normaliseHeader } from './header.js';
+import { applyMapping } from './header.js';
 
-// Map raw callType strings to our enum values.
-function mapCallType(
-  raw: string | undefined,
-  direction: 'MO' | 'MT' | 'UNKNOWN',
-): NormalisedCdrRow['callType'] {
-  if (!raw) {
-    if (direction === 'MO') return 'VOICE_MO';
-    if (direction === 'MT') return 'VOICE_MT';
-    return 'OTHER';
-  }
-  const s = raw.trim().toUpperCase();
-  if (s.includes('MOC') || s.includes('MO') || s === 'ORIG') return 'VOICE_MO';
-  if (s.includes('MTC') || s.includes('MT') || s === 'TERM') return 'VOICE_MT';
-  if (s.includes('SMS') && (s.includes('MO') || s.includes('ORIG'))) return 'SMS_MO';
-  if (s.includes('SMS') && (s.includes('MT') || s.includes('TERM'))) return 'SMS_MT';
-  if (s.includes('SMS')) return 'SMS_MO';
+type Side = 'MO' | 'MT' | 'UNKNOWN';
+
+// Which side of the call a free-text call type names. Terminating is tested first because
+// "MOBILE TERMINATED" also contains "MO".
+function sideOf(raw: string): Side {
+  const s = raw.toUpperCase().replace(/[^A-Z]+/g, ' ');
+  if (/TERM|INCOMING|MT|\bIN\b|RECEIVED/.test(s)) return 'MT';
+  if (/ORIG|OUTGOING|MO|\bOUT\b|SENT/.test(s)) return 'MO';
+  return 'UNKNOWN';
+}
+
+// Map raw callType strings to our enum values. SMS and data are recognised before the side,
+// so that "SMS_MO" is never read as a voice call.
+function mapCallType(raw: string | undefined, direction: Side): NormalisedCdrRow['callType'] {
+  const s = (raw ?? '').trim().toUpperCase();
   if (s.includes('DATA') || s.includes('GPRS')) return 'DATA';
-  return 'OTHER';
+  if (s.includes('SMS')) return direction === 'MT' ? 'SMS_MT' : 'SMS_MO';
+  const voice = s === '' || /VOICE|CALL/.test(s) || sideOf(s) !== 'UNKNOWN';
+  if (!voice || direction === 'UNKNOWN') return 'OTHER';
+  return direction === 'MT' ? 'VOICE_MT' : 'VOICE_MO';
+}
+
+// Seconds, or `mm:ss` / `hh:mm:ss`. Anything else is left empty rather than guessed.
+function parseDuration(raw: string): number | null {
+  const s = raw.trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  if (!/^\d+(:[0-5]\d){1,2}$/.test(s)) return null;
+  return s.split(':').reduce((total, part) => total * 60 + Number(part), 0);
 }
 
 function mapDirection(raw: string | undefined): 'MO' | 'MT' | 'UNKNOWN' {
@@ -74,8 +84,12 @@ export async function* normaliseCdrRows(
       continue;
     }
 
-    const direction = mapDirection(mapped['direction']);
-    const callType = mapCallType(mapped['callType'], direction);
+    // The direction column wins; a call type such as "SMS_MT" also names the side.
+    const stated = mapDirection(mapped['direction']);
+    const typeSide = sideOf(mapped['callType'] ?? '');
+    const direction = stated === 'UNKNOWN' ? typeSide : stated;
+    // With no side stated anywhere, the calling number is taken as the subject.
+    const callType = mapCallType(mapped['callType'], typeSide === 'UNKNOWN' ? direction : typeSide);
 
     // IMEI/IMSI belong to the TARGET (subject) subscriber.
     // MO = originating: subject is aParty; MT = terminating: subject is bParty.
@@ -88,7 +102,8 @@ export async function* normaliseCdrRows(
     if (imsiRaw && !isValidImsi(imsiRaw)) warnings.push('IMSI MCC check failed: ' + imsiRaw);
 
     const durationRaw = mapped['duration'] ?? '';
-    const durationSeconds = durationRaw ? parseInt(durationRaw, 10) : null;
+    const durationSeconds = parseDuration(durationRaw);
+    if (durationRaw && durationSeconds === null) warnings.push('Duration not understood: ' + durationRaw);
 
     yield {
       row: {
@@ -99,7 +114,7 @@ export async function* normaliseCdrRows(
         callType,
         occurredAtUtc: parsed.utc,
         occurredAtLocal: parsed.localStr,
-        durationSeconds: Number.isNaN(durationSeconds) ? null : durationSeconds,
+        durationSeconds,
         imei,
         imsi,
         firstCellId: mapped['firstCellId'] ?? null,

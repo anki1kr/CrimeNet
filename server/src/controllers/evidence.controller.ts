@@ -8,6 +8,9 @@ import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { ingest } from '../evidence/evidence-intake.service.js';
 import type { EvidenceSourceType } from '../generated/prisma/enums.js';
+import type { ImportProfileDef } from '../importers/types.js';
+import { evidenceSourceTypeSchema } from '../validations/evidence.validation.js';
+import { importCommitBodySchema, importPreviewBodySchema } from '../validations/import.validation.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
 import { resolveEvidenceAccess } from '../access/access-grant.service.js';
@@ -18,6 +21,9 @@ import { checkBudget, recordDownload } from '../dlp/download-budget.service.js';
 import { checkTripwire } from '../dlp/tripwire.service.js';
 import { checkNetworkFence } from '../dlp/network-fence.service.js';
 import { createHash } from 'crypto';
+import { audit } from '../audit/audit.service.js';
+import { checkIntegrity } from '../evidence/evidence-integrity.service.js';
+import { assertStillMayView } from '../evidence/evidence-access.js';
 
 export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
@@ -30,6 +36,10 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
     throw AppError.notFound(404, `Case "${caseId}" not found.`);
   }
 
+  // `sourceType` (CDR, BANK_STATEMENT, ...) comes in the query or as a field ahead of the files.
+  const fromQuery = evidenceSourceTypeSchema.optional().parse(req.query.sourceType);
+  let declaredType: string | undefined;
+
   const bb = busboy({ headers: req.headers, limits: { files: 20 } });
   
   const results: any[] = [];
@@ -37,9 +47,20 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
 
   const promises: Promise<void>[] = [];
 
+  bb.on('field', (name, value) => {
+    if (name === 'sourceType') declaredType = value;
+  });
+
   bb.on('file', (name, fileStream, info) => {
     const { filename, encoding, mimeType } = info;
     
+    const sourceType = evidenceSourceTypeSchema.optional().safeParse(declaredType ?? fromQuery);
+    if (!sourceType.success) {
+      errors.push({ fileName: filename, error: 'Unknown sourceType' });
+      fileStream.resume();
+      return;
+    }
+
     // We sniff the stream via ingest
     const promise = ingest({
       user: req.session?.user,
@@ -48,11 +69,13 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
       fileName: filename,
       declaredMime: mimeType,
       origin: 'UPLOAD',
+      sourceType: sourceType.data as EvidenceSourceType | undefined,
     }).then((evidence) => {
       results.push({
         fileName: filename,
         evidenceFileId: evidence.id,
         status: evidence.processingStatus,
+        sourceType: evidence.sourceType,
       });
     }).catch((err) => {
       errors.push({
@@ -210,6 +233,11 @@ export async function getTile(req: Request, res: Response): Promise<void> {
   });
   if (!evidence) throw AppError.notFound(404, 'Evidence not found');
 
+  await assertStillMayView(
+    { id: userId, role: sessionUser.role as Role, policeStationId: sessionUser.policeStationId as string | undefined },
+    evidence,
+  );
+
   const sessionId = (req.session as any)?.session?.id ?? 'unknown';
   const watermarkText = buildWatermarkText({
     userName: sessionUser.name as string ?? 'Unknown',
@@ -298,15 +326,27 @@ export async function downloadWorkingCopy(req: Request, res: Response): Promise<
 
 export async function verifyEvidence(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
-  const evidence = await prisma.evidenceFile.findUnique({
-    where: { id }
-  });
-
+  const evidence = await prisma.evidenceFile.findUnique({ where: { id } });
   if (!evidence) {
     throw AppError.notFound(404, 'Evidence not found');
   }
 
-  AppResponse.ok(res, 'Verification triggered (placeholder)', { verified: true, originalHash: evidence.sha256Hash });
+  const result = await checkIntegrity(evidence);
+  await audit.record({
+    action: 'EVIDENCE_VERIFY',
+    actorType: 'USER',
+    outcome: 'SUCCESS',
+    userId: (req.session?.user as { id?: string } | undefined)?.id,
+    caseId: evidence.caseId,
+    resourceType: 'evidence',
+    resourceId: id,
+    metadata: { verified: result.verified, stored: result.stored, ledger: result.ledger },
+  });
+
+  const message = result.verified
+    ? 'The stored file matches its recorded fingerprint.'
+    : 'The file could not be verified.';
+  AppResponse.ok(res, message, result);
 }
 
 export async function reprocessEvidence(req: Request, res: Response): Promise<void> {
@@ -352,17 +392,23 @@ export async function getEvidenceTimeline(req: Request, res: Response): Promise<
 
 export const importPreviewController = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
-  const { mapping, profile } = req.body;
   if (!id) throw AppError.badRequest(400, 'id is required');
-  const result = await previewImport(id, mapping, profile);
+  const { mapping, profile, sourceType } = importPreviewBodySchema.parse(req.body ?? {});
+  const result = await previewImport(id, mapping, profile as ImportProfileDef | undefined, sourceType);
   AppResponse.ok(res, 'Success', result);
 });
 
 export const importCommitController = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params.id as string;
-  const { mapping, profileId, holderAccountId } = req.body;
   if (!id) throw AppError.badRequest(400, 'id is required');
-  const requesterId = (req as any).user!.id;
-  const result = await commitImport(id, mapping, profileId, requesterId, holderAccountId);
+  const requesterId = (req.session?.user as { id?: string } | undefined)?.id;
+  if (!requesterId) throw AppError.unauthorized(401, 'Sign in again to import this file');
+  const { mapping, profileId, holderAccountId, sourceType, holderAccount } =
+    importCommitBodySchema.parse(req.body ?? {});
+  const result = await commitImport(id, mapping, null, requesterId, holderAccountId, {
+    profileId,
+    sourceType,
+    holderAccount,
+  });
   AppResponse.ok(res, 'Success', result);
 });

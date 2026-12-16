@@ -22,6 +22,7 @@ import {
   downloadWorkingCopy,
 } from '../controllers/evidence.controller.js';
 import rateLimit from 'express-rate-limit';
+import { caseIdOfEvidence } from '../evidence/evidence-access.js';
 
 export const evidenceRouter = Router();
 
@@ -91,6 +92,9 @@ evidenceRouter.get('/:id/download-working-copy',
 
 evidenceRouter.post('/:id/verify',
   withAudit('EVIDENCE_VERIFY', 'evidence'),
+  requirePermission('evidence', 'verify', {
+    caseResolver: (req) => caseIdOfEvidence(req.params.id as string),
+  }),
   asyncHandler(verifyEvidence),
 );
 

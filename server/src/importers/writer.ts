@@ -3,6 +3,7 @@
 // Graph projection goes through the outbox (never direct Neo4j writes).
 import prisma from '../lib/db.js';
 import type { NormalisedCdrRow, NormalisedTxRow, RowError } from './types.js';
+import { validateIfsc } from './normalise-misc.js';
 import { SourceReliabilityTier } from '../generated/prisma/client.js';
 import Decimal from 'decimal.js';
 
@@ -133,6 +134,28 @@ export async function writeCdrBatch(
   return result;
 }
 
+// The other side of a transfer, when the statement names both its account number and IFSC.
+// The first four characters of an IFSC are the bank's code, so no bank name is made up.
+async function counterpartyId(row: NormalisedTxRow, known: Map<string, string>): Promise<string | undefined> {
+  const accountNumber = row.counterpartyAccount?.replace(/\s/g, '') ?? '';
+  const ifsc = validateIfsc(row.counterpartyIfsc ?? '');
+  if (!/^[A-Za-z0-9]{4,34}$/.test(accountNumber) || !ifsc) return undefined;
+
+  const key = `${accountNumber}|${ifsc}`;
+  let id = known.get(key);
+  if (!id) {
+    const account = await prisma.bankAccount.upsert({
+      where: { accountNumber_ifsc: { accountNumber, ifsc } },
+      create: { accountNumber, ifsc, bankName: ifsc.slice(0, 4), holderName: row.counterpartyRaw },
+      update: {},
+      select: { id: true },
+    });
+    id = account.id;
+    known.set(key, id);
+  }
+  return id;
+}
+
 export async function writeTxBatch(
   rows: NormalisedTxRow[],
   accountId: string,
@@ -142,12 +165,19 @@ export async function writeTxBatch(
   const result: WriteResult = { inserted: 0, skipped: 0, errors: [] };
   if (rows.length === 0) return result;
 
+  const counterparties = new Map<string, string>();
+  const others: Array<string | undefined> = [];
+  for (const row of rows) {
+    const other = await counterpartyId(row, counterparties);
+    others.push(other === accountId ? undefined : other);
+  }
+
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const batch = rows.slice(i, i + BATCH_SIZE);
-    const data = batch.map((row) => ({
+    const data = batch.map((row, offset) => ({
       caseId,
-      fromAccountId: row.direction === 'DEBIT' ? accountId : undefined,
-      toAccountId: row.direction === 'CREDIT' ? accountId : undefined,
+      fromAccountId: row.direction === 'DEBIT' ? accountId : others[i + offset],
+      toAccountId: row.direction === 'CREDIT' ? accountId : others[i + offset],
       amount: new Decimal(row.amount.toString()),
       mode: row.mode,
       direction: row.direction,

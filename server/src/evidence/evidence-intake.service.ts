@@ -217,7 +217,10 @@ export async function ingest({
     });
 
     if (existing) {
-      // Return existing and omit creating outbox event
+      // Return existing and omit creating outbox event. A type declared now fills an empty one.
+      if (sourceType && !existing.sourceType) {
+        return tx.evidenceFile.update({ where: { id: existing.id }, data: { sourceType } });
+      }
       return existing;
     }
 

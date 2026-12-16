@@ -37,7 +37,15 @@
     "txntype":             "mode",
     "transactiontype":     "mode",
     "mode":                "mode",
-    "channel":             "mode"
+    "channel":             "mode",
+    "counterpartyname":    "counterpartyName",
+    "beneficiaryname":     "counterpartyName",
+    "counterpartyaccount": "counterpartyAccount",
+    "counterpartyaccountno": "counterpartyAccount",
+    "beneficiaryaccount":  "counterpartyAccount",
+    "beneficiaryaccountno": "counterpartyAccount",
+    "counterpartyifsc":    "counterpartyIfsc",
+    "beneficiaryifsc":     "counterpartyIfsc"
   },
   "dateFormat": "dd/MM/yyyy",
   "fingerprint": ["narration","withdrawal","deposit","balance","drcr","debit","credit"]

@@ -20,6 +20,14 @@ function mapMode(raw: string | undefined): NormalisedTxRow['mode'] {
   return 'OTHER';
 }
 
+// An amount cell. Banks print "0.00" or "-" in the column that does not apply.
+function readCell(raw: string): Decimal | null | 'invalid' {
+  if (raw.trim() === '' || raw.trim() === '-') return null;
+  const value = parseIndianAmount(raw);
+  if (!value || value.isNaN()) return 'invalid';
+  return value.isZero() ? null : value;
+}
+
 export async function* normaliseBankRows(
   rows: AsyncIterable<Record<string, string>>,
   mapping: ColumnMapping,
@@ -50,25 +58,27 @@ export async function* normaliseBankRows(
     const depositRaw = mapped['deposit'] ?? '';
     const drCrRaw = mapped['drCr'] ?? '';
 
-    let amount: Decimal | null = null;
-    let direction: 'DEBIT' | 'CREDIT' = 'DEBIT';
-
-    if (withdrawalRaw && withdrawalRaw.trim() !== '') {
-      amount = parseIndianAmount(withdrawalRaw);
-      direction = 'DEBIT';
-    } else if (depositRaw && depositRaw.trim() !== '') {
-      amount = parseIndianAmount(depositRaw);
-      direction = 'CREDIT';
+    const withdrawal = readCell(withdrawalRaw);
+    const deposit = readCell(depositRaw);
+    const cells = `(withdrawal=${withdrawalRaw} deposit=${depositRaw})`;
+    if (withdrawal === 'invalid' || deposit === 'invalid') {
+      yield { error: 'Cannot parse amount: ' + cells, rawRow, rowNumber };
+      continue;
     }
+    if (withdrawal && deposit) {
+      yield { error: 'Both withdrawal and deposit hold an amount: ' + cells, rawRow, rowNumber };
+      continue;
+    }
+    const amount = withdrawal ?? deposit;
+    if (!amount) {
+      yield { error: 'No amount in the row: ' + cells, rawRow, rowNumber };
+      continue;
+    }
+    let direction: 'DEBIT' | 'CREDIT' = deposit ? 'CREDIT' : 'DEBIT';
 
     // Override direction from Dr/Cr column if present
     const drCrDir = parseDrCrDirection(drCrRaw);
     if (drCrDir) direction = drCrDir;
-
-    if (!amount || amount.isNaN()) {
-      yield { error: 'Cannot parse amount (withdrawal=' + withdrawalRaw + ' deposit=' + depositRaw + ')', rawRow, rowNumber };
-      continue;
-    }
 
     // Balance
     const balanceRaw = mapped['balance'] ?? '';
@@ -82,7 +92,7 @@ export async function* normaliseBankRows(
     yield {
       row: {
         direction,
-        amount: direction === 'DEBIT' ? amount.abs() : amount.abs(),
+        amount: amount.abs(),
         occurredAtUtc: parsed.utc,
         occurredAtLocal: parsed.localStr,
         balanceAfter: balanceAfter ?? null,

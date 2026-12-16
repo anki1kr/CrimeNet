@@ -2,11 +2,15 @@
 // preview: zero writes; commit: idempotent via EvidenceFile.importSummary.
 import prisma from '../lib/db.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
-import { matchProfile } from './header.js';
+import { loadBuiltinProfiles, matchProfile, normaliseHeader, suggestMapping } from './header.js';
+import { checkHolder, findOrCreateHolder, importType } from './import-target.js';
+import type { HolderAccountInput, ImportableType } from './import-target.js';
 import { readTabularBuffer } from './reader.js';
 import { normaliseCdrRows } from './cdr.importer.js';
 import { normaliseBankRows } from './bank.importer.js';
 import { writeCdrBatch, writeTxBatch } from './writer.js';
+import type { WriteResult } from './writer.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import type {
   ImportPreviewResult, ImportCommitResult, ImportProfileDef,
   ColumnMapping, RowError, NormalisedCdrRow, NormalisedTxRow,
@@ -22,15 +26,14 @@ export async function previewImport(
   evidenceFileId: string,
   overrideMapping?: ColumnMapping,
   overrideProfile?: ImportProfileDef,
+  declaredType?: ImportableType,
 ): Promise<ImportPreviewResult> {
   const file = await prisma.evidenceFile.findUnique({
     where: { id: evidenceFileId },
     select: { storageKey: true, sourceType: true, originalFileName: true },
   });
   if (!file) throw AppError.notFound(404, 'Evidence file not found');
-  if (!file.sourceType || !['CDR', 'BANK_STATEMENT'].includes(file.sourceType)) {
-    throw AppError.badRequest(400, 'File must be classified as CDR or BANK_STATEMENT before import');
-  }
+  const fileType = importType(file.sourceType, declaredType);
 
   const raw = await downloadAsBuffer(file.storageKey);
   const rowIterator = readTabularBuffer(raw);
@@ -48,7 +51,6 @@ export async function previewImport(
   const profileMatch = await matchProfile(rawHeaders, overrideProfile ? [overrideProfile] : []);
   const mapping = overrideMapping ?? profileMatch.suggestedMapping;
   const profile = overrideProfile ?? profileMatch.profile;
-  const fileType = file.sourceType as 'CDR' | 'BANK_STATEMENT';
 
   const previewRows: any[] = [];
   const errors: RowError[] = [];
@@ -91,12 +93,54 @@ export async function previewImport(
 
 // ── Commit (idempotent) ──────────────────────────────────────────────────────
 
+export interface CommitOptions {
+  /** Classifies a file that was uploaded without a type. */
+  sourceType?: ImportableType;
+  /** A built-in profile; otherwise the headers choose one. */
+  profileId?: string;
+  /** The statement holder, when no account id is given. Found or created. */
+  holderAccount?: HolderAccountInput;
+}
+
+/**
+ * The mapping to import with: the officer's, else the one of a profile that the headers match.
+ * A partial match is never applied without the officer seeing it first.
+ */
+async function resolveMapping(
+  raw: Buffer,
+  fileType: ImportableType,
+  mapping: ColumnMapping | undefined,
+  profile: ImportProfileDef | null,
+  profileId: string | undefined,
+): Promise<{ mapping: ColumnMapping; profile: ImportProfileDef | null }> {
+  let headers: string[] = [];
+  for await (const row of readTabularBuffer(raw)) {
+    headers = Object.keys(row);
+    break;
+  }
+
+  let chosen = profile;
+  if (!chosen && profileId) {
+    chosen = (await loadBuiltinProfiles()).find((p) => p.id === profileId) ?? null;
+    if (!chosen) throw AppError.badRequest(400, 'Unknown import profile');
+  }
+  chosen ??= (await matchProfile(headers)).profile;
+  if (chosen && chosen.fileType !== fileType) chosen = null;
+
+  if (mapping && Object.keys(mapping).length > 0) return { mapping, profile: chosen };
+  if (!chosen) {
+    throw AppError.unprocessable(422, 'The columns were not recognised. Choose a column mapping and try again.');
+  }
+  return { mapping: suggestMapping(headers.map(normaliseHeader), chosen), profile: chosen };
+}
+
 export async function commitImport(
   evidenceFileId: string,
-  mapping: ColumnMapping,
+  mapping: ColumnMapping | undefined,
   profile: ImportProfileDef | null,
   requesterId: string,
-  holderAccountId?: string, // required for bank statements
+  holderAccountId?: string,
+  options: CommitOptions = {},
 ): Promise<ImportCommitResult> {
   const file = await prisma.evidenceFile.findUnique({
     where: { id: evidenceFileId },
@@ -104,65 +148,72 @@ export async function commitImport(
   });
   if (!file) throw AppError.notFound(404, 'Evidence file not found');
 
-  // Idempotency guard
-  if (file.importSummary) {
-    const summary = file.importSummary as unknown as ImportCommitResult;
-    return summary;
-  }
+  // Idempotency guard. A summary that imported nothing does not count.
+  const previous = file.importSummary as unknown as ImportCommitResult | null;
+  if (previous && previous.inserted + previous.skipped > 0) return previous;
 
-  const fileType = file.sourceType as 'CDR' | 'BANK_STATEMENT';
-  if (!fileType || !['CDR', 'BANK_STATEMENT'].includes(fileType)) {
-    throw AppError.badRequest(400, 'File must be CDR or BANK_STATEMENT');
+  const fileType = importType(file.sourceType, options.sourceType);
+  const caseId = file.caseId;
+
+  // Statements need their holder settled before any row is read.
+  if (fileType === 'BANK_STATEMENT') {
+    await checkHolder(caseId, holderAccountId, options.holderAccount);
   }
 
   const raw = await downloadAsBuffer(file.storageKey);
-  const caseId = file.caseId;
+  const resolved = await resolveMapping(raw, fileType, mapping, profile, options.profileId);
   let totalInserted = 0, totalSkipped = 0;
   const allErrors: RowError[] = [];
-
   const rowIterator = readTabularBuffer(raw);
 
+  async function drain<Row>(
+    results: AsyncIterable<{ row: Row; rowNumber: number } | { error: string; rawRow: Record<string, string>; rowNumber: number }>,
+    write: (rows: Row[]) => Promise<WriteResult>,
+  ): Promise<void> {
+    let buffer: Row[] = [];
+    const flush = async () => {
+      if (buffer.length === 0) return;
+      const written = await write(buffer);
+      totalInserted += written.inserted;
+      totalSkipped += written.skipped;
+      buffer = [];
+    };
+    for await (const result of results) {
+      if ('error' in result) {
+        allErrors.push({ rowNumber: result.rowNumber, raw: result.rawRow, errors: [result.error], warnings: [] });
+        continue;
+      }
+      buffer.push(result.row);
+      if (buffer.length >= SLICE_SIZE) await flush();
+    }
+    await flush();
+  }
+
   if (fileType === 'CDR') {
-    let buffer: NormalisedCdrRow[] = [];
-    for await (const result of normaliseCdrRows(rowIterator, mapping, profile)) {
-      if ('error' in result) {
-        allErrors.push({ rowNumber: result.rowNumber, raw: result.rawRow, errors: [result.error], warnings: [] });
-        continue;
-      }
-      buffer.push(result.row);
-      if (buffer.length >= SLICE_SIZE) {
-        const wr = await writeCdrBatch(buffer, caseId, evidenceFileId);
-        totalInserted += wr.inserted;
-        totalSkipped += wr.skipped;
-        buffer = [];
-      }
-    }
-    if (buffer.length > 0) {
-      const wr = await writeCdrBatch(buffer, caseId, evidenceFileId);
-      totalInserted += wr.inserted;
-      totalSkipped += wr.skipped;
-    }
+    await drain<NormalisedCdrRow>(
+      normaliseCdrRows(rowIterator, resolved.mapping, resolved.profile),
+      (rows) => writeCdrBatch(rows, caseId, evidenceFileId),
+    );
   } else {
-    if (!holderAccountId) throw AppError.badRequest(400, 'holderAccountId required for BANK_STATEMENT import');
-    let buffer: NormalisedTxRow[] = [];
-    for await (const result of normaliseBankRows(rowIterator, mapping, profile)) {
-      if ('error' in result) {
-        allErrors.push({ rowNumber: result.rowNumber, raw: result.rawRow, errors: [result.error], warnings: [] });
-        continue;
-      }
-      buffer.push(result.row);
-      if (buffer.length >= SLICE_SIZE) {
-        const wr = await writeTxBatch(buffer, holderAccountId, caseId, evidenceFileId);
-        totalInserted += wr.inserted;
-        totalSkipped += wr.skipped;
-        buffer = [];
-      }
-    }
-    if (buffer.length > 0) {
-      const wr = await writeTxBatch(buffer, holderAccountId, caseId, evidenceFileId);
-      totalInserted += wr.inserted;
-      totalSkipped += wr.skipped;
-    }
+    // Created only once there is a row to attach to it.
+    let holderId = holderAccountId;
+    await drain<NormalisedTxRow>(
+      normaliseBankRows(rowIterator, resolved.mapping, resolved.profile),
+      async (rows) => {
+        holderId ??= await findOrCreateHolder(options.holderAccount!);
+        return writeTxBatch(rows, holderId, caseId, evidenceFileId);
+      },
+    );
+  }
+
+  // Nothing imported is a failure: nothing is recorded, so a corrected attempt can run.
+  if (totalInserted + totalSkipped === 0) {
+    // Reasons without the row values, which are personal data and reach the audit log.
+    const reasons = [...new Set(allErrors.map((e) => e.errors[0]!.split(/:| \(/)[0]!))];
+    throw AppError.unprocessable(422, 'No rows could be imported. Check the column mapping and try again.', {
+      rejectedRows: allErrors.length,
+      reasons,
+    });
   }
 
   const summary: ImportCommitResult = {
@@ -170,13 +221,15 @@ export async function commitImport(
     inserted: totalInserted,
     skipped: totalSkipped,
     errorRows: allErrors.slice(0, 200),
-    profileUsed: profile?.id ?? null,
+    profileUsed: resolved.profile?.id ?? null,
   };
 
   await prisma.evidenceFile.update({
     where: { id: evidenceFileId },
     data: {
-      importSummary: summary as any,
+      importSummary: summary as unknown as Prisma.InputJsonValue,
+      importProfileId: summary.profileUsed,
+      sourceType: fileType,
       processingStatus: 'COMPLETED',
     },
   });
