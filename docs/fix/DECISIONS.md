@@ -27,3 +27,10 @@
 | D-023 | The map has no jurisdiction boundary layer; the station filter stays | The database holds no boundary geometry |
 | D-024 | A `VIEWER` assignment can read, verify and search, but not write, download or erase chats | Least privilege; the access owner may loosen this |
 | D-025 | A `read` grant still covers download and verify in the role matrix | Changing it alters what every role may do; left for the access owner |
+| D-026 | From 16 Dec 2026 `main` is kept in step with `fix/rebuild` (fast-forward only) after each gated fix; replaces the second half of D-005 | Owner asked for it |
+| D-027 | An upload is refused (503) when the configured virus scanner cannot answer | Accepting an unscanned file as evidence is worse than asking the officer to retry |
+| D-028 | Server-side encryption is requested from the object store only when `S3_SSE` is set | The local store rejects the header; it has no encryption at rest, a deployment should set it |
+| D-029 | Without an embeddings provider the indexing stage is marked skipped and the document still completes | Evidence processing must not depend on an optional cloud model; search is missing until indexing runs |
+| D-030 | People named in documents get a case role from the recogniser's label; a complainant is stored as `WITNESS` | The role list has no complainant value |
+| D-031 | Victims of sexual offences are not yet marked sensitive automatically | Needs a rule on which offence sections trigger it; open follow-up |
+| D-032 | Flagged libraries are fixed by upgrading, with `overrides` only where a parent pins an old version; Next.js moves to 16.5.2 | Published critical flaws in 16.3.3 |

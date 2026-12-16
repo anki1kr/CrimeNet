@@ -5,4 +5,4 @@ insightface==0.7.3
 onnxruntime
 opencv-python-headless==4.9.0.80
 numpy<2.0.0
-python-multipart==0.0.9
+python-multipart==0.0.34

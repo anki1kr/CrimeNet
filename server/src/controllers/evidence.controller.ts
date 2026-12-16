@@ -56,7 +56,12 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
     
     const sourceType = evidenceSourceTypeSchema.optional().safeParse(declaredType ?? fromQuery);
     if (!sourceType.success) {
-      errors.push({ fileName: filename, error: 'Unknown sourceType' });
+      errors.push({ fileName: filename ?? '', error: 'Unknown sourceType' });
+      fileStream.resume();
+      return;
+    }
+    if (!filename) {
+      errors.push({ fileName: '', error: 'The file has no name' });
       fileStream.resume();
       return;
     }

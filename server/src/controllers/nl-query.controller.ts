@@ -102,6 +102,7 @@ async function storeAttachment(
   const target = caseIdSchema.safeParse(fields.caseId);
   if (!target.success) throw AppError.badRequest(400, 'caseId field must precede file');
   await authoriseCase(user, target.data, 'upload');
+  if (!info.filename) throw AppError.badRequest(400, 'The file has no name');
   if (fields.threadId) await assertUsableThread(fields.threadId, user.id, target.data);
 
   const evidence = await ingest({
