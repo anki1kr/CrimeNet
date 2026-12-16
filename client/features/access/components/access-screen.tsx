@@ -16,6 +16,7 @@ import {
   withdrawRequest,
 } from '../api/access';
 import { EmergencyRecords } from './emergency-records';
+import { FindFile } from './find-file';
 import { GraphChanges } from './graph-changes';
 import { MyGrants } from './my-grants';
 import { MyRequests } from './my-requests';
@@ -27,6 +28,7 @@ export function AccessScreen() {
   const mayReadEmergencies = useCan('auditLog', 'read');
   const mayDecide = useCan('accessRequest', 'write');
   const mayApproveChanges = useCan('graph', 'approveWrite');
+  const maySearchElsewhere = useCan('crossCaseSearch', 'read');
 
   const inbox = useQuery({ queryKey: ['access', 'inbox'], queryFn: () => fetchRequests('inbox') });
   const mine = useQuery({ queryKey: ['access', 'mine'], queryFn: () => fetchRequests('mine') });
@@ -77,6 +79,7 @@ export function AccessScreen() {
           <TabsTrigger value="decide">To decide{count(inbox.data)}</TabsTrigger>
           {mayApproveChanges && <TabsTrigger value="changes">Graph changes{count(changes.data)}</TabsTrigger>}
           <TabsTrigger value="mine">My requests{count(mine.data)}</TabsTrigger>
+          {maySearchElsewhere && mayDecide && <TabsTrigger value="find">Find a file</TabsTrigger>}
           <TabsTrigger value="grants">Open to me{count(grants.data)}</TabsTrigger>
           {mayReadEmergencies && <TabsTrigger value="emergencies">Emergency access</TabsTrigger>}
         </TabsList>
@@ -113,6 +116,11 @@ export function AccessScreen() {
             onWithdraw={(id) => change.mutate(async () => (await withdrawRequest(id), 'Request withdrawn.'))}
           />
         </TabsContent>
+        {maySearchElsewhere && mayDecide && (
+          <TabsContent value="find">
+            <FindFile />
+          </TabsContent>
+        )}
         <TabsContent value="grants">
           <MyGrants
             query={grants}

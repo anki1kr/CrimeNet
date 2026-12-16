@@ -51,3 +51,5 @@
 | D-047 | A change proposed in the case chat can be decided by anyone whose role grants graph approval on that case, not only by the officer who asked; no role gained a permission | The permission matrix gives approval to supervisors only, so an inspector's proposal could never be decided |
 | D-048 | The model names the people and things in a proposed change; the server finds their records inside the case | A model cannot know database ids, and any id it produced would be invented |
 | D-049 | Approving a link that is already on record writes nothing and says so | The same change can be asked for twice, and two rows would read as two sources |
+| D-050 | Searching other cases matches the exact words in file text, not their meaning, and the daily limit is counted over 24 hours whichever inquiry is named | Meaning search needs a second provider and only ever looked inside the caller's own case; a new inquiry reset the limit |
+| D-051 | A requester sees a file's name only after the file is approved | A file name can carry a person's name, and anyone can now turn up a file by searching |
