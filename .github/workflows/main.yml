@@ -24,7 +24,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-hin tesseract-ocr-guj tesseract-ocr-mar qpdf
       - name: Install Python dependencies
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install pytest "httpx<0.28"
           for service in ner-service face-recognition-service document-analysis-service; do
             pip install -r $service/requirements.txt

@@ -2,7 +2,7 @@ FROM python:3.11-slim AS builder
 WORKDIR /app
 COPY requirements.txt .
 # CPU build of torch first: the default Linux wheel carries CUDA and is several GB larger.
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install --no-cache-dir torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
  && pip install --no-cache-dir -r requirements.txt
 
 FROM python:3.11-slim AS runtime
