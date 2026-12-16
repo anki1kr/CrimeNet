@@ -77,7 +77,7 @@ export function peopleList({ links, protectedIds }: CasePeople) {
   return { total: byPerson.size, items: [...byPerson.values()] };
 }
 
-async function protectedAssets(protectedIds: Set<string>) {
+export async function protectedAssets(protectedIds: Set<string>) {
   const claims = protectedIds.size
     ? await prisma.ownership.findMany({
         where: { personId: { in: [...protectedIds] } },

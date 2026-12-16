@@ -13,6 +13,28 @@ import {
   explainLinkPrediction,
   explainTransactionAnomaly,
 } from '../explainability/graph-explainer.service.js';
+import { loadCaseChart } from '../cases/case-chart.service.js';
+import { loadCasePeople } from '../cases/case-entities.service.js';
+
+// ── Chart ────────────────────────────────────────────────────────────────────
+
+export async function getChart(req: Request, res: Response): Promise<void> {
+  const caseId = req.params.caseId as string;
+  AppResponse.ok(res, 'Link chart loaded.', await loadCaseChart(caseId));
+}
+
+/** Analytics rows name people; a protected person's name must not travel with them. */
+async function withoutProtectedNames<T extends object>(caseId: string, rows: T[]): Promise<T[]> {
+  const { protectedIds } = await loadCasePeople(caseId);
+  return rows.map((row) => {
+    const record = row as Record<string, unknown>;
+    const hidden: Record<string, null> = {};
+    if (protectedIds.has(String(record.personId))) hidden.fullName = null;
+    if (protectedIds.has(String(record.node1Id))) hidden.node1Name = null;
+    if (protectedIds.has(String(record.node2Id))) hidden.node2Name = null;
+    return { ...row, ...hidden };
+  });
+}
 
 // ── Analytics Polling Helper ──────────────────────────────────────────────────
 
@@ -49,7 +71,7 @@ export async function getCentrality(req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const rawResults = analytics.payload as any[];
+  const rawResults = await withoutProtectedNames(caseId, analytics.payload as any[]);
   const personIds = rawResults.map((r) => r.personId);
   
   const persons = await prisma.person.findMany({
@@ -78,7 +100,7 @@ export async function getCommunities(req: Request, res: Response): Promise<void>
     return;
   }
 
-  const rawResults = analytics.payload as any[];
+  const rawResults = await withoutProtectedNames(caseId, analytics.payload as any[]);
   
   // Compute community sizes for explanation
   const sizes = new Map<number, number>();
@@ -107,7 +129,7 @@ export async function getLinkPredictions(req: Request, res: Response): Promise<v
     return;
   }
 
-  const rawResults = analytics.payload as any[];
+  const rawResults = await withoutProtectedNames(caseId, analytics.payload as any[]);
   const results = rawResults.map(explainLinkPrediction);
   
   AppResponse.ok(res, 'Link predictions computed.', results);

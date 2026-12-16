@@ -9,6 +9,7 @@ import {
   getLinkPredictions,
   getAnomalies,
   getEdges,
+  getChart,
 } from '../controllers/graph.controller.js';
 
 export const graphRouter = Router();
@@ -17,6 +18,8 @@ graphRouter.use(requireAuth);
 
 const graphReadResolver = { caseResolver: (req: any) => Promise.resolve(req.params.caseId as string) };
 
+graphRouter.get('/:caseId/chart',
+  withAudit('GRAPH_QUERY', 'graph'),requirePermission('graph', 'read', graphReadResolver), asyncHandler(getChart));
 graphRouter.get('/:caseId/centrality',
   withAudit('GRAPH_QUERY', 'graph'),requirePermission('graph', 'read', graphReadResolver), asyncHandler(getCentrality));
 graphRouter.get('/:caseId/communities',

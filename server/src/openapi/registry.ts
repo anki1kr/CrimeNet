@@ -546,6 +546,15 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/graph/{caseId}/chart',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/graph/{caseId}/edges',
   request: { params: z.object({ caseId: z.string() }), query: z.object({}).passthrough() },
   responses: {
