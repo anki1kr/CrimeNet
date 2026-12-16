@@ -44,7 +44,7 @@ export const createCaseBodySchema = baseCaseBodySchema.extend({
   policeStationId: z.string().trim().min(1, 'Police station is required').max(100),
   classification: z.enum(['ROUTINE', 'SENSITIVE', 'RESTRICTED']).optional(),
   offenceSectionIds: z.array(z.string().min(1).max(100)).max(30).optional(),
-  status: caseStatusSchema.optional().default('OPEN'),
+  status: caseStatusSchema.exclude(['ARCHIVED']).optional().default('OPEN'),
   latitude: baseCaseBodySchema.shape.latitude.optional(),
   longitude: baseCaseBodySchema.shape.longitude.optional(),
 });
@@ -52,3 +52,12 @@ export type CreateCaseBody = z.infer<typeof createCaseBodySchema>;
 
 export const updateCaseBodySchema = baseCaseBodySchema.partial();
 export type UpdateCaseBody = z.infer<typeof updateCaseBodySchema>;
+
+/**
+ * Archiving has its own action, with its own permission, a reason and the legal-hold check, so an
+ * ordinary edit may neither archive a case nor change one that is archived.
+ */
+export function refusedEdit(current: CaseStatus, requested: CaseStatus | undefined): 'archived' | 'archive-by-edit' | null {
+  if (current === 'ARCHIVED') return 'archived';
+  return requested === 'ARCHIVED' ? 'archive-by-edit' : null;
+}

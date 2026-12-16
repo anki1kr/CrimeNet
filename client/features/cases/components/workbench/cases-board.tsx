@@ -145,7 +145,8 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
     e.preventDefault();
     setDragOverCol(null);
     const caseId = e.dataTransfer.getData("text/plain") || draggedCaseId;
-    if (caseId && onStatusChange) {
+    // Archiving needs a reason and a supervisor, so a card cannot be dragged there.
+    if (caseId && onStatusChange && targetStatus !== "ARCHIVED") {
       onStatusChange(caseId, targetStatus);
     }
     setDraggedCaseId(null);
@@ -260,10 +261,10 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
 
                       {/* Quick Move Buttons (Visible on hover) */}
                       <div
-                        className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-end gap-1 pt-1"
+                        className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity flex items-center justify-end gap-1 pt-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {col.id !== "OPEN" && (
+                        {col.id !== "OPEN" && col.id !== "ARCHIVED" && (
                           <Button
                             variant="ghost"
                             size="icon-xs"
@@ -273,7 +274,7 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
                             <ArrowLeft className="w-3 h-3" />
                           </Button>
                         )}
-                        {col.id !== "ARCHIVED" && (
+                        {col.id !== "CLOSED" && col.id !== "ARCHIVED" && (
                           <Button
                             variant="ghost"
                             size="icon-xs"

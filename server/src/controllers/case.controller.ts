@@ -1,7 +1,7 @@
 import { parsePagination } from '../validations/pagination.validation.js';
 import type { Request, Response } from 'express';
 import { caseRepository } from '../repositories/case.repository.js';
-import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
+import { createCaseBodySchema, updateCaseBodySchema, refusedEdit, type CaseStatus } from '../validations/case.validation.js';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import { buildCaseScope } from '../auth/case-access.service.js';
@@ -113,6 +113,12 @@ export async function updateCase(req: Request, res: Response): Promise<void> {
 
   if (user.role === 'INSPECTOR' && body.policeStationId && body.policeStationId !== user.policeStationId) {
     throw AppError.forbidden(403, 'You cannot reassign a case to another police station.');
+  }
+
+  const refused = refusedEdit((existingCase as { status: CaseStatus }).status, body.status);
+  if (refused === 'archived') throw AppError.conflict(409, 'This case is archived and cannot be changed.');
+  if (refused === 'archive-by-edit') {
+    throw AppError.badRequest(400, 'Use the archive action to archive a case. It needs permission and a reason.');
   }
 
   const updatedCase = await caseRepository.update(id, body);
