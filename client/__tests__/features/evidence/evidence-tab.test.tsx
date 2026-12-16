@@ -69,4 +69,47 @@ describe('EvidenceTab', () => {
     expect(await screen.findByText('Upload failed: Duplicate file')).toBeInTheDocument();
     expect(screen.queryByText(/Received/)).not.toBeInTheDocument();
   });
+
+  const answer = (id: string, status: string, sourceType: string | null = null) => ({
+    data: { data: { results: [{ fileName: 'x', evidenceFileId: id, status, sourceType }] } },
+  });
+  const pdf = () => new File(['x'], 'memo.pdf', { type: 'application/pdf' });
+
+  it('warns that a quarantined file was not accepted for processing', async () => {
+    post.mockResolvedValue(answer('ev9', 'QUARANTINED'));
+    renderTab();
+    await screen.findByText('seizure-memo.pdf');
+    choose(pdf());
+    expect(await screen.findByText(/Quarantined: the virus scanner flagged this file/)).toBeInTheDocument();
+    expect(screen.queryByText(/Received/)).not.toBeInTheDocument();
+  });
+
+  it('says a repeated file was already on the case', async () => {
+    post.mockResolvedValue(answer('ev1', 'COMPLETED'));
+    renderTab();
+    await screen.findByText('seizure-memo.pdf');
+    choose(pdf());
+    expect(await screen.findByText(/Already on this case. No second copy was added./)).toBeInTheDocument();
+    expect(screen.queryByText(/Received/)).not.toBeInTheDocument();
+  });
+
+  it('shows the type the server read and records the one the officer confirms', async () => {
+    const fresh = { ...row, id: 'ev5', originalFileName: 'memo.pdf', suggestedSourceType: 'FIR' };
+    let sent = false;
+    get.mockImplementation(async () => ({ data: { data: { items: sent ? [fresh, row] : [row] } } }));
+    post.mockImplementationOnce(async () => {
+      sent = true;
+      return answer('ev5', 'UPLOADED');
+    });
+    post.mockResolvedValueOnce(answer('ev5', 'UPLOADED', 'SURVEILLANCE'));
+    renderTab();
+    await screen.findByText('seizure-memo.pdf');
+    choose(pdf());
+    expect(await screen.findByText(/Looks like fir, from what is in the file/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Type of memo.pdf'), { target: { value: 'SURVEILLANCE' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm type' }));
+    expect(await screen.findByText('Recorded as surveillance report.')).toBeInTheDocument();
+    const [, options] = post.mock.calls[1]!;
+    expect((options as { params: { query: { sourceType: string } } }).params.query.sourceType).toBe('SURVEILLANCE');
+  });
 });

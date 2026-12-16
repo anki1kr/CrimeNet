@@ -1,16 +1,20 @@
 "use client";
 
 import React, { useState } from 'react';
-import { AlertCircle, Check, Loader2, UploadCloud } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { SOURCE_TYPES, useUploadEvidence } from '../../api/evidence';
+import { UploadCloud } from 'lucide-react';
+import { SOURCE_LABEL, SOURCE_TYPES, useUploadEvidence, type SourceType, type Uploaded } from '../../api/evidence';
+import { UploadEntry, type Entry } from './upload-entry';
 
-interface Entry {
-  key: string;
-  name: string;
-  size: number;
-  state: 'sending' | 'accepted' | 'failed';
-  note?: string;
+/** What the answer means. An infected or repeated file must never read like a new one. */
+function outcome(uploaded: Uploaded): Pick<Entry, 'state' | 'note'> {
+  const status = uploaded.status.replace(/_/g, ' ').toLowerCase();
+  if (uploaded.status === 'QUARANTINED') {
+    return { state: 'quarantined', note: 'Quarantined: the virus scanner flagged this file. It will not be opened or processed.' };
+  }
+  if (uploaded.duplicate) {
+    return { state: 'duplicate', note: `Already on this case. No second copy was added. Status: ${status}` };
+  }
+  return { state: 'accepted', note: `Received. Status: ${status}` };
 }
 
 export function UploadWizard({ caseId }: { caseId: string }) {
@@ -25,14 +29,21 @@ export function UploadWizard({ caseId }: { caseId: string }) {
   async function send(files: File[]) {
     for (const file of files) {
       const key = `${file.name}-${file.size}-${Date.now()}-${Math.random()}`;
-      setEntries((prev) => [...prev, { key, name: file.name, size: file.size, state: 'sending' }]);
+      setEntries((prev) => [...prev, { key, file, state: 'sending' }]);
       try {
-        const accepted = await upload.mutateAsync({ file, sourceType: sourceType || undefined });
-        update(key, { state: 'accepted', note: `Received. Status: ${accepted.status.replace(/_/g, ' ').toLowerCase()}` });
+        const uploaded = await upload.mutateAsync({ file, sourceType: sourceType || undefined });
+        update(key, { ...outcome(uploaded), uploaded });
       } catch (error) {
         update(key, { state: 'failed', note: error instanceof Error ? error.message : 'Upload failed.' });
       }
     }
+  }
+
+  // Sending the same file again with a type records it on the file already stored.
+  async function confirmType(entry: Entry, type: SourceType) {
+    const answer = await upload.mutateAsync({ file: entry.file, sourceType: type });
+    if (!answer.sourceType) throw new Error('The server did not record the type.');
+    update(entry.key, { uploaded: { ...entry.uploaded!, sourceType: answer.sourceType } });
   }
 
   return (
@@ -47,7 +58,7 @@ export function UploadWizard({ caseId }: { caseId: string }) {
         >
           <option value="">Not specified</option>
           {SOURCE_TYPES.map((type) => (
-            <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>
+            <option key={type} value={type}>{SOURCE_LABEL[type]}</option>
           ))}
         </select>
       </div>
@@ -83,20 +94,7 @@ export function UploadWizard({ caseId }: { caseId: string }) {
       </label>
 
       {entries.map((entry) => (
-        <Card key={entry.key}>
-          <CardContent className="flex items-start gap-3 p-3">
-            {entry.state === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {entry.state === 'accepted' ? <Check className="h-4 w-4 text-verified" /> : null}
-            {entry.state === 'failed' ? <AlertCircle className="h-4 w-4 text-destructive" /> : null}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{entry.name}</p>
-              <p className={`text-xs ${entry.state === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {entry.note ?? 'Sending...'}
-              </p>
-            </div>
-            <span className="text-xs text-muted-foreground">{(entry.size / 1024 / 1024).toFixed(2)} MB</span>
-          </CardContent>
-        </Card>
+        <UploadEntry key={entry.key} entry={entry} onConfirmType={(type) => confirmType(entry, type)} />
       ))}
     </div>
   );

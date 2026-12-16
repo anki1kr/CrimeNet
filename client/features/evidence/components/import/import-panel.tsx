@@ -11,7 +11,7 @@ import { PreviewTable } from './preview-table';
 
 interface ImportPanelProps {
   caseId: string;
-  file: { id: string; title: string; importType: ImportType | null };
+  file: { id: string; title: string; importType: ImportType | null; suggestedType?: ImportType };
   onClose: () => void;
 }
 
@@ -25,7 +25,7 @@ const HOLDER_FIELDS = [
 
 /** Check the columns of a table, then turn its rows into case records. Nothing is saved before "Import". */
 export function ImportPanel({ caseId, file, onClose }: ImportPanelProps) {
-  const [type, setType] = useState<ImportType | ''>(file.importType ?? '');
+  const [type, setType] = useState<ImportType | ''>(file.importType ?? file.suggestedType ?? '');
   const [mapping, setMapping] = useState<Mapping>({});
   const [changed, setChanged] = useState(false);
   const [holder, setHolder] = useState(EMPTY_HOLDER);
@@ -112,6 +112,11 @@ export function ImportPanel({ caseId, file, onClose }: ImportPanelProps) {
                   <NativeSelectOption value="CDR">{TYPE_LABEL.CDR}</NativeSelectOption>
                   <NativeSelectOption value="BANK_STATEMENT">{TYPE_LABEL.BANK_STATEMENT}</NativeSelectOption>
                 </NativeSelect>
+                {file.suggestedType && (
+                  <p className="text-xs text-muted-foreground">
+                    Looks like {TYPE_LABEL[file.suggestedType].toLowerCase()}, from what is in the file. Check before importing.
+                  </p>
+                )}
               </div>
             )}
             <Button type="button" variant="outline" disabled={!type || preview.isPending} onClick={() => type && check(type, result ? mapping : undefined)}>
