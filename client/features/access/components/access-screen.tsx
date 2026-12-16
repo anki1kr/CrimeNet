@@ -75,7 +75,7 @@ export function AccessScreen() {
       )}
 
       <Tabs defaultValue="decide" className="gap-4">
-        <TabsList variant="line" className="max-w-full justify-start overflow-x-auto">
+        <TabsList variant="line" className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
           <TabsTrigger value="decide">To decide{count(inbox.data)}</TabsTrigger>
           {mayApproveChanges && <TabsTrigger value="changes">Graph changes{count(changes.data)}</TabsTrigger>}
           <TabsTrigger value="mine">My requests{count(mine.data)}</TabsTrigger>

@@ -6,7 +6,9 @@ import { Integrity, ReadDetails, Steps } from './file-facts';
 import { PageView } from './page-view';
 
 const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
-const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff'];
+export const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff', 'text/plain', 'text/csv'];
+/** Kinds the server draws as more than one page. */
+export const PAGED = ['application/pdf', 'text/plain', 'text/csv'];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -27,7 +29,7 @@ function FileBody({ fileId, page }: { fileId: string; page?: number }) {
   return (
     <div className="space-y-4 overflow-y-auto px-4 pb-6">
       {VIEWABLE.includes(type) ? (
-        <PageView fileId={fileId} title={evidence.originalFileName} paged={type === 'application/pdf'} startAt={page} />
+        <PageView fileId={fileId} title={evidence.originalFileName} paged={PAGED.includes(type)} startAt={page} />
       ) : (
         <p className="text-sm text-muted-foreground">This kind of file has no page view.</p>
       )}

@@ -140,7 +140,19 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
     policeStationId: sessionUser.policeStationId as string | undefined,
   };
 
-  await resolveEvidenceAccess(user, id, 'VIEW');
+  const access = await resolveEvidenceAccess(user, id, 'VIEW', { spendView: false });
+
+  // Under a grant the file is read only through its watermarked pages: its name and kind are
+  // enough to open them, and nothing read out of it goes along.
+  if (access.via === 'access-grant') {
+    const named = await prisma.evidenceFile.findUnique({
+      where: { id },
+      select: { id: true, originalFileName: true, detectedMimeType: true },
+    });
+    if (!named) throw AppError.notFound(404, 'Evidence not found');
+    AppResponse.ok(res, 'Evidence retrieved', { evidence: named, entities: [] });
+    return;
+  }
 
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id },

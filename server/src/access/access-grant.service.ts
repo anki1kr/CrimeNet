@@ -31,6 +31,8 @@ export async function resolveEvidenceAccess(
   user: CaseUser,
   evidenceFileId: string,
   level: AccessLevel,
+  /** False for a request that shows none of the file's content, so it costs no view. */
+  { spendView = true }: { spendView?: boolean } = {},
 ): Promise<EvidenceAccessResult> {
   // 1. Fetch the evidence file and its case
   const file = await prisma.evidenceFile.findUnique({
@@ -78,7 +80,7 @@ export async function resolveEvidenceAccess(
     // Increment the appropriate counter
     if (level === 'DOWNLOAD') {
       await prisma.accessGrant.update({ where: { id: grant.id }, data: { downloadCount: { increment: 1 } } });
-    } else {
+    } else if (spendView) {
       await prisma.accessGrant.update({ where: { id: grant.id }, data: { viewCount: { increment: 1 } } });
     }
 

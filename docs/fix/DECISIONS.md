@@ -53,3 +53,5 @@
 | D-049 | Approving a link that is already on record writes nothing and says so | The same change can be asked for twice, and two rows would read as two sources |
 | D-050 | Searching other cases matches the exact words in file text, not their meaning, and the daily limit is counted over 24 hours whichever inquiry is named | Meaning search needs a second provider and only ever looked inside the caller's own case; a new inquiry reset the limit |
 | D-051 | A requester sees a file's name only after the file is approved | A file name can carry a person's name, and anyone can now turn up a file by searching |
+| D-052 | Under a grant a file is readable only as watermarked pages; its extracted names and numbers, history and case stay with the case's officers | The detail call returned everything read out of the file, without any watermark |
+| D-053 | A case keeps at least one owner, and only officers of its own station can be added to it | An assignment opens the case and, for investigators, the right to decide requests for its files |

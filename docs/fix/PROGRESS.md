@@ -81,8 +81,8 @@ list are kept outside the repository history.
 - [x] P4.4 chat with citations that open the right page; says so when unsupported (seen with a live model: cited passage and file name, a two-page PDF opened on page 2, an unanswerable question said not found. Graph facts are not used in answers yet; long cases need an embedding provider)
 - [x] P4.5 graph write proposed, approved, applied once, audited (seen with a live model: inspector asked in the case chat, the change waited through a server restart, a supervisor approved it, one row and one graph edge, a second approval wrote nothing, a rejection wrote nothing)
 - [ ] P4.6 face match with human decision
-- [ ] P4.7 access request, approval, watermarked view (seen: a search of other cases found a file, the request was sent from the screen and reached the supervisor; approving it needs a second approver on that case, which waits for P4.8; watermarked view still to be seen)
-- [ ] P4.8 case team: add and remove investigators (no route or screen exists, so a file needing two approvers can be stuck with one)
+- [x] P4.7 access request, approval, watermarked view (seen: a search of another case found a file, the request went from the screen, a supervisor approved it, and the officer opened it as a watermarked page with one view counted; the two-approver path is covered by tests only, the sample data has no second officer who may approve)
+- [x] P4.8 case team: add and remove investigators (a supervisor added an officer from the case page; the last owner cannot be removed, covered by tests)
 - [x] P4.8 ledger verification; tampered row visibly fails (seen through the API: a changed stored file, ledger entry and audit row were each reported, and passed again once restored)
 
 ## Phase 5: gaps
