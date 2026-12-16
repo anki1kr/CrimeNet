@@ -27,6 +27,7 @@ export const IMPORT_FIELDS: Record<ImportType, FieldChoice[]> = {
     { key: 'date', label: 'Date' },
     { key: 'withdrawal', label: 'Withdrawal amount' },
     { key: 'deposit', label: 'Deposit amount' },
+    { key: 'amount', label: 'Amount (one column)' },
     { key: 'drCr', label: 'Debit or credit flag' },
     { key: 'narration', label: 'Narration' },
     { key: 'referenceNo', label: 'Reference number' },

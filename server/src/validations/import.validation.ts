@@ -4,7 +4,7 @@ import { z } from 'zod';
 const logicalField = z.enum([
   'aParty', 'bParty', 'callDate', 'callTime', 'callDatetime', 'duration', 'callType',
   'firstCellId', 'lastCellId', 'lac', 'imei', 'imsi', 'roamingCircle', 'direction',
-  'date', 'narration', 'referenceNo', 'withdrawal', 'deposit', 'balance', 'drCr', 'mode',
+  'date', 'narration', 'referenceNo', 'withdrawal', 'deposit', 'amount', 'balance', 'drCr', 'mode',
   'counterpartyName', 'counterpartyAccount', 'counterpartyIfsc',
 ]);
 

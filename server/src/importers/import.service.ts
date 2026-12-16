@@ -2,7 +2,8 @@
 // preview: zero writes; commit: idempotent via EvidenceFile.importSummary.
 import prisma from '../lib/db.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
-import { loadBuiltinProfiles, matchProfile, normaliseHeader, suggestMapping } from './header.js';
+import { applyMapping, loadBuiltinProfiles, matchProfile, normaliseHeader, suggestMapping } from './header.js';
+import { columnDateOrder } from './normalise-date.js';
 import { checkHolder, findOrCreateHolder, importType } from './import-target.js';
 import type { HolderAccountInput, ImportableType } from './import-target.js';
 import { readTabularBuffer } from './reader.js';
@@ -45,7 +46,6 @@ export async function previewImport(
   for await (const row of rowIterator) {
     if (!firstRow) firstRow = row;
     buffered.push(row);
-    if (buffered.length > MAX_PREVIEW_ROWS + 5) break;
   }
 
   const rawHeaders = firstRow ? Object.keys(firstRow) : [];
@@ -55,13 +55,14 @@ export async function previewImport(
 
   const previewRows: any[] = [];
   const errors: RowError[] = [];
-  let totalRows = 0, warningRows = 0;
+  let totalRows = 0, warningRows = 0, dateAmbiguous = false;
+  const dateOrder = columnDateOrder(buffered.map((row) => dateCell(row, mapping)));
 
   async function* fromBuffered() { for (const r of buffered) yield r; }
 
   const stream = fileType === 'CDR'
-    ? normaliseCdrRows(fromBuffered(), mapping, profile)
-    : normaliseBankRows(fromBuffered(), mapping, profile);
+    ? normaliseCdrRows(fromBuffered(), mapping, profile, { dateOrder })
+    : normaliseBankRows(fromBuffered(), mapping, profile, { dateOrder });
 
   for await (const result of stream) {
     totalRows++;
@@ -69,6 +70,7 @@ export async function previewImport(
       errors.push({ rowNumber: result.rowNumber, raw: result.rawRow, errors: [result.error], warnings: [] });
     } else {
       if (result.row.warnings.length > 0) warningRows++;
+      if (result.row.warnings.some((w: string) => w.includes('ambiguous'))) dateAmbiguous = true;
       if (previewRows.length < MAX_PREVIEW_ROWS) previewRows.push(result.row);
     }
   }
@@ -82,7 +84,7 @@ export async function previewImport(
       validRows: totalRows - errors.length,
       errorRows: errors.length,
       warningRows,
-      dateAmbiguous: previewRows.some((r) => r.warnings.some((w: string) => w.includes('ambiguous'))),
+      dateAmbiguous,
       previewRows,
       errors: errors.slice(0, 50),
       detectedProfile: profile?.name ?? null,
@@ -90,6 +92,12 @@ export async function previewImport(
       detectedDelimiter: null,
     },
   };
+}
+
+/** The cell a row's date is read from. */
+function dateCell(row: Record<string, string>, mapping: ColumnMapping): string {
+  const mapped = applyMapping(row, mapping);
+  return mapped['date'] ?? mapped['callDatetime'] ?? mapped['callDate'] ?? '';
 }
 
 // ── Commit (idempotent) ──────────────────────────────────────────────────────
@@ -165,6 +173,10 @@ export async function commitImport(
   const resolved = await resolveMapping(raw, fileType, mapping, profile, options.profileId);
   let totalInserted = 0, totalSkipped = 0;
   const allErrors: RowError[] = [];
+  // The whole date column is looked at before any row is read with it.
+  const dates: string[] = [];
+  for await (const row of readTabularBuffer(raw)) dates.push(dateCell(row, resolved.mapping));
+  const dateOrder = columnDateOrder(dates);
   const rowIterator = readTabularBuffer(raw);
 
   async function drain<Row>(
@@ -192,14 +204,14 @@ export async function commitImport(
 
   if (fileType === 'CDR') {
     await drain<NormalisedCdrRow>(
-      normaliseCdrRows(rowIterator, resolved.mapping, resolved.profile),
+      normaliseCdrRows(rowIterator, resolved.mapping, resolved.profile, { dateOrder }),
       (rows) => writeCdrBatch(rows, caseId, evidenceFileId),
     );
   } else {
     // Created only once there is a row to attach to it.
     let holderId = holderAccountId;
     await drain<NormalisedTxRow>(
-      normaliseBankRows(rowIterator, resolved.mapping, resolved.profile),
+      normaliseBankRows(rowIterator, resolved.mapping, resolved.profile, { dateOrder }),
       async (rows) => {
         holderId ??= await findOrCreateHolder(options.holderAccount!);
         return writeTxBatch(rows, holderId, caseId, evidenceFileId);

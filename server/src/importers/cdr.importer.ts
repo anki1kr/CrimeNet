@@ -1,7 +1,7 @@
 // CDR row normaliser and direction-aware semantic assignment.
 // Yields NormalisedCdrRow for each parseable input row.
 import type { NormalisedCdrRow, ColumnMapping, ImportProfileDef } from './types.js';
-import { parseIndianDate } from './normalise-date.js';
+import { parseIndianDate, type DateOrder } from './normalise-date.js';
 import { normalisePhone, isValidImei, isValidImsi } from './normalise-phone.js';
 import { hashRow } from './normalise-misc.js';
 import { applyMapping } from './header.js';
@@ -48,7 +48,7 @@ export async function* normaliseCdrRows(
   rows: AsyncIterable<Record<string, string>>,
   mapping: ColumnMapping,
   profile: ImportProfileDef | null,
-  options: { dateFormats?: string[] } = {},
+  options: { dateFormats?: string[]; dateOrder?: DateOrder } = {},
 ): AsyncIterable<{ row: NormalisedCdrRow; rowNumber: number } | { error: string; rawRow: Record<string, string>; rowNumber: number }> {
   let rowNumber = 0;
 
@@ -67,6 +67,8 @@ export async function* normaliseCdrRows(
     const parsed = parseIndianDate(
       datetimeRaw,
       profile?.dateFormat ? [profile.dateFormat] : options.dateFormats,
+      undefined,
+      options.dateOrder ?? 'DMY',
     );
     if (!parsed) {
       yield { error: 'Invalid date: ' + datetimeRaw, rawRow, rowNumber };

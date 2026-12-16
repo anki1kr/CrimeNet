@@ -9,7 +9,7 @@ export type CdrLogicalField =
   | 'imei' | 'imsi' | 'roamingCircle' | 'direction';
 
 export type BankLogicalField =
-  | 'date' | 'narration' | 'referenceNo' | 'withdrawal' | 'deposit'
+  | 'date' | 'narration' | 'referenceNo' | 'withdrawal' | 'deposit' | 'amount'
   | 'balance' | 'drCr' | 'mode' | 'counterpartyName' | 'counterpartyAccount'
   | 'counterpartyIfsc';
 

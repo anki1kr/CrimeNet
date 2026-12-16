@@ -40,10 +40,10 @@ export function parseIndianAmount(raw: string): Decimal | null {
   }
 }
 
-// Parse a Dr/Cr suffix to determine direction.
+// Which way the money went: a Dr/Cr flag, a word, or a suffix on the amount.
 export function parseDrCrDirection(raw: string): 'DEBIT' | 'CREDIT' | null {
-  const s = raw.trim().toUpperCase();
-  if (s.endsWith('DR') || s.endsWith('D')) return 'DEBIT';
-  if (s.endsWith('CR') || s.endsWith('C')) return 'CREDIT';
+  const s = raw.trim().toUpperCase().replace(/\.$/, '');
+  if (/(^|[\d\s)])(DR|D|DB|DEBIT|WDL|WITHDRAWAL)$/.test(s)) return 'DEBIT';
+  if (/(^|[\d\s)])(CR|C|CREDIT|DEP|DEPOSIT)$/.test(s)) return 'CREDIT';
   return null;
 }

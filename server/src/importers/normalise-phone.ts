@@ -58,7 +58,9 @@ export function normalisePhone(raw: string): string | null {
     // fall through
   }
 
-  // Try with explicit + prefix
+  // A number written with its country code but without the +. A short one is not: adding a +
+  // turned a mistyped Indian number into some other country's.
+  if (cleaned.replace(/^\+/, '').length <= 10 && !cleaned.startsWith('+')) return null;
   try {
     const withPlus = '+' + cleaned.replace(/^\+/, '');
     const parsed = parsePhoneNumber(withPlus, DEFAULT_REGION);

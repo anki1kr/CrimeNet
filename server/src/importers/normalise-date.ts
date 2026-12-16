@@ -41,16 +41,33 @@ export function inferDayFirstFromSample(samples: string[]): boolean | null {
   return null; // cannot determine
 }
 
+export type DateOrder = 'DMY' | 'MDY';
+
+/**
+ * One order for a whole column. Deciding row by row read 04/05 as 4 May and 04/15 as 15 April in
+ * the same file. Day first unless the column can only be month first.
+ */
+export function columnDateOrder(samples: string[]): DateOrder {
+  let dayFirst = false;
+  let monthFirst = false;
+  for (const sample of samples) {
+    const [, a, b] = /^\s*(\d{1,2})[/-](\d{1,2})[/-]/.exec(sample) ?? [];
+    if (Number(a) > 12) dayFirst = true;
+    if (Number(b) > 12) monthFirst = true;
+  }
+  return monthFirst && !dayFirst ? 'MDY' : 'DMY';
+}
+
 export function parseIndianDate(
   raw: string,
   formatHints: string[] = [],
   timezone: string = IST,
+  order?: DateOrder,
 ): ParsedDate | null {
   if (!raw || raw.trim() === '') return null;
   const trimmed = raw.trim();
-  const formats = formatHints.length > 0
-    ? [...formatHints, ...INDIAN_DATE_FORMATS]
-    : INDIAN_DATE_FORMATS;
+  const excluded = order === 'DMY' ? 'MM' : order === 'MDY' ? 'dd' : null;
+  const formats = [...formatHints, ...INDIAN_DATE_FORMATS].filter((f) => !excluded || !f.startsWith(excluded));
 
   for (const fmt of formats) {
     const dt = DateTime.fromFormat(trimmed, fmt, { zone: timezone });

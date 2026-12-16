@@ -1,7 +1,7 @@
 // Bank statement row normaliser.
 // A bank statement describes ONE account holder; counterparties are raw strings.
 import type { NormalisedTxRow, ColumnMapping, ImportProfileDef } from './types.js';
-import { parseIndianDate } from './normalise-date.js';
+import { parseIndianDate, type DateOrder } from './normalise-date.js';
 import { parseIndianAmount, parseDrCrDirection } from './normalise-amount.js';
 import { extractCounterparty, hashRow } from './normalise-misc.js';
 import { applyMapping } from './header.js';
@@ -16,7 +16,8 @@ function mapMode(raw: string | undefined): NormalisedTxRow['mode'] {
   if (s.includes('RTGS')) return 'RTGS';
   if (s.includes('ATM') || s.includes('CASH')) return 'ATM';
   if (s.includes('CHQ') || s.includes('CHEQUE') || s.includes('CTS')) return 'CHEQUE';
-  if (s.includes('CARD') || s.includes('POS')) return 'CARD';
+  // "DEPOSIT" holds the letters POS and is not a card payment.
+  if (s.includes('CARD') || /\bPOS\b/.test(s)) return 'CARD';
   return 'OTHER';
 }
 
@@ -32,9 +33,11 @@ export async function* normaliseBankRows(
   rows: AsyncIterable<Record<string, string>>,
   mapping: ColumnMapping,
   profile: ImportProfileDef | null,
-  options: { dateFormats?: string[] } = {},
+  options: { dateFormats?: string[]; dateOrder?: DateOrder } = {},
 ): AsyncIterable<{ row: NormalisedTxRow; rowNumber: number } | { error: string; rawRow: Record<string, string>; rowNumber: number }> {
   let rowNumber = 0;
+  // Two payments can look exactly alike; the second one is not a repeat of the first.
+  const seen = new Map<string, number>();
 
   for await (const rawRow of rows) {
     rowNumber++;
@@ -46,6 +49,8 @@ export async function* normaliseBankRows(
     const parsed = parseIndianDate(
       dateRaw,
       profile?.dateFormat ? [profile.dateFormat] : options.dateFormats,
+      undefined,
+      options.dateOrder ?? 'DMY',
     );
     if (!parsed) {
       yield { error: 'Invalid date: ' + dateRaw, rawRow, rowNumber };
@@ -69,16 +74,25 @@ export async function* normaliseBankRows(
       yield { error: 'Both withdrawal and deposit hold an amount: ' + cells, rawRow, rowNumber };
       continue;
     }
-    const amount = withdrawal ?? deposit;
+    // Some statements keep one amount column and say which way it went beside it.
+    const singleRaw = mapped['amount'] ?? '';
+    const single = withdrawal || deposit ? null : readCell(singleRaw);
+    if (single === 'invalid') {
+      yield { error: 'Cannot parse amount: ' + singleRaw, rawRow, rowNumber };
+      continue;
+    }
+    const amount = withdrawal ?? deposit ?? single;
     if (!amount) {
       yield { error: 'No amount in the row: ' + cells, rawRow, rowNumber };
       continue;
     }
-    let direction: 'DEBIT' | 'CREDIT' = deposit ? 'CREDIT' : 'DEBIT';
-
-    // Override direction from Dr/Cr column if present
-    const drCrDir = parseDrCrDirection(drCrRaw);
-    if (drCrDir) direction = drCrDir;
+    const stated = parseDrCrDirection(drCrRaw) ?? (single ? parseDrCrDirection(singleRaw) : null);
+    const direction: 'DEBIT' | 'CREDIT' | null =
+      stated ?? (deposit ? 'CREDIT' : withdrawal ? 'DEBIT' : amount.isNegative() ? 'DEBIT' : null);
+    if (!direction) {
+      yield { error: 'The row does not say whether the money came in or went out', rawRow, rowNumber };
+      continue;
+    }
 
     // Balance
     const balanceRaw = mapped['balance'] ?? '';
@@ -88,6 +102,10 @@ export async function* normaliseBankRows(
     const narration = mapped['narration'] ?? null;
     const counterInfo = narration ? extractCounterparty(narration) : null;
     const mode = mapMode(mapped['mode'] ?? counterInfo?.mode);
+
+    const hash = hashRow(rawRow);
+    const occurrence = (seen.get(hash) ?? 0) + 1;
+    seen.set(hash, occurrence);
 
     yield {
       row: {
@@ -102,7 +120,7 @@ export async function* normaliseBankRows(
         counterpartyRaw: mapped['counterpartyName'] ?? null,
         counterpartyAccount: mapped['counterpartyAccount'] ?? null,
         counterpartyIfsc: mapped['counterpartyIfsc'] ?? null,
-        rawRowHash: hashRow(rawRow),
+        rawRowHash: occurrence === 1 ? hash : `${hash}:${occurrence}`,
         warnings,
       },
       rowNumber,
