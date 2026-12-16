@@ -96,11 +96,12 @@ export async function consumeViewerToken(opts: {
   const uaMatch = token.userAgent === opts.userAgent.slice(0, 512);
   if (!uaMatch) throw AppError.forbidden(403, 'Viewer token user-agent binding mismatch.');
 
-  // Mark as used atomically
-  await prisma.viewerToken.update({
-    where: { id: opts.tokenId },
+  // Claim the token in one statement: of two requests that both read it unused, only one updates a row.
+  const claimed = await prisma.viewerToken.updateMany({
+    where: { id: opts.tokenId, usedAt: null, expiresAt: { gt: new Date() } },
     data: { usedAt: new Date() },
   });
+  if (claimed.count !== 1) throw AppError.forbidden(403, 'Viewer token has already been used.');
 
   await logAuditAction({
     userId: opts.userId,
