@@ -7,14 +7,29 @@ import type { PersonRoleInCase } from '../../generated/prisma/enums.js';
  * The extractor labels a person by the part they play when the text says so. Listed weakest
  * first: a name seen with two labels keeps the later one. A complainant is recorded as a
  * witness, the closest role the schema has that claims nothing against them.
+ *
+ * "accused" is a model's guess from the wording, and a guess must not mark anyone a suspect.
+ * That role is given only where the file itself names the person in its accused field.
  */
 const PERSON_LABELS: ReadonlyArray<[string, PersonRoleInCase]> = [
   ['person', 'ASSOCIATE'],
   ['complainant', 'WITNESS'],
   ['witness', 'WITNESS'],
   ['victim', 'VICTIM'],
-  ['accused', 'SUSPECT'],
+  ['accused', 'ASSOCIATE'],
 ];
+
+/** The text of each "accused" field the reader found in the file. */
+async function accusedFields(evidenceFileId: string): Promise<string[]> {
+  const chunks = await prisma.caseNarrativeEmbedding.findMany({
+    where: { evidenceFileId },
+    select: { recognizedFields: true },
+  });
+  return chunks.flatMap((chunk) => {
+    const value = (chunk.recognizedFields as { accusedParticulars?: { value?: string } } | null)?.accusedParticulars?.value;
+    return value ? [value.toLowerCase()] : [];
+  });
+}
 
 export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: string }) {
   const extractedEntities = await prisma.extractedEntity.findMany({
@@ -37,7 +52,13 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
   if (named.size === 0) return 0;
 
   const people = [...named.values()];
-  const roles = new Map(people.map(({ name, label }) => [name, PERSON_LABELS[rank(label)]![1]]));
+  const accused = await accusedFields(input.evidenceFileId);
+  const roles = new Map(
+    people.map(({ name, label }) => {
+      const statedByFile = accused.some((field) => field.includes(name.toLowerCase()));
+      return [name, statedByFile ? ('SUSPECT' as const) : PERSON_LABELS[rank(label)]![1]];
+    }),
+  );
   const resolvedPersons = await resolveExtractedPersons(
     people.map((person) => person.name),
     input.caseId,

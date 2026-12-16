@@ -17,7 +17,7 @@ const STEP_NAMES: Record<string, string> = {
 const STEP_STATES: Record<string, string> = { COMPLETED: 'Done', SKIPPED: 'Not done', ERROR: 'Failed', RUNNING: 'Running' };
 
 const LABELS: Record<string, string> = {
-  accused: 'Accused',
+  accused: 'Read as accused',
   complainant: 'Complainant',
   witness: 'Witnesses',
   victim: 'Victims',

@@ -44,3 +44,7 @@
 | D-040 | The two-step page says the check cannot be run on screen yet | No enrolment or verification screen exists, and a made-up one would be worse |
 | D-041 | Approvers come from the case that holds the file, not the case the requester linked | The requester chooses the linked case, so their own colleagues could approve access to another case. The spec asks for originator control |
 | D-042 | If leaving out the requester's supervisors would leave a file with nobody able to decide it, they are allowed back in | No reporting line is stored, so "their chain" means every supervisor of the station; the strict reading made same-station restricted requests impossible to decide |
+| D-043 | Software records a person as a suspect only when the file itself names them in its accused field; a model reading "accused" from the wording records only that they are named | A 54% guess had marked a person merely seen with another as a suspect |
+| D-044 | Structured answers are requested from the model as tool calls, not as a JSON-schema response format | Compatible endpoints differ in what schema they accept; tool calls work on all of them |
+| D-045 | A case whose text fits the model's context is read whole; only a longer one is searched | Exact-phrase and meaning search both missed facts that were in a short file, and meaning search needs a second provider |
+| D-046 | Answers do not use graph facts yet; a question about links is answered from the files' text | The graph lookup in the chat was an empty placeholder |

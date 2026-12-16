@@ -22,6 +22,10 @@ mock.module('../lib/db.js', () => ({
       findMany: async ({ where }: { where: { label: { in: string[] } } }) =>
         entities.filter((e) => where.label.in.includes(e.label)),
     },
+    // The file's own "accused" field is what lets a person be recorded as a suspect.
+    caseNarrativeEmbedding: {
+      findMany: async () => [{ recognizedFields: { accusedParticulars: { value: 'Ramesh Kumar' } } }],
+    },
     outboxEvent: { create: async ({ data }: { data: Record<string, unknown> }) => void events.push(data) },
   },
 }));
