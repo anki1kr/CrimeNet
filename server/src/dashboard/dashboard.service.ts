@@ -4,6 +4,7 @@
  */
 import prisma from '../lib/db.js';
 import { buildCaseScope } from '../auth/case-access.service.js';
+import { decoyIds, notDecoy } from '../dlp/tripwire-scope.js';
 import { listAccessRequests } from '../access/access-view.service.js';
 import type { SessionUser } from '../auth/session-user.js';
 import type { DashboardSummary } from './dashboard.schemas.js';
@@ -12,7 +13,8 @@ const SHOWN = 8;
 const OPEN_STATES = ['OPEN', 'UNDER_INVESTIGATION'] as const;
 
 async function caseSection(user: SessionUser) {
-  const scope = await buildCaseScope(user);
+  const [allowed, decoyCases, decoyFiles] = await Promise.all([buildCaseScope(user), decoyIds('CASE'), decoyIds('EVIDENCE_FILE')]);
+  const scope = decoyCases.length ? { AND: [allowed, notDecoy(decoyCases)] } : allowed;
   const where = { AND: [scope, { status: { in: [...OPEN_STATES] } }] };
   const [open, rows, grouped] = await Promise.all([
     prisma.case.count({ where }),
@@ -27,10 +29,14 @@ async function caseSection(user: SessionUser) {
         offenseType: true,
         updatedAt: true,
         policeStation: { select: { name: true } },
-        _count: { select: { evidenceFiles: true } },
+        _count: { select: { evidenceFiles: decoyFiles.length ? { where: notDecoy(decoyFiles) } : true } },
       },
     }),
-    prisma.evidenceFile.groupBy({ by: ['processingStatus'], where: { case: scope }, _count: { _all: true } }),
+    prisma.evidenceFile.groupBy({
+      by: ['processingStatus'],
+      where: { case: scope, ...notDecoy(decoyFiles) },
+      _count: { _all: true },
+    }),
   ]);
   const count = (status: string) => grouped.find((g) => g.processingStatus === status)?._count._all ?? 0;
 

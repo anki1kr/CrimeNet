@@ -5,6 +5,7 @@ import { getRerankerProvider } from '../providers/reranker.provider.js';
 import { hybridSearchEnabled, toHybridQuery } from '../providers/sparse.provider.js';
 import { env } from '../env.js';
 import prisma from '../lib/db.js';
+import { dropDecoys } from '../dlp/tripwire-scope.js';
 
 export interface SemanticSearchResult {
   text: string;
@@ -43,7 +44,8 @@ export async function searchCaseNarrative(
     }
   });
 
-  const chunkMap = new Map(dbChunks.map(c => [c.id, c.textSnippet]));
+  const realChunks = await dropDecoys('EVIDENCE_FILE', dbChunks, (c) => c.evidenceFileId);
+  const chunkMap = new Map(realChunks.map(c => [c.id, c.textSnippet]));
 
   let results = rawResults.map(r => ({
     doc: {

@@ -6,10 +6,11 @@
 import { randomUUID } from 'node:crypto';
 import { personInCase, relInCase } from '../case-scope.js';
 import { queryRows, type CypherRunner } from '../cypher-runner.js';
+import { decoyIds } from '../../dlp/tripwire-scope.js';
 
 const PROJECT = `
   MATCH (a:Person)
-  WHERE ${personInCase('a')}
+  WHERE ${personInCase('a')} AND NOT a.id IN $decoys
   CALL (a) {
     MATCH (a)-[:OWNS]->(:Phone)-[r:CALLED]-(:Phone)<-[:OWNS]-(b:Person) WHERE ${relInCase('r')} RETURN b
     UNION
@@ -19,7 +20,7 @@ const PROJECT = `
     MATCH (a)-[r:CO_OCCURRED_WITH|ASSOCIATED_WITH]-(b:Person) WHERE ${relInCase('r')} RETURN b
   }
   WITH a, b
-  WHERE a.id < b.id AND ${personInCase('b')}
+  WHERE a.id < b.id AND ${personInCase('b')} AND NOT b.id IN $decoys
   WITH gds.graph.project($graphName, a, b, {}, { undirectedRelationshipTypes: ['*'] }) AS g
   RETURN g.nodeCount AS nodeCount
 `;
@@ -35,7 +36,7 @@ export async function withCaseProjection<T>(
 ): Promise<T[]> {
   const graphName = `case-${caseId}-${randomUUID()}`;
   try {
-    const [projected] = await queryRows(run, PROJECT, { caseId, graphName });
+    const [projected] = await queryRows(run, PROJECT, { caseId, graphName, decoys: await decoyIds('PERSON') });
     if (!projected?.nodeCount) return [];
     return await work(graphName);
   } finally {

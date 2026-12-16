@@ -21,6 +21,7 @@
 import type { RiskBand } from '../generated/prisma/client.js';
 import { latLngToH3, DEFAULT_H3_RESOLUTION } from './h3-indexing.service.js';
 import prisma from '../lib/db.js';
+import { decoyIds, notDecoy } from '../dlp/tripwire-scope.js';
 
 // ── Configuration ────────────────────────────────────────────────────────────
 
@@ -94,6 +95,7 @@ export async function computeZoneRiskScores(
     latitude: { not: null },
     longitude: { not: null },
   };
+  Object.assign(where, notDecoy(await decoyIds('CASE')));
   if (jurisdictionId) where['policeStationId'] = jurisdictionId;
   if (offenseTypeFilter) where['offenseType'] = offenseTypeFilter;
   if (windowDays) {

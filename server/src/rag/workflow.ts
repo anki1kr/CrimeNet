@@ -27,7 +27,8 @@ export async function analyze(state: RagGraphState) {
     standaloneQuestion: analysis.standaloneQuestion,
     extractedEntities: analysis.extractedEntities as unknown as Record<string, unknown>[],
   };
-  if (analysis.intent !== 'WRITE') return update;
+  // A caller who may not queue a change gets no proposal: the run ends here and nothing waits.
+  if (analysis.intent !== 'WRITE' || state.proposals !== 'save') return update;
 
   const resolved = await resolveChange(state.caseId, state.question, analysis.change);
   if ('problem' in resolved) return { ...update, results: [{ answer: resolved.problem, citations: {} }] };
@@ -170,6 +171,8 @@ export async function submitChatQuery(
     userId,
     question,
     recentMessages,
+    // Deny by default, and never carried over from an earlier turn of the thread.
+    proposals: 'none' as RagGraphState['proposals'],
     ...initialState,
     ragContextUsed: false,
     ragGrade: null,
@@ -199,6 +202,11 @@ export async function submitChatQuery(
   }
 
   const finalState = snapshot.values as RagGraphState;
+  if (finalState.intent === 'WRITE' && finalState.proposals !== 'save') {
+    throw finalState.proposals === 'chat-only'
+      ? AppError.conflict(409, 'This request needs approval. Use the case chat.')
+      : AppError.forbidden(403, 'You may not propose changes on this case.');
+  }
 
   // Record assistant reply in memory
   await store.addMessage(threadId, caseId, userId, { role: 'user', content: question });
@@ -257,10 +265,11 @@ export async function executeAgenticNlQuery(
   caseId: string,
   userId: string,
   question: string,
+  mayPropose: boolean,
 ) {
   const { randomUUID } = await import('crypto');
   const threadId = randomUUID();
-  const res = await submitChatQuery(caseId, userId, question, threadId);
+  const res = await submitChatQuery(caseId, userId, question, threadId, { proposals: mayPropose ? 'chat-only' : 'none' });
   if ('pendingApproval' in res) {
     throw AppError.conflict(409, 'This request needs approval. Use the case chat.');
   }

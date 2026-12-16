@@ -20,6 +20,7 @@ mock.module('../src/lib/auth.js', () => ({ auth: { api: { getSession: async () =
 mock.module('../src/importers/import.service.js', () => ({ commitImport, previewImport: mock(async () => ({})) }));
 mock.module('../src/lib/db.js', () => ({
   default: {
+    personCase: { findMany: async () => [] },
     case: { findUnique: async () => ({ id: 'case-1', policeStationId: 'ps-1', classification: 'ROUTINE', status: 'OPEN' }) },
     caseAssignment: { findFirst: async () => (assigned ? { role: 'OWNER' } : null) },
     breakGlassGrant: { findFirst: async () => null },

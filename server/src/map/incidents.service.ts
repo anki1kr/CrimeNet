@@ -5,6 +5,7 @@
 import prisma from '../lib/db.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { buildCaseScope, type CaseUser } from '../auth/case-access.service.js';
+import { decoyIds, notDecoy } from '../dlp/tripwire-scope.js';
 
 /** More points than the map can usefully draw; the newest are kept. */
 export const INCIDENT_LIMIT = 2000;
@@ -30,6 +31,7 @@ export interface MapIncident {
 export async function listIncidents(user: CaseUser, filters: IncidentFilters): Promise<MapIncident[]> {
   const scope: Prisma.CaseWhereInput = await buildCaseScope(user);
   const { from, to, offenseType, policeStationId } = filters;
+  const decoys = await decoyIds('CASE');
   const rows = await prisma.case.findMany({
     // The scope is a separate AND term so that no filter can widen it.
     where: {
@@ -42,6 +44,7 @@ export async function listIncidents(user: CaseUser, filters: IncidentFilters): P
           offenseType,
           policeStationId,
         },
+        notDecoy(decoys),
       ],
     },
     select: {

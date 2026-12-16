@@ -4,6 +4,7 @@ import { fakeSession } from './helpers/http.js';
 
 let session = fakeSession({ id: 'insp-1', role: 'INSPECTOR', policeStationId: 'ps-1' });
 let assignedCases = new Set<string>();
+let assignmentRole = 'OWNER';
 let thread: { userId: string; caseId: string } | null = null;
 let graphState: { values: Record<string, unknown>; next: string[] } = { values: {}, next: [] };
 
@@ -20,9 +21,10 @@ const record = async (event: Record<string, unknown>) => void audits.push(event)
 mock.module('../src/lib/auth.js', () => ({ auth: { api: { getSession: async () => session } } }));
 mock.module('../src/lib/db.js', () => ({
   default: {
+    personCase: { findMany: async () => [] },
     case: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, policeStationId: 'ps-1', classification: 'ROUTINE' }) },
     caseAssignment: {
-      findFirst: async ({ where }: { where: { caseId: string } }) => (assignedCases.has(where.caseId) ? { role: 'OWNER' } : null),
+      findFirst: async ({ where }: { where: { caseId: string } }) => (assignedCases.has(where.caseId) ? { role: assignmentRole } : null),
     },
     breakGlassGrant: { findFirst: async () => null },
     chatThread: { findUnique: async () => thread },
@@ -59,6 +61,7 @@ function chatForm(fields: Record<string, string>, withFile = false) {
 beforeEach(() => {
   session = fakeSession({ id: 'insp-1', role: 'INSPECTOR', policeStationId: 'ps-1' });
   assignedCases = new Set(['case-mine']);
+  assignmentRole = 'OWNER';
   thread = null;
   graphState = { values: {}, next: [] };
   audits.length = 0;
@@ -121,6 +124,27 @@ describe('POST /api/nl-query/chat', () => {
     expect(res.status).toBe(200);
     expect(ingest).toHaveBeenCalledTimes(1);
     expect(audits.some((a) => a.action === 'NL_QUERY' && (a.metadata as { fileAttached?: boolean }).fileAttached)).toBeTrue();
+  });
+});
+
+describe('who may have a change proposed', () => {
+  const proposals = () => (chat.mock.calls[0] as unknown[])[4];
+
+  it('lets the case owner propose in the chat', async () => {
+    await chatForm({ caseId: 'case-mine', question: 'link them' });
+    expect(proposals()).toEqual({ proposals: 'save' });
+  });
+
+  it('does not let a view-only assignment propose', async () => {
+    assignmentRole = 'VIEWER';
+    await chatForm({ caseId: 'case-mine', question: 'link them' });
+    expect(proposals()).toEqual({ proposals: 'none' });
+  });
+
+  it('tells the one-off query whether the caller could propose at all', async () => {
+    session = fakeSession({ id: 'an-1', role: 'ANALYST', policeStationId: 'ps-1' });
+    await post('/', { caseId: 'case-mine', question: 'link them' });
+    expect((run.mock.calls[0] as unknown[])[3]).toBeFalse();
   });
 });
 

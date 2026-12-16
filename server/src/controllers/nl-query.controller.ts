@@ -14,6 +14,7 @@ import { sessionUser, type SessionUser } from '../auth/session-user.js';
 import { assertThreadOwner, findStoredThread, type ThreadOwner } from '../auth/thread-guard.js';
 import { agenticRagApp, executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../rag/workflow.js';
 import { ingest } from '../evidence/evidence-intake.service.js';
+import { maskForCase } from '../sensitive/protected-text.js';
 
 const caseIdSchema = z.string().trim().min(1).max(100);
 const questionSchema = z.string().trim().min(1).max(4000);
@@ -28,7 +29,7 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
   const { caseId, question } = querySchema.parse(req.body ?? {});
   await authoriseCase(user, caseId, 'read');
 
-  const result = await executeAgenticNlQuery(caseId, user.id, question);
+  const result = await executeAgenticNlQuery(caseId, user.id, question, await mayOnCase(user, caseId, 'proposeWrite'));
 
   await logAuditAction({
     userId: user.id,
@@ -39,7 +40,7 @@ export async function handleNlQuery(req: Request, res: Response): Promise<void> 
     metadata: { question, ragGrade: result.ragGrade, ragContextUsed: result.ragContextUsed },
     ipAddress: req.ip,
   });
-  AppResponse.ok(res, 'Natural language query executed.', result);
+  AppResponse.ok(res, 'Natural language query executed.', await maskForCase(caseId, result));
 }
 
 /** The graph state saved under a thread id, if any. */
@@ -56,11 +57,11 @@ async function assertUsableThread(threadId: string, userId: string, caseId: stri
   if (paused.waiting) throw AppError.conflict(409, 'This conversation is waiting for a decision. Start a new one.');
 }
 
-/** The role must grant approval, and the case must be one the user may act on. */
-async function mayApprove(user: SessionUser, caseId: string): Promise<boolean> {
-  if (!hasPermission(user.role as Role, 'graph', 'approveWrite')) return false;
+/** The role must grant the action, and the case must be one the user may do it on. */
+async function mayOnCase(user: SessionUser, caseId: string, action: 'proposeWrite' | 'approveWrite'): Promise<boolean> {
+  if (!hasPermission(user.role as Role, 'graph', action)) return false;
   try {
-    await requireCaseAccess(user, caseId, 'approveWrite');
+    await requireCaseAccess(user, caseId, action);
     return true;
   } catch (error) {
     if (error instanceof AppError && error.statusCode === 403) return false;
@@ -144,7 +145,8 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   const actualThreadId = threadId ?? randomUUID();
 
   // An attached file goes through evidence intake; it does not propose a graph write.
-  const result = await submitChatQuery(caseId, user.id, question, actualThreadId);
+  const proposals = (await mayOnCase(user, caseId, 'proposeWrite')) ? ('save' as const) : ('none' as const);
+  const result = await submitChatQuery(caseId, user.id, question, actualThreadId, { proposals });
   await logAuditAction({
     userId: user.id,
     action: 'NL_QUERY',
@@ -156,10 +158,13 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   });
 
   if ('pendingApproval' in result) {
-    AppResponse.ok(res, 'Query requires human approval.', { ...result, canApprove: await mayApprove(user, caseId) });
+    AppResponse.ok(res, 'Query requires human approval.', {
+      ...(await maskForCase(caseId, result)),
+      canApprove: await mayOnCase(user, caseId, 'approveWrite'),
+    });
     return;
   }
-  AppResponse.ok(res, 'Chat query executed.', result);
+  AppResponse.ok(res, 'Chat query executed.', await maskForCase(caseId, result));
 }
 
 export async function handleResumeQuery(req: Request, res: Response): Promise<void> {
@@ -195,9 +200,11 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
     ipAddress: req.ip,
   });
 
-  AppResponse.ok(res, 'Decision recorded.', result);
+  AppResponse.ok(res, 'Decision recorded.', await maskForCase(owner.caseId, result));
 }
 
 export async function handleListChanges(req: Request, res: Response): Promise<void> {
-  AppResponse.ok(res, 'Changes waiting for a decision.', await listPending(sessionUser(req)));
+  const changes = await listPending(sessionUser(req));
+  const masked = await Promise.all(changes.map((change) => maskForCase(change.caseId, change)));
+  AppResponse.ok(res, 'Changes waiting for a decision.', masked);
 }

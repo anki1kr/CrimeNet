@@ -12,6 +12,8 @@ import { anchorOnLedger } from '../ledger/ledger-client.service.js';
 import { audit } from '../audit/audit.service.js';
 import { logger } from '../utils/logger.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { protectedTextMask } from '../sensitive/protected-text.js';
+import { dropDecoys } from '../dlp/tripwire-scope.js';
 
 export async function createCaseExport(
   caseId: string,
@@ -28,13 +30,19 @@ export async function createCaseExport(
     },
   });
 
+  // Whatever the package says about the case names no protected person. The files themselves are
+  // the originals: changing them would break their hashes.
+  let mask = (text: string) => text;
   try {
+    mask = await protectedTextMask(caseId);
+
     // 2. Fetch Evidence Files
     const whereClause: Prisma.EvidenceFileWhereInput = { caseId };
     if (filters?.evidenceIds && filters.evidenceIds.length > 0) {
       whereClause.id = { in: filters.evidenceIds };
     }
-    const files = await prisma.evidenceFile.findMany({ where: whereClause });
+    const found = await prisma.evidenceFile.findMany({ where: whereClause });
+    const files = await dropDecoys('EVIDENCE_FILE', found, (f) => f.id);
 
     // A signed list naming a file the package does not hold, or holds altered, proves nothing.
     for (const file of files) {
@@ -56,7 +64,12 @@ export async function createCaseExport(
     });
 
     // 4. Build Manifest
-    const manifest = buildExportManifest(caseId, userId, files, auditLogs);
+    const manifest = buildExportManifest(
+      caseId,
+      userId,
+      files.map((f) => ({ ...f, originalFileName: mask(f.originalFileName) })),
+      auditLogs.map((log) => ({ ...log, purpose: log.purpose && mask(log.purpose) })),
+    );
     const manifestJson = JSON.stringify(manifest, null, 2);
     
     const hash = crypto.createHash('sha256');
@@ -162,7 +175,7 @@ export async function createCaseExport(
 
     return record;
   } catch (error) {
-    const errStr = error instanceof Error ? error.message : 'Unknown error';
+    const errStr = mask(error instanceof Error ? error.message : 'Unknown error');
     await prisma.caseExport.update({
       where: { id: record.id },
       data: {
@@ -182,6 +195,6 @@ export async function createCaseExport(
       metadata: { error: errStr }
     });
 
-    throw error;
+    throw error instanceof AppError ? AppError.conflict(error.statusCode, errStr) : error;
   }
 }

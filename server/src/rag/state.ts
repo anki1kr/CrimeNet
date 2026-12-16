@@ -66,6 +66,9 @@ export const RagGraphAnnotation = Annotation.Root({
   results: Annotation<Record<string, unknown>[]>(),
   groundednessScore: Annotation<number | null>(),
   
+  /** What may happen to a requested change: queued for approval, sent to the chat, or refused. */
+  proposals: Annotation<'save' | 'chat-only' | 'none'>(),
+
   // Legacy write outputs
   writeProposal: Annotation<WriteProposal | null>(),
   proposalStatus: Annotation<'pending' | 'approved' | 'rejected' | null>(),

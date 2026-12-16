@@ -3,6 +3,7 @@
  * cite. Which queries run is decided here, not by the model, and every one is scoped to the case.
  */
 import { centralityTop, commonContacts, getProfile, neighbors, pathBetween } from '../agent/tools/graph-tools.js';
+import { dropDecoys } from '../dlp/tripwire-scope.js';
 
 const MAX_PEOPLE = 3;
 const MAX_FACTS = 30;
@@ -63,11 +64,12 @@ async function between(caseId: string, a: string, b: string, tools: typeof graph
 }
 
 export async function collectGraphFacts(caseId: string, question: string, personIds: string[], tools = graphTools): Promise<GraphFact[]> {
-  const people = [...new Set(personIds)].slice(0, MAX_PEOPLE);
+  const people = (await dropDecoys('PERSON', [...new Set(personIds)], (id) => id)).slice(0, MAX_PEOPLE);
 
   if (people.length === 0) {
     if (!ABOUT_CENTRALITY.test(question)) return [];
-    const ranked = (await tools.centralityTop({ limit: 5 }, caseId)) as { fullName?: string | null }[];
+    const top = (await tools.centralityTop({ limit: 5 }, caseId)) as { personId?: string; fullName?: string | null }[];
+    const ranked = await dropDecoys('PERSON', top, (row) => row.personId);
     const names = ranked.map((row) => row.fullName).filter(Boolean);
     return names.length
       ? [{ text: `Most connected people on the case chart, in order: ${names.join(', ')}. Being well connected is not proof of a leading role.`, evidenceFileId: null }]

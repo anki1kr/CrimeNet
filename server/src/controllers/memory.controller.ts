@@ -5,6 +5,7 @@ import { logAuditAction } from '../audit/audit.service.js';
 import { sessionUser } from '../auth/session-user.js';
 import { DefaultMemoryStore } from '../memory/memory-store.js';
 import { eraseThread } from '../memory/memory-erasure.service.js';
+import { maskForCase } from '../sensitive/protected-text.js';
 
 const store = new DefaultMemoryStore();
 
@@ -27,7 +28,7 @@ export class MemoryController {
       userId: user.id, action: 'READ', caseId, resourceType: 'chat_thread', resourceId: caseId,
       metadata: { threads: threads.length }, ipAddress: req.ip,
     });
-    return AppResponse.ok(res, 'OK', { threads });
+    return AppResponse.ok(res, 'OK', { threads: await maskForCase(caseId, threads) });
   }
 
   /** The route has already established that the thread is the caller's and its case is open to them. */
@@ -39,7 +40,7 @@ export class MemoryController {
       userId: user.id, action: 'READ', caseId: res.locals.caseId as string, resourceType: 'chat_thread',
       resourceId: threadId, metadata: { messages: messages.length }, ipAddress: req.ip,
     });
-    return AppResponse.ok(res, 'OK', { messages });
+    return AppResponse.ok(res, 'OK', { messages: await maskForCase(res.locals.caseId as string, messages) });
   }
 
   static async deleteThread(req: Request, res: Response) {
@@ -79,6 +80,6 @@ export class MemoryController {
       userId: user.id, action: 'READ', caseId, resourceType: 'case_journal', resourceId: caseId,
       metadata: { entries: journal.length }, ipAddress: req.ip,
     });
-    return AppResponse.ok(res, 'OK', { journal });
+    return AppResponse.ok(res, 'OK', { journal: await maskForCase(caseId, journal) });
   }
 }

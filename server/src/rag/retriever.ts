@@ -10,6 +10,7 @@ import { StringOutputParser } from '@langchain/core/output_parsers';
 import { getHarnessLlm } from '../lib/llm-harness.js';
 import type { SemanticSearchResult } from '../vector-search/narrative-vector.service.js';
 import { wholeCaseChunkLimit } from './budget.js';
+import { dropDecoys } from '../dlp/tripwire-scope.js';
 
 export interface RetrievedChunk extends SemanticSearchResult {
   chunkId: string;
@@ -70,10 +71,11 @@ export async function checkSmallCaseMode(caseId: string): Promise<boolean> {
 }
 
 export async function retrieveSmallCase(caseId: string): Promise<RetrievedChunk[]> {
-  const chunks = await prisma.caseNarrativeEmbedding.findMany({
+  const found = await prisma.caseNarrativeEmbedding.findMany({
     where: { caseId },
     orderBy: [{ evidenceFileId: 'asc' }, { chunkIndex: 'asc' }]
   });
+  const chunks = await dropDecoys('EVIDENCE_FILE', found, (c) => c.evidenceFileId);
   return chunks.map(c => ({
     text: c.textSnippet,
     chunkId: c.id,
@@ -89,7 +91,7 @@ export async function retrieveLookup(caseId: string, question: string, entities:
     take: 10
   });
 
-  return textMatches.map(c => ({
+  return (await dropDecoys('EVIDENCE_FILE', textMatches, (c) => c.evidenceFileId)).map(c => ({
     text: c.textSnippet,
     chunkId: c.id,
     metadata: { chunkId: c.id },
@@ -133,7 +135,8 @@ export async function retrieveNarrative(caseId: string, question: string, intent
     
     // Parent-child small-to-big
     const chunksToFetch = dbChunks.map(c => c.parentChunkId || c.id);
-    const finalChunks = await prisma.caseNarrativeEmbedding.findMany({ where: { id: { in: chunksToFetch }, caseId } });
+    const parents = await prisma.caseNarrativeEmbedding.findMany({ where: { id: { in: chunksToFetch }, caseId } });
+    const finalChunks = await dropDecoys('EVIDENCE_FILE', parents, (c) => c.evidenceFileId);
     const chunkMap = new Map(finalChunks.map(c => [c.id, c]));
     
     fused = fused.map(f => {

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
 import { searchCaseNarrative } from '../vector-search/narrative-vector.service.js';
+import { maskForCase } from '../sensitive/protected-text.js';
 
 const semanticSearchQuerySchema = z.object({
   caseId: z.string().cuid('Valid caseId is required'),
@@ -16,6 +17,5 @@ export async function handleSemanticSearch(req: Request, res: Response): Promise
 
   const results = await searchCaseNarrative(caseId, { retrievalQuery: query, rerankQuery: query }, 10);
 
-  
-  AppResponse.ok(res, 'Semantic search completed.', results);
+  AppResponse.ok(res, 'Semantic search completed.', await maskForCase(caseId, results));
 }

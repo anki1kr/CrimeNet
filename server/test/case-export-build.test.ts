@@ -12,6 +12,7 @@ const updates: Array<Record<string, unknown>> = [];
 
 mock.module('../src/lib/db.js', () => ({
   default: {
+    personCase: { findMany: async () => [] },
     caseExport: {
       create: async () => ({ id: 'export-1' }),
       update: async ({ data }: { data: Record<string, unknown> }) => (updates.push(data), { id: 'export-1', ...data }),
