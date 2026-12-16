@@ -7,3 +7,6 @@ __pycache__
 *.pyc
 coverage
 
+
+# Model files the face service downloads on first use.
+face-recognition-service/models/

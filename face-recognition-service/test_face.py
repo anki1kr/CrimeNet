@@ -13,7 +13,7 @@ def test_healthz():
 
 def test_extract_missing_key():
     response = client.post("/detect-and-embed", files={"file": ("test.jpg", b"fake", "image/jpeg")})
-    assert response.status_code == 422
+    assert response.status_code == 401
 
 def test_extract_invalid_key():
     response = client.post("/detect-and-embed", headers={"x-internal-service-key": "wrong-key"}, files={"file": ("test.jpg", b"fake", "image/jpeg")})

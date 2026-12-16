@@ -5,7 +5,7 @@ import os
 import hmac
 import logging
 import math
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from engines import get_engine
 
@@ -55,8 +55,8 @@ if FACE_RESTORE == "advisory":
 else:
     app.state.restorer = None
 
-async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
+async def verify_internal_key(x_internal_service_key: Optional[str] = Header(None)):
+    if x_internal_service_key is None or not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid internal service key")
     return x_internal_service_key
 
