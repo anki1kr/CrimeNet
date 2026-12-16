@@ -53,14 +53,14 @@ export function UnifiedTimeline({
   isLoading: propLoading
 }: UnifiedTimelineProps) {
   // Query case timeline if propEvents not provided
-  const { data: queryData, isLoading: queryLoading } = useQuery<TimelineEvent[]>({
+  const { data: queryData, isLoading: queryLoading, isError } = useQuery<TimelineEvent[]>({
     queryKey: ['case-timeline', caseId],
     queryFn: async (): Promise<TimelineEvent[]> => {
-      if (!caseId) return [];
       const res = await fetch(`/api/cases/${caseId}/timeline`);
-      if (!res.ok) return [];
-      const json = await res.json();
-      return json.data || json.timeline || [];
+      if (!res.ok) throw new Error('The timeline could not be loaded.');
+      const events = (await res.json())?.data?.events;
+      if (!Array.isArray(events)) throw new Error('The timeline could not be loaded.');
+      return events as TimelineEvent[];
     },
     enabled: Boolean(!propEvents && caseId)
   });
@@ -242,13 +242,7 @@ export function UnifiedTimeline({
             </Button>
           )}
 
-          <TimelineExport
-            caseId={caseId}
-            events={rawEvents}
-            activeRange={activeRange}
-            selectedTypes={visibleTypes}
-            gaps={gaps}
-          />
+          <TimelineExport caseId={caseId} />
         </div>
       </div>
 
@@ -317,7 +311,11 @@ export function UnifiedTimeline({
       {/* Main Body */}
       <div className="flex-1 flex gap-3 min-h-[360px] overflow-hidden">
         <div className="flex-1 overflow-auto">
-          {rawEvents.length === 0 && !isLoading ? (
+          {isError ? (
+            <div role="alert" className="flex h-64 items-center justify-center rounded-lg border border-destructive/40 p-6 text-sm">
+              The timeline could not be loaded.
+            </div>
+          ) : rawEvents.length === 0 && !isLoading ? (
             <div className="flex flex-col items-center justify-center h-64 border rounded-lg border-dashed text-center p-6 text-muted-foreground bg-muted/10">
               <Calendar className="w-10 h-10 text-muted-foreground/40 mb-2" />
               <p className="font-semibold text-sm text-foreground">No Timeline Events Recorded</p>

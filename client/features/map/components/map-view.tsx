@@ -30,7 +30,7 @@ import { MAP_TILES_URL, MAP_STYLE_NAME, MAP_INITIAL_VIEW, MAP_ATTRIBUTION } from
 import { registerPMTilesProtocol } from '../lib/pmtiles-protocol';
 import { getMapStyle } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
-import { useMapZones, useMapIncidents, useJurisdictionBoundaries, useLocationTrails } from '../hooks/use-map-data';
+import { useMapZones, useMapIncidents, useJurisdictionBoundaries, type LocationTrail } from '../hooks/use-map-data';
 import { useMapLayers } from '../hooks/use-map-layers';
 import { cn } from '@/lib/utils';
 import type { LayerVisibility, LayerOpacity } from '../hooks/use-map-layers';
@@ -101,6 +101,9 @@ const DEFAULT_OPACITY: LayerOpacity = {
 
 // ── Component ──────────────────────────────────────────────────────────────
 
+/** Movement trails are not built yet, so the layer has nothing to draw and no switch. */
+const NO_TRAILS: LocationTrail[] = [];
+
 export function MapView() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -136,7 +139,6 @@ export function MapView() {
   const [drawMode, setDrawMode] = useState<'none' | 'polygon' | 'circle'>('none');
   const [isMeasuring, setIsMeasuring] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Data queries
   const zonesQuery = useMapZones({
@@ -149,11 +151,9 @@ export function MapView() {
     jurisdictionId: jurisdictionId || undefined,
   });
   const jurisdictionQuery = useJurisdictionBoundaries();
-  const trailsQuery = useLocationTrails([], timeRange); // caseIds populated after panel selection
 
   const zones = React.useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);
   const incidents = React.useMemo(() => incidentsQuery.data ?? [], [incidentsQuery.data]);
-  const trails = React.useMemo(() => trailsQuery.data ?? [], [trailsQuery.data]);
   const jurisdictionGeoJson = jurisdictionQuery.data ?? null;
 
   // Colour ramp computed from live data
@@ -186,7 +186,7 @@ export function MapView() {
   const layers = useMapLayers({
     zones,
     incidents,
-    trails,
+    trails: NO_TRAILS,
     jurisdictionGeoJson: jurisdictionGeoJson as GeoJSON.FeatureCollection | null,
     colorRamp,
     visibility,
@@ -362,7 +362,6 @@ export function MapView() {
               { id: 'incidents', label: 'Incidents', visible: visibility['incidents'], opacity: opacity['incidents'], icon: null },
               { id: 'jurisdiction', label: 'Jurisdiction', visible: visibility['jurisdiction'], opacity: 1, icon: null },
               { id: 'heatmap', label: 'Density Heatmap', visible: visibility['heatmap'], opacity: opacity['heatmap'], icon: null },
-              { id: 'trails', label: 'Movement Trails', visible: visibility['trails'], opacity: opacity['trails'], icon: null },
               { id: 'tower-sectors', label: 'Tower Sectors', visible: visibility['tower-sectors'], opacity: 1, icon: null },
               { id: 'hotspots', label: 'Hotspots', visible: visibility['hotspots'], opacity: 1, icon: null },
             ]}
@@ -396,8 +395,6 @@ export function MapView() {
           onFitToJurisdiction={handleFitToJurisdiction}
           onExportSnapshot={handleExportSnapshot}
           isExporting={isExporting}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
           coordinate={coordinate}
           theme={theme}
           onThemeChange={setTheme}

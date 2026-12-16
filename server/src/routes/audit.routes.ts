@@ -4,7 +4,8 @@ import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import { AppResponse } from '../types/app-response.js';
-import { getAuditLogs } from '../audit/audit.service.js';
+import { audit, getAuditLogs } from '../audit/audit.service.js';
+import { sessionUser } from '../auth/session-user.js';
 import { getAuditStats } from '../audit/audit-stats.service.js';
 import { verifyAuditLog } from '../audit/audit-verify.service.js';
 import { z } from 'zod';
@@ -13,6 +14,27 @@ import { parsePagination } from '../validations/pagination.validation.js';
 export const auditRouter = Router();
 
 auditRouter.use(requireAuth);
+
+const snapshotSchema = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/i), exportedAt: z.string().datetime() });
+
+// POST /api/audit/snapshot — records that a map image left the system, with its fingerprint
+auditRouter.post(
+  '/snapshot',
+  requirePermission('map', 'read'),
+  asyncHandler(async (req, res) => {
+    const snapshot = snapshotSchema.parse(req.body);
+    await audit.record({
+      action: 'EXPORT',
+      actorType: 'USER',
+      userId: sessionUser(req).id,
+      resourceType: 'map-snapshot',
+      resourceId: snapshot.sha256,
+      metadata: { exportedAt: snapshot.exportedAt },
+      outcome: 'SUCCESS',
+    });
+    AppResponse.created(res, 'Snapshot recorded.', null);
+  })
+);
 
 auditRouter.get(
   '/stats',

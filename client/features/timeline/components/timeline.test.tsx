@@ -1,6 +1,7 @@
 // @ts-nocheck
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { apiClient } from '@/lib/api/client';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UnifiedTimeline } from './unified-timeline';
@@ -204,22 +205,25 @@ describe('Case Timeline Components', () => {
   });
 
   describe('TimelineExport', () => {
-    it('opens export dialog with Section 65B compliance note', () => {
-      render(
-        <TimelineExport
-          caseId="CASE-001"
-          events={testEvents}
-          activeRange={[new Date('2026-09-20T00:00:00Z'), new Date('2026-09-24T00:00:00Z')]}
-        />
-      );
+    const answer = (result: unknown) => vi.spyOn(apiClient, 'POST').mockResolvedValue(result as never);
 
-      const triggerBtn = screen.getByRole('button', { name: /Export Signed PDF/i });
-      fireEvent.click(triggerBtn);
+    it('offers the download only after the server says the package is complete', async () => {
+      answer({ data: { success: true, data: { id: 'exp-1', status: 'COMPLETED' } } });
+      renderWithClient(<TimelineExport caseId="CASE-001" />);
+      fireEvent.click(screen.getByRole('button', { name: /Export signed case package/i }));
+      const link = await screen.findByRole('link', { name: /Download package/i });
+      expect(link).toHaveAttribute('href', '/api/cases/CASE-001/export/exp-1/download');
+    });
 
-      expect(screen.getByText(/Export Evidentiary Timeline Dossier/i)).toBeInTheDocument();
-      expect(screen.getByText(/Indian Evidence Act/i)).toBeInTheDocument();
-      expect(screen.getByText(/Brushed Range/i)).toBeInTheDocument();
-      expect(screen.getByText(/Entire Timeline/i)).toBeInTheDocument();
+    it.each([
+      ['refused', { error: { message: 'Object store unavailable' } }],
+      ['left unfinished', { data: { success: true, data: { id: 'exp-1', status: 'PENDING' } } }],
+    ])('never reports success when the export is %s', async (_name, result) => {
+      answer(result);
+      renderWithClient(<TimelineExport caseId="CASE-001" />);
+      fireEvent.click(screen.getByRole('button', { name: /Export signed case package/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Download package/i })).not.toBeInTheDocument();
     });
   });
 });

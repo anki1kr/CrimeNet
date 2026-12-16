@@ -1,11 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
 import {
   Pentagon, Circle, Ruler, Maximize2, Download,
-  Mountain, Sun, Moon, Monitor, Search, Loader2, X,
+  Mountain, Sun, Moon, Monitor, Loader2,
 } from 'lucide-react';
 
 export type DrawMode = 'none' | 'polygon' | 'circle';
@@ -18,8 +16,6 @@ export interface MapToolbarProps {
   onFitToJurisdiction: () => void;
   onExportSnapshot: () => void;
   isExporting: boolean;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
   coordinate?: [number, number]; // [lng, lat]
   theme: 'dark' | 'light' | 'grayscale';
   onThemeChange: (theme: 'dark' | 'light' | 'grayscale') => void;
@@ -27,7 +23,6 @@ export interface MapToolbarProps {
   is3D: boolean;
 }
 
-interface GeocodeResult { id: string; name: string; lat: number; lng: number }
 
 function ToolButton({
   label, icon, onClick, active = false, disabled = false,
@@ -52,94 +47,6 @@ function ToolButton({
   );
 }
 
-function GeoSearch({
-  query, onQueryChange, onSelect,
-}: {
-  query: string;
-  onQueryChange: (q: string) => void;
-  onSelect: (r: GeocodeResult) => void;
-}) {
-  const [results, setResults] = useState<GeocodeResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const debRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const q = query.trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q.length < 2) { setResults([]); setOpen(false); return; }
-    if (debRef.current) clearTimeout(debRef.current);
-    debRef.current = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/map/geocode?q=${encodeURIComponent(q)}`);
-        if (res.ok) {
-          const data = (await res.json()) as GeocodeResult[];
-          setResults(data);
-          setOpen(data.length > 0);
-        }
-      } catch { /* swallow */ } finally { setLoading(false); }
-    }, 350);
-    return () => { if (debRef.current) clearTimeout(debRef.current); };
-  }, [query]);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-
-  return (
-    <div ref={wrapRef} className="relative">
-      <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" />
-        <Input
-          className="h-8 pl-7 pr-7 text-xs w-44"
-          placeholder="Search location…"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          aria-label="Geocode search"
-          aria-autocomplete="list"
-          aria-expanded={open}
-        />
-        {loading ? (
-          <Loader2 className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground animate-spin" />
-        ) : query.length > 0 ? (
-          <button
-            type="button" aria-label="Clear search"
-            onClick={() => { onQueryChange(''); setResults([]); setOpen(false); }}
-            className="absolute right-2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        ) : null}
-      </div>
-      {open && results.length > 0 && (
-        <ul
-          role="listbox" aria-label="Search results"
-          className="absolute left-0 top-full mt-1 z-30 w-56 rounded-lg border border-border bg-popover shadow-lg max-h-52 overflow-y-auto"
-        >
-          {results.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button" role="option" aria-selected={false}
-                onClick={() => { onSelect(r); onQueryChange(r.name); setOpen(false); }}
-                className="w-full px-3 py-2 text-left text-xs hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                {r.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 const THEMES: Array<'dark' | 'light' | 'grayscale'> = ['dark', 'light', 'grayscale'];
 
 function ThemeIcon({ theme }: { theme: 'dark' | 'light' | 'grayscale' }) {
@@ -151,7 +58,7 @@ function ThemeIcon({ theme }: { theme: 'dark' | 'light' | 'grayscale' }) {
 export function MapToolbar({
   drawMode, onDrawModeChange, onMeasureToggle, isMeasuring,
   onFitToJurisdiction, onExportSnapshot, isExporting,
-  searchQuery, onSearchChange, coordinate,
+  coordinate,
   theme, onThemeChange, on3DToggle, is3D,
 }: MapToolbarProps) {
   const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!;
@@ -160,15 +67,6 @@ export function MapToolbar({
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Geocoder search */}
-      <div className="rounded-xl border border-border bg-background/90 backdrop-blur-md shadow-lg p-1.5">
-        <GeoSearch
-          query={searchQuery}
-          onQueryChange={onSearchChange}
-          onSelect={() => {/* pan handled by map-view via coordinate prop */}}
-        />
-      </div>
-
       {/* Vertical tool buttons */}
       <div className="flex flex-col gap-1 rounded-xl border border-border bg-background/90 backdrop-blur-md shadow-lg p-1.5">
         <ToolButton
