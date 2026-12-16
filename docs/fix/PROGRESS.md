@@ -102,4 +102,4 @@ list are kept outside the repository history.
 - [ ] P7.1 fresh clone, one command, gate green
 - [ ] P7.2 click through every screen as every role, seeded and empty
 - [ ] P7.3 leftovers sweep
-- [ ] P7.4 `HANDOFF.md`, `README.md`, `docs/STATUS.md`
+- [x] P7.4 `HANDOFF.md`, `README.md`, `docs/STATUS.md`
