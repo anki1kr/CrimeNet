@@ -25,3 +25,4 @@ import './pdf/chunk-pages.js';
 import './image/chunk-image.js';
 import './doc/chunk-doc.js';
 import './csv/csv.parser.js';
+import './text/chunk-text.js';
