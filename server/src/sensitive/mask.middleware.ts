@@ -1,49 +1,40 @@
 import type { Request, Response, NextFunction } from 'express';
 
+/** Anything that names or locates a protected person. */
+const IDENTITY_KEYS = new Set([
+  'firstName', 'lastName', 'name', 'fullName', 'nameNormalized', 'aliases', 'fatherName',
+  'phone', 'email', 'nationalId', 'address', 'dateOfBirth', 'photoR2Key',
+  'label', 'counterpartyRaw', 'accountNumber',
+]);
+
+const PROTECTED = new Set(['VICTIM_SEXUAL_OFFENCE', 'CHILD_IN_CONFLICT', 'CHILD_VICTIM_WITNESS']);
+
 export function sensitiveMaskMiddleware(req: Request, res: Response, next: NextFunction) {
   const originalJson = res.json;
 
   res.json = function (body: any) {
     const session = (req as any).session || {};
     const unmaskedPersonIds: string[] = session.unmaskedPersonIds || [];
-    
-    const mask = (obj: any): any => {
-      if (Array.isArray(obj)) {
-        return obj.map(mask);
-      }
-      if (obj !== null && typeof obj === 'object') {
-        const out: any = {};
-        let shouldMask = false;
-        
-        const isMinor = obj.isMinor === true || obj.properties?.isMinor === true;
-        const sensitivity = obj.sensitivity || obj.properties?.sensitivity;
 
-        if (
-          isMinor ||
-          sensitivity === 'VICTIM_SEXUAL_OFFENCE' ||
-          sensitivity === 'CHILD_IN_CONFLICT' ||
-          sensitivity === 'CHILD_VICTIM_WITNESS'
-        ) {
-          const id = obj.id || obj.personId;
-          if (!id || !unmaskedPersonIds.includes(id)) {
-            shouldMask = true;
-          }
-        }
+    const mask = (value: any): any => {
+      if (value === null || typeof value !== 'object') return value;
+      // Dates and decimals serialise themselves; copying their fields would empty them.
+      if (typeof value.toJSON === 'function') return mask(value.toJSON());
+      if (Array.isArray(value)) return value.map(mask);
 
-        for (const [key, val] of Object.entries(obj)) {
-          if (shouldMask && ['firstName', 'lastName', 'name', 'phone', 'email', 'nationalId', 'label', 'counterpartyRaw', 'accountNumber'].includes(key)) {
-            out[key] = '[REDACTED]';
-          } else {
-            out[key] = mask(val);
-          }
-        }
-        return out;
+      const isMinor = value.isMinor === true || value.properties?.isMinor === true;
+      const sensitivity = value.sensitivity || value.properties?.sensitivity;
+      const id = value.id || value.personId;
+      const hide = (isMinor || PROTECTED.has(sensitivity)) && (!id || !unmaskedPersonIds.includes(id));
+
+      const out: Record<string, unknown> = {};
+      for (const [key, field] of Object.entries(value)) {
+        out[key] = hide && IDENTITY_KEYS.has(key) && field !== null ? '[REDACTED]' : mask(field);
       }
-      return obj;
+      return out;
     };
 
-    const maskedBody = mask(body);
-    return originalJson.call(this, maskedBody);
+    return originalJson.call(this, mask(body));
   };
 
   next();
