@@ -41,9 +41,8 @@ export async function queryFaceVector(
 }
 
 /**
- * Perform RBAC-scoped vector query against the face index.
- * INSPECTOR: must be scoped to their policeStationId.
- * ADMIN/AUDIT_LOGGER: unscoped.
+ * Query the face index. A station id always limits the query to that station, whatever the
+ * role; callers pass `null` only for a search they have allowed to cross stations.
  */
 export async function searchFacesScoped(
   embedding: number[],
@@ -53,7 +52,7 @@ export async function searchFacesScoped(
 ) {
   let filter: Record<string, any> | undefined = undefined;
 
-  if (role === 'INSPECTOR' && policeStationId) {
+  if (policeStationId) {
     filter = { policeStationId: { $eq: policeStationId } };
   }
 

@@ -5,6 +5,7 @@ export async function extractFacesStep(input: {
   caseId: string;
   storageKey: string;
   fileName: string;
+  mimeType: string;
 }) {
   // Police station ID was part of the original event, but we can fetch it via the Case relation
   const prisma = (await import('../../lib/db.js')).default;
@@ -21,6 +22,7 @@ export async function extractFacesStep(input: {
     input.evidenceFileId,
     input.storageKey,
     caseRecord.policeStationId,
-    input.fileName
+    input.fileName,
+    input.mimeType
   );
 }

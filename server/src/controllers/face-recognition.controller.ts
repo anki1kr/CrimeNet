@@ -1,5 +1,10 @@
 import { logger } from '../utils/logger.js';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { audit } from '../audit/audit.service.js';
+import { Role } from '../auth/policy/types.js';
+import { detectAndEmbed } from '../face-recognition/face-service.client.js';
+import { matchFace } from '../face-recognition/face-match.service.js';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
@@ -108,91 +113,68 @@ export async function rejectFaceMatch(req: Request, res: Response): Promise<void
   AppResponse.ok(res, 'Face match rejected.', { success: true });
 }
 
+/** `CASE` and `DISTRICT` searches are not implemented, so they are refused, never widened. */
+const searchSchema = z
+  .object({
+    scope: z.enum(['STATION', 'STATE']).default('STATION'),
+    reasonCode: z.string().trim().min(1).max(200).optional(),
+  })
+  .refine((body) => body.scope === 'STATION' || body.reasonCode !== undefined, {
+    message: 'Searching beyond your station requires a reasonCode',
+    path: ['reasonCode'],
+  });
+
+const searcherSchema = z.object({
+  id: z.string().min(1),
+  role: z.enum(Role),
+  policeStationId: z.string().nullish(),
+});
+
 export async function searchFaces(req: Request, res: Response): Promise<void> {
-  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  const policeStationId = sessionUser?.['policeStationId'] as string | undefined;
-  const role = sessionUser?.['role'] as string;
-  
+  const user = searcherSchema.parse(req.session?.user);
+
   if (!req.file) {
     throw AppError.badRequest(400, 'Image file is required');
   }
-
-  // Parse scope ladder: CASE -> STATION -> DISTRICT -> STATE
-  // If requesting scope > STATION, requires a reasonCode
-  const scope = req.body.scope || 'STATION';
-  const reasonCode = req.body.reasonCode;
-  
-  if (['DISTRICT', 'STATE'].includes(scope) && !reasonCode) {
-    throw AppError.badRequest(400, `Searching at ${scope} level requires a reasonCode`);
+  if (!req.file.mimetype.startsWith('image/')) {
+    throw AppError.badRequest(400, 'The uploaded file must be an image');
   }
 
-  // Send to Python service directly for embedding
-  const FormData = (await import('form-data')).default;
-  const formData = new FormData();
-  formData.append('file', req.file.buffer, { filename: req.file.originalname || 'image.jpg', contentType: req.file.mimetype || 'image/jpeg' });
+  const { scope, reasonCode } = searchSchema.parse(req.body ?? {});
+  if (scope === 'STATION' && !user.policeStationId) {
+    throw AppError.forbidden(403, 'Your account has no police station, so a station search is not possible.');
+  }
+  const searchStationId = scope === 'STATION' ? user.policeStationId : null;
 
-  const { env } = await import('../env.js');
-  const { serviceHeaders } = await import('../utils/service-headers.js');
-  const pyRes = await fetch(`${env.FACE_RECOGNITION_SERVICE_URL}/detect-and-embed`, {
-    method: 'POST',
-    headers: serviceHeaders(),
-    body: formData as any,
+  const { faces } = await detectAndEmbed(req.file.buffer, req.file.originalname || 'image', req.file.mimetype);
+
+  // Recorded before the gallery is read: if the audit write fails, nothing is disclosed.
+  await audit.record({
+    action: 'FACE_SEARCH',
+    actorType: 'USER',
+    outcome: 'SUCCESS',
+    userId: user.id,
+    purpose: reasonCode,
+    resourceType: 'STATION',
+    resourceId: user.policeStationId ?? undefined,
+    metadata: { scope, reasonCode, facesFound: faces.length },
   });
 
-  if (!pyRes.ok) {
-    const errText = await pyRes.text();
-    throw AppError.serviceUnavailable(502, `Face service failed: ${errText}`);
-  }
-
-  const { faces } = await pyRes.json() as { faces: any[] };
-  if (!faces || faces.length === 0) {
-    AppResponse.ok(res, 'No faces detected', { candidates: [] });
-    return;
-  }
-
-  const { matchFace } = await import('../face-recognition/face-match.service.js');
-  
-  const allCandidates = [];
-  
-  // Note: For this endpoint we only match the first (largest/most prominent) face for simplicity,
-  // or we could match all. Let's match all faces detected.
+  const results = [];
   for (const face of faces) {
-    // Determine scope filter for matchFace
-    // Currently matchFace supports policeStationId. To support STATE, we pass null.
-    // To support DISTRICT, we'd need to lookup the station's district, but for now we'll do:
-    const searchStationId = scope === 'STATION' ? policeStationId : null; 
-    // In a real app we'd apply more precise RBAC in face-match.service.js
-    
-    const candidates = await matchFace(face.embedding, role as any, searchStationId);
-    
-    allCandidates.push({
+    const candidates = await matchFace(face.embedding, user.role, searchStationId);
+    results.push({
       bbox: face.bbox,
       qualityScore: face.quality_score,
       restored: face.restored,
-      matches: candidates.map(c => ({
+      matches: candidates.map((c) => ({
         personId: c.person.id,
         fullName: c.person.fullName,
         score: c.score,
-        tier: c.confidenceTier
-      }))
+        tier: c.confidenceTier,
+      })),
     });
   }
 
-  // Audit
-  const { logAuditAction } = await import('../audit/audit.service.js');
-  await logAuditAction({
-    userId: sessionUser?.['id'] as string,
-    action: 'FACE_MATCH_SEARCH',
-    resourceType: 'STATION',
-    resourceId: policeStationId || 'unknown',
-    metadata: {
-      scope,
-      reasonCode,
-      facesFound: faces.length
-    }
-  });
-
-  AppResponse.ok(res, 'Investigative lead only', { faces: allCandidates });
+  AppResponse.ok(res, faces.length === 0 ? 'No faces detected' : 'Investigative lead only', { faces: results });
 }
-
-

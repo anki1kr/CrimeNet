@@ -5,6 +5,7 @@ import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import * as faceController from '../controllers/face-recognition.controller.js';
 import prisma from '../lib/db.js';
+import { limitFaceSearchScope } from '../auth/face-scope.middleware.js';
 
 export const faceRecognitionRouter = Router();
 
@@ -33,9 +34,11 @@ faceRecognitionRouter.post('/:id/reject',
 import multer from 'multer';
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-// For searching, we don't need a case resolver since they are searching globally/station-wide.
+// No case resolver: a search is scoped to a station, not to a case. The permission is checked
+// before the upload is read.
 faceRecognitionRouter.post('/search',
+  requirePermission('face', 'search'),
   upload.single('image'),
-  requirePermission('case', 'read'), // Generic permission to search
+  limitFaceSearchScope,
   asyncHandler(faceController.searchFaces),
 );

@@ -1,51 +1,18 @@
-import { AppError } from '../types/app-error.js';
-import { env } from '../env.js';
-import { serviceHeaders } from '../utils/service-headers.js';
 import { downloadAsBuffer } from '../storage/object-store.js';
 import prisma from '../lib/db.js';
-import FormData from 'form-data';
+import { detectAndEmbed } from '../face-recognition/face-service.client.js';
 import { upsertFaceVector } from '../vector-search/face-vector.service.js';
 import { matchFace } from '../face-recognition/face-match.service.js';
-
-interface PythonFaceResult {
-  engine: string;
-  modelVersion: string;
-  dim: number;
-  faces: Array<{
-    bbox: number[];
-    det_score: number;
-    embedding: number[];
-    keypoints: number[][];
-    pose: number[];
-    quality_score: number;
-    quality: any;
-    restored: boolean;
-  }>;
-}
 
 export async function processFaceEmbeddings(
   evidenceFileId: string,
   r2ObjectKey: string,
   policeStationId: string,
-  fileName?: string
+  fileName = 'image.jpg',
+  mimeType = 'image/jpeg',
 ) {
   const buffer = await downloadAsBuffer(r2ObjectKey);
-
-  const formData = new FormData();
-  formData.append('file', buffer, { filename: 'image.jpg', contentType: 'image/jpeg' });
-
-  const res = await fetch(`${env.FACE_RECOGNITION_SERVICE_URL}/detect-and-embed`, {
-    method: 'POST',
-    headers: serviceHeaders(),
-    body: formData as any,
-  });
-
-  if (!res.ok) {
-    const errorBody = await res.text();
-    throw AppError.serviceUnavailable(502, `Face recognition service failed: ${errorBody}`);
-  }
-
-  const { engine, modelVersion, dim, faces } = (await res.json()) as PythonFaceResult;
+  const { engine, modelVersion, dim, faces } = await detectAndEmbed(buffer, fileName, mimeType);
 
   if (!faces || faces.length === 0) return;
 

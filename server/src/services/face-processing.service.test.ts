@@ -119,4 +119,23 @@ describe('processFaceEmbeddings', () => {
     // Should call clustering logic for the unmatched face's case
     expect(clusteredCaseId).toBe('case_1');
   });
+
+  it('posts the image as real multipart that the face service can read', async () => {
+    const answer = global.fetch;
+    let sent: RequestInit | undefined;
+    global.fetch = mock(async (url: string, init?: RequestInit) => {
+      sent = init;
+      return answer(url);
+    }) as any;
+
+    await processFaceEmbeddings('ev_1', 'key', 'station_1', 'suspect.png', 'image/png');
+
+    // Encode the body exactly as fetch would and read it back as the service does.
+    const wire = new Request('http://localhost/detect-and-embed', { method: 'POST', body: sent!.body });
+    expect(wire.headers.get('content-type')).toContain('multipart/form-data; boundary=');
+    const file = (await wire.formData()).get('file') as File;
+    expect(file.name).toBe('suspect.png');
+    expect(file.type).toBe('image/png');
+    expect(await file.text()).toBe('fake-image-bytes');
+  });
 });
