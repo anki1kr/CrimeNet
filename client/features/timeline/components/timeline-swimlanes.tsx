@@ -137,11 +137,8 @@ export function TimelineSwimlanes({
         <div className="w-48 sm:w-56 shrink-0 p-2.5 border-r font-semibold text-xs text-muted-foreground flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[11px]">
             <Layers className="w-3.5 h-3.5" />
-            Event Swimlanes
+            Source
           </span>
-          <Badge variant="outline" className="text-[10px] font-mono">
-            {zoom} zoom
-          </Badge>
         </div>
 
         {/* Right ruler ticks */}
@@ -211,7 +208,7 @@ export function TimelineSwimlanes({
                 </div>
                 <div className="flex items-center justify-between mt-1 text-[11px] text-muted-foreground">
                   <span className="truncate text-[10px] text-muted-foreground/70">
-                    {cfg.description.slice(0, 24)}...
+                    {cfg.description}
                   </span>
                   {onToggleType && (
                     <Button

@@ -92,8 +92,8 @@ export const TIMELINE_TYPE_CONFIG: Record<
   }
 > = {
   call: {
-    label: 'Calls & CDR',
-    description: 'Telephony, CDR records, SMS exchanges, and tower hops',
+    label: 'Calls',
+    description: 'From call records',
     color: '#3b82f6',
     badgeBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
     badgeText: 'text-blue-600 dark:text-blue-400',
@@ -101,23 +101,23 @@ export const TIMELINE_TYPE_CONFIG: Record<
   },
   transaction: {
     label: 'Transactions',
-    description: 'Financial wire transfers, bank statements, hawala & crypto flows',
+    description: 'From bank statements',
     color: '#10b981',
     badgeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
     badgeText: 'text-emerald-600 dark:text-emerald-400',
     borderColor: 'border-emerald-500/30'
   },
   evidence_upload: {
-    label: 'Evidence Uploads',
-    description: 'Digital forensics images, seized materials, document scans',
+    label: 'Files added',
+    description: 'Evidence uploads',
     color: '#f59e0b',
     badgeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
     badgeText: 'text-amber-600 dark:text-amber-400',
     borderColor: 'border-amber-500/30'
   },
   note: {
-    label: 'Notes & Logs',
-    description: 'Investigator notes, field observation records, surveillance logs',
+    label: 'Journal',
+    description: 'Case journal entries',
     color: '#8b5cf6',
     badgeBg: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
     badgeText: 'text-purple-600 dark:text-purple-400',
@@ -125,15 +125,15 @@ export const TIMELINE_TYPE_CONFIG: Record<
   },
   decision: {
     label: 'Decisions',
-    description: 'Arrest warrants, case stage updates, supervisor approvals',
+    description: 'Recorded decisions',
     color: '#ef4444',
     badgeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
     badgeText: 'text-rose-600 dark:text-rose-400',
     borderColor: 'border-rose-500/30'
   },
   location: {
-    label: 'Locations & Pings',
-    description: 'Cell tower pings, GPS waypoint traces, suspect sightings',
+    label: 'Places',
+    description: 'Recorded locations',
     color: '#06b6d4',
     badgeBg: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
     badgeText: 'text-cyan-600 dark:text-cyan-400',

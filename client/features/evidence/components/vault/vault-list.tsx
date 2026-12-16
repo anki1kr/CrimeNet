@@ -2,6 +2,7 @@
 
 
 
+import { humanise } from "@/features/cases/lib/format";
 import React, { useMemo } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DataTable } from "@/components/sentinel/core/data-table";
@@ -58,7 +59,7 @@ export const VaultList: React.FC<VaultListProps> = ({
     },
     {
       accessorKey: "title",
-      header: "Title",
+      header: "File",
       cell: ({ row }: any) => {
         const item = row.original;
         return (
@@ -67,7 +68,7 @@ export const VaultList: React.FC<VaultListProps> = ({
               <button type="button" className="truncate text-left font-medium hover:underline" aria-label={`Open ${item.title}`}>{item.title}</button>
               <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                 <SourceIcon type={item.sourceType} className="w-3 h-3" />
-                <span>{item.sourceType}</span>
+                <span>{humanise(item.sourceType)}</span>
               </div>
             </div>
           </div>
@@ -82,11 +83,11 @@ export const VaultList: React.FC<VaultListProps> = ({
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }: any) => <StatusPill status={row.original.status} label={row.original.statusLabel} />
+      cell: ({ row }: any) => <StatusPill status={row.original.status} label={humanise(row.original.statusLabel)} />
     },
     {
       id: "indicators",
-      header: "Indicators",
+      header: "Quarantine",
       cell: ({ row }: any) => {
         const item = row.original;
         return (
@@ -94,7 +95,7 @@ export const VaultList: React.FC<VaultListProps> = ({
             {item.quarantine && (
               <div className="bg-threat/10 text-threat px-2 py-0.5 rounded flex items-center gap-1 text-xs font-medium">
                 <ShieldAlert className="w-3 h-3" />
-                <span>Quarantine</span>
+                <span>Held back</span>
               </div>
             )}
           </div>
@@ -106,10 +107,14 @@ export const VaultList: React.FC<VaultListProps> = ({
       header: "Uploaded",
       cell: ({ getValue }: any) => {
         const date = new Date(getValue());
-        return <span className="text-sm text-muted-foreground">{date.toLocaleDateString()}</span>;
+        return <span className="text-sm text-muted-foreground">{date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</span>;
       }
     }
-  ], [data.length, selectedIds, onSelectAll, onToggleSelect]);
+  ].filter((column) => {
+    if (column.accessorKey === "classification") return data.some((item) => item.classification);
+    if (column.id === "indicators") return data.some((item) => item.quarantine);
+    return true;
+  }), [data, selectedIds, onSelectAll, onToggleSelect]);
 
   return (
     <div className="w-full h-full flex flex-col min-h-[400px]">

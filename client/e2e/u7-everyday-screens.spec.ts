@@ -251,8 +251,8 @@ test.describe('Task U7: Cross-Surface Brush-to-Filter (Timeline / Graph / Map)',
       });
     });
 
-    // Check that Time Filter Brush component renders
-    await expect(page.getByText('Time Filter Brush')).toBeVisible();
+    // Check that the date range control renders
+    await expect(page.getByText('Date range')).toBeVisible();
 
     // Click 24h preset button to trigger brush filter
     const preset24h = page.getByRole('button', { name: '24h' });

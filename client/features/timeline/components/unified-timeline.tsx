@@ -166,15 +166,10 @@ export function UnifiedTimeline({
       <div className="flex items-center justify-between gap-3 flex-wrap bg-card p-3 rounded-lg border shadow-sm">
         <div className="flex items-center gap-2">
           <Layers className="w-5 h-5 text-primary" />
-          <h3 className="text-sm font-semibold text-foreground">Multi-Source Timeline</h3>
-          <Badge variant="secondary" className="font-mono text-xs">
-            {filteredEvents.length} / {rawEvents.length} Events
+          <h3 className="text-sm font-semibold text-foreground">Timeline</h3>
+          <Badge variant="secondary" className="text-xs">
+            {filteredEvents.length} of {rawEvents.length} events
           </Badge>
-          {caseId && (
-            <Badge variant="outline" className="font-mono text-[11px] hidden sm:inline-flex">
-              Case: {caseId}
-            </Badge>
-          )}
         </div>
 
         {/* Search Input */}
@@ -204,6 +199,7 @@ export function UnifiedTimeline({
                 key={lvl}
                 variant={zoom === lvl ? 'secondary' : 'ghost'}
                 size="sm"
+                aria-pressed={zoom === lvl}
                 className={`h-7 px-2.5 text-xs capitalize ${
                   zoom === lvl ? 'font-semibold shadow-xs' : 'text-muted-foreground'
                 }`}
@@ -251,7 +247,7 @@ export function UnifiedTimeline({
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-[11px] text-foreground">
-              Time Filter Brush
+              Date range
             </span>
             <span className="font-mono text-[11px]">
               {formatTimelineDateIST(activeRange[0])} — {formatTimelineDateIST(activeRange[1])}
@@ -277,16 +273,6 @@ export function UnifiedTimeline({
 
         {/* Brush Track */}
         <div className="relative h-6 bg-muted/30 rounded border flex items-center px-1">
-          <div className="absolute inset-0 flex items-end px-2 py-0.5 gap-0.5 opacity-25 pointer-events-none">
-            {Array.from({ length: 32 }).map((_, i) => (
-              <div
-                key={i}
-                className="flex-1 bg-primary rounded-t"
-                style={{ height: `${20 + ((i * 23) % 80)}%` }}
-              />
-            ))}
-          </div>
-
           <input
             type="range"
             min={minDate.getTime()}
@@ -299,7 +285,7 @@ export function UnifiedTimeline({
               }
             }}
             className="w-full accent-primary cursor-ew-resize opacity-80 z-10"
-            title="Scrub time brush"
+            title="Move the start of the range" aria-label="Start of the date range"
           />
         </div>
       </div>
@@ -318,9 +304,9 @@ export function UnifiedTimeline({
           ) : rawEvents.length === 0 && !isLoading ? (
             <div className="flex flex-col items-center justify-center h-64 border rounded-lg border-dashed text-center p-6 text-muted-foreground bg-muted/10">
               <Calendar className="w-10 h-10 text-muted-foreground/40 mb-2" />
-              <p className="font-semibold text-sm text-foreground">No Timeline Events Recorded</p>
+              <p className="font-semibold text-sm text-foreground">Nothing on the timeline yet</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                Case timeline events populate automatically from ingested CDR records, banking statements, and field notes.
+                Call records, bank statements, files and journal entries appear here as they are added.
               </p>
             </div>
           ) : (

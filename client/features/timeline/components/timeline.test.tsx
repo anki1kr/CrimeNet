@@ -87,25 +87,27 @@ describe('Case Timeline Components', () => {
   describe('UnifiedTimeline', () => {
     it('renders empty state when no events are provided', () => {
       renderWithClient(<UnifiedTimeline events={[]} />);
-      expect(screen.getByText(/No Timeline Events Recorded/i)).toBeInTheDocument();
+      expect(screen.getByText(/Nothing on the timeline yet/i)).toBeInTheDocument();
     });
 
     it('renders multi-source timeline with provided events', () => {
       renderWithClient(<UnifiedTimeline events={testEvents} caseId="CASE-001" />);
-      expect(screen.getByText(/Multi-Source Timeline/i)).toBeInTheDocument();
-      expect(screen.getByText(/3 \/ 3 Events/i)).toBeInTheDocument();
-      expect(screen.getByText(/Case: CASE-001/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
+      expect(screen.getByText(/3 of 3 events/i)).toBeInTheDocument();
+      // The database id of the case is not something an officer reads.
+      expect(screen.queryByText(/CASE-001/)).not.toBeInTheDocument();
     });
 
     it('switches zoom levels between day, hour, and minute', () => {
       renderWithClient(<UnifiedTimeline events={testEvents} />);
       const hourBtn = screen.getByRole('button', { name: /^hour$/i });
       fireEvent.click(hourBtn);
-      expect(screen.getByText(/hour zoom/i)).toBeInTheDocument();
+      expect(hourBtn).toHaveAttribute('aria-pressed', 'true');
 
       const minBtn = screen.getByRole('button', { name: /^minute$/i });
       fireEvent.click(minBtn);
-      expect(screen.getByText(/minute zoom/i)).toBeInTheDocument();
+      expect(minBtn).toHaveAttribute('aria-pressed', 'true');
+      expect(hourBtn).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('dispatches custom event on brush-to-filter', () => {
@@ -131,7 +133,7 @@ describe('Case Timeline Components', () => {
       renderWithClient(<UnifiedTimeline events={testEvents} />);
       const searchInput = screen.getByPlaceholderText(/search events/i);
       fireEvent.change(searchInput, { target: { value: 'Hawala' } });
-      expect(screen.getByText(/1 \/ 3 Events/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 of 3 events/i)).toBeInTheDocument();
     });
   });
 
@@ -149,9 +151,9 @@ describe('Case Timeline Components', () => {
         />
       );
 
-      expect(screen.getByText(/Calls & CDR/i)).toBeInTheDocument();
-      expect(screen.getByText(/Transactions/i)).toBeInTheDocument();
-      expect(screen.getByText(/Decisions/i)).toBeInTheDocument();
+      expect(screen.getByText('Calls')).toBeInTheDocument();
+      expect(screen.getByText('Transactions')).toBeInTheDocument();
+      expect(screen.getByText('Decisions')).toBeInTheDocument();
     });
   });
 

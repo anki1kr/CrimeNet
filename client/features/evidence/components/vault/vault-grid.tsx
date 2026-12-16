@@ -1,5 +1,6 @@
 "use client";
 
+import { humanise } from "@/features/cases/lib/format";
 import React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,7 +85,7 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
                 {/* Source Type Chip */}
                 <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 bg-background/90 backdrop-blur text-foreground px-2 py-1 rounded-md text-xs font-medium shadow-sm border border-border/50">
                   <SourceIcon type={item.sourceType} className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>{item.sourceType}</span>
+                  <span>{humanise(item.sourceType)}</span>
                 </div>
               </CardContent>
 
@@ -97,7 +98,7 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
                 </h3>
                 <div className="flex items-center justify-between mt-1">
                   {item.classification ? <ClassificationBadge level={item.classification} /> : <span />}
-                  <StatusPill status={item.status} label={item.statusLabel} />
+                  <StatusPill status={item.status} label={humanise(item.statusLabel)} />
                 </div>
               </div>
             </Card>

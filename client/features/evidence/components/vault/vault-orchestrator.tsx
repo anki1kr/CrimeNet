@@ -18,7 +18,7 @@ export interface VaultOrchestratorProps {
 type ViewMode = "GRID" | "LIST" | "TIMELINE";
 
 export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLoading, onOpen }) => {
-  const [viewMode, setViewMode] = useState<ViewMode>("GRID");
+  const [viewMode, setViewMode] = useState<ViewMode>("LIST");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<FilterChip[]>([]);
 
@@ -67,17 +67,17 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-primary" />
-              Evidence Vault
+              Evidence
             </h2>
             <span className="bg-muted text-muted-foreground text-xs px-2 py-0.5 rounded-full">
-              {filteredData.length} Items
+              {filteredData.length} {filteredData.length === 1 ? "file" : "files"}
             </span>
           </div>
 
           {/* View Toggles & Actions */}
           <div className="flex items-center gap-3">
             {selectedIds.size > 0 && (
-              <span className="text-sm font-medium text-muted-foreground mr-2">{selectedIds.size} Selected</span>
+              <span className="text-sm font-medium text-muted-foreground mr-2">{selectedIds.size} selected</span>
             )}
 
             <div className="flex items-center bg-muted/50 p-1 rounded-md border">
@@ -86,7 +86,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
                 size="icon" 
                 className={`w-8 h-8 ${viewMode === "GRID" ? "shadow-sm" : ""}`}
                 onClick={() => setViewMode("GRID")}
-                title="Grid View"
+                title="Grid view" aria-label="Grid view"
               >
                 <LayoutGrid className="w-4 h-4" />
               </Button>
@@ -95,7 +95,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
                 size="icon" 
                 className={`w-8 h-8 ${viewMode === "LIST" ? "shadow-sm" : ""}`}
                 onClick={() => setViewMode("LIST")}
-                title="List View"
+                title="List view" aria-label="List view"
               >
                 <List className="w-4 h-4" />
               </Button>
@@ -104,7 +104,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
                 size="icon" 
                 className={`w-8 h-8 ${viewMode === "TIMELINE" ? "shadow-sm" : ""}`}
                 onClick={() => setViewMode("TIMELINE")}
-                title="Timeline View"
+                title="Timeline view" aria-label="Timeline view"
               >
                 <Clock className="w-4 h-4" />
               </Button>
@@ -130,9 +130,9 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
         ) : filteredData.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <EmptyState 
-              title="No Evidence Found" 
+              title="No files to show" 
               description={data.length === 0 ? "This case has no evidence yet." : "No items match the current filters."}
-              actionLabel={filters.length > 0 ? "Clear Filters" : undefined}
+              actionLabel={filters.length > 0 ? "Clear filters" : undefined}
               onAction={clearAllFilters}
             />
           </div>
