@@ -1,4 +1,6 @@
-import { runStage } from '../steps/run-stage.js';
+import { runStage, skipStage } from '../steps/run-stage.js';
+import { featureState } from '../../config/features.js';
+import { env } from '../../env.js';
 import { anchorOriginalStep } from '../steps/anchor-original.step.js';
 import { chunkAndPersistStep } from '../steps/chunk-and-persist.step.js';
 import { extractEntitiesStep } from '../steps/extract-entities.step.js';
@@ -28,7 +30,14 @@ export async function documentPipeline({ event, step }: any) {
     await linkEntitiesStep({ evidenceFileId, caseId });
   });
 
-  // 5. Embed and Index (Pinecone)
+  // 5. Embed and index. Optional: without a provider the rest of the file is still usable,
+  // and the chunks stay unsynced for the reconciler to index once one is set.
+  const embeddings = featureState(env, 'embeddings');
+  if (!embeddings.configured) {
+    const reason = `Meaning-based search is not available for this file. Set ${embeddings.missing.join(', ')}.`;
+    await skipStage(step, 'EMBED_INDEX', evidenceFileId, reason);
+    return;
+  }
   await runStage(step, 'EMBED_INDEX', evidenceFileId, async () => {
     await embedAndIndexStep({ evidenceFileId, caseId });
   });

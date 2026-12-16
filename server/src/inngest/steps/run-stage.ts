@@ -50,3 +50,13 @@ export async function runStage<T>(
     }
   });
 }
+
+/** Records that a stage did not run, and why, so nobody reads the file as fully processed. */
+export async function skipStage(step: any, stageName: string, evidenceFileId: string, reason: string): Promise<void> {
+  await step.run(stageName, async () => {
+    const now = new Date();
+    await prisma.evidenceStageLog.create({
+      data: { evidenceFileId, stage: stageName, status: 'SKIPPED', startedAt: now, finishedAt: now, error: reason },
+    });
+  });
+}

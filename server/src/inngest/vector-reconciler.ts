@@ -3,6 +3,7 @@ import prisma from '../lib/db.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { env } from '../env.js';
+import { featureState } from '../config/features.js';
 
 export const vectorReconciler = inngest.createFunction(
   {
@@ -14,6 +15,7 @@ export const vectorReconciler = inngest.createFunction(
 
     // 1. Process Narrative Embeddings
     const narrativeUpserted = await step.run('reconcile-narratives', async () => {
+      if (!featureState(env, 'embeddings').configured) return 0;
       const tenMinsAgo = new Date(Date.now() - 10 * 60 * 1000);
       
       const pendingNarratives = await prisma.caseNarrativeEmbedding.findMany({
