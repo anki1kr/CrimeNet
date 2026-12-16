@@ -2,27 +2,6 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { DataTable } from '../../components/sentinel/core/data-table';
-import { createColumnHelper } from '@tanstack/react-table';
-
-vi.mock('../../components/sentinel/core/data-table', () => ({
-  DataTable: ({ columns, data, onRowClick }: any) => (
-    <table>
-      <thead>
-        <tr>
-          {columns.map((c: any) => <th key={c.header}>{c.header}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {data.map((d: any, i: number) => (
-          <tr key={i} onClick={() => onRowClick?.(d)}>
-            <td>{d.id}</td>
-            <td>{d.name}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}));
 
 describe('DataTable', () => {
   const columns = [
