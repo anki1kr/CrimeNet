@@ -8,6 +8,7 @@
  */
 import { env } from '../env.js';
 import { serviceHeaders } from '../utils/service-headers.js';
+import { logger } from '../utils/logger.js';
 
 const LEDGER_URL = env.LEDGER_SERVICE_URL;
 const TIMEOUT_MS = 5000;
@@ -63,7 +64,9 @@ async function fetchWithRetry(url: string, opts: RequestInit): Promise<Response>
     try {
       if (attempt > 0) await new Promise(r => setTimeout(r, RETRY_DELAY_MS * attempt));
       const res = await fetchWithTimeout(url, opts);
-      recordSuccess();
+      // A ledger that answers with a server error is not a working ledger.
+      if (res.status >= 500) recordFailure();
+      else recordSuccess();
       return res;
     } catch (err) {
       lastErr = err;
@@ -119,7 +122,8 @@ export async function anchorOnLedger(payload: AnchorPayload): Promise<AnchorResp
     return await res.json() as AnchorResponse;
   } catch (err) {
     if (err instanceof Error && err.message.startsWith('TAMPER_DETECTED')) throw err;
-    // Network / timeout / circuit-open failures return null
+    // Network / timeout / circuit-open failures and refusals return null, and say why.
+    logger.warn({ type: payload.type, err: err instanceof Error ? err.message : String(err) }, '[ledger] anchor not written');
     return null;
   }
 }
