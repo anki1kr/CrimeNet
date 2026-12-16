@@ -4,6 +4,8 @@ pydantic
 langdetect
 torch
 transformers
+sentencepiece
+protobuf
 gliner>=0.1.11
 dateparser>=1.2.0
 indic-transliteration

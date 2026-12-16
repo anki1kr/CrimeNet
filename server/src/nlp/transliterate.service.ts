@@ -10,12 +10,9 @@ export async function transliterateIndicToLatin(text: string): Promise<string> {
   }
 
   try {
-    const baseUrl = (env as any).NER_SERVICE_URL || 'http://localhost:8000';
-    if (baseUrl === 'undefined' || !baseUrl) return text.toLowerCase();
-    
-    const response = await fetch(`${baseUrl}/transliterate`, {
+    const response = await fetch(`${env.NER_SERVICE_URL}/transliterate`, {
       method: 'POST',
-      headers: serviceHeaders(),
+      headers: serviceHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ text }),
     });
     
