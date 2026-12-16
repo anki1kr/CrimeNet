@@ -1,0 +1,197 @@
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("INTERNAL_SERVICE_KEY", "test-key")
+import main
+from rules import extract_rules
+
+client = TestClient(main.app)
+HEADERS = {"x-internal-service-key": os.environ["INTERNAL_SERVICE_KEY"]}
+
+
+def check_digit(first_eleven: str) -> str:
+    """A number that passes the Aadhaar checksum, built at run time."""
+    from rules import validate_verhoeff
+    return next(first_eleven + d for d in "0123456789" if validate_verhoeff(first_eleven + d))
+
+
+AADHAAR = check_digit("23456789012")
+SPACED = f"{AADHAAR[:4]} {AADHAAR[4:8]} {AADHAAR[8:]}"
+
+
+def found(text, label):
+    return [e for e in extract_rules(text)["entities"] if e["label"] == label]
+
+
+@pytest.mark.parametrize("written", [
+    AADHAAR,
+    SPACED,
+    SPACED.replace(" ", "-"),
+    f"{AADHAAR}@ybl",
+])
+def test_aadhaar_never_leaves_in_clear(written):
+    response = client.post("/extract", headers=HEADERS, json={"text": f"Ravi S/o Ramesh, Aadhaar {written} on file."})
+    assert response.status_code == 200
+    body = response.text
+    assert AADHAAR not in body and SPACED not in body and SPACED.replace(" ", "-") not in body
+    assert f"XXXX-XXXX-{AADHAAR[-4:]}" in body
+
+
+def test_aadhaar_after_another_group_of_digits_is_still_masked():
+    response = client.post("/extract", headers=HEADERS, json={"text": f"In 2024 {SPACED} was given."})
+    assert SPACED not in response.text
+    assert [e["label"] for e in response.json()["entities"]].count("aadhaar") == 1
+
+
+def test_aadhaar_is_masked_and_matched_by_a_keyed_digest(monkeypatch):
+    import hashlib
+
+    [first] = found(f"Aadhaar {SPACED}", "aadhaar")
+    [second] = found(f"Aadhaar {AADHAAR}", "aadhaar")
+    assert first["text"] == f"XXXX-XXXX-{AADHAAR[-4:]}"
+    assert first["normalized"] == second["normalized"]
+    assert first["normalized"].startswith(first["text"] + "-")
+    assert hashlib.sha256(AADHAAR.encode()).hexdigest()[:8] not in first["normalized"]
+
+    monkeypatch.setenv("INTERNAL_SERVICE_KEY", "another-key")
+    [rekeyed] = found(f"Aadhaar {AADHAAR}", "aadhaar")
+    assert rekeyed["normalized"] != first["normalized"]
+
+
+def test_aadhaar_is_not_also_a_phone_or_account():
+    labels = [e["label"] for e in extract_rules(f"Aadhaar {AADHAAR}")["entities"]]
+    assert labels == ["aadhaar"]
+
+
+@pytest.mark.parametrize("written", [
+    "9876543210", "98765 43210", "98765-43210", "987-654-3210", "+91 9876543210",
+    "+91 98765 43210", "+91-98765-43210", "+91-9876543210", "+919876543210",
+    "091 98765 43210", "09876543210", "098765 43210", "0091 98765 43210", "91 98765 43210",
+])
+def test_indian_mobile_formats(written):
+    if written.startswith("091 "):
+        written = "0" + written[4:]
+    mobiles = found(f"He used {written} that night.", "mobile")
+    assert [m["normalized"] for m in mobiles] == ["+919876543210"]
+    assert mobiles[0]["text"] == written
+
+
+def test_a_number_after_plus_is_a_phone_even_if_it_passes_the_aadhaar_checksum():
+    number = check_digit("91987654321")
+    entities = client.post("/extract", headers=HEADERS, json={"text": f"Call +{number} now"}).json()["entities"]
+    assert [(e["label"], e["normalized"]) for e in entities] == [("mobile", f"+{number}")]
+
+
+def test_long_digit_runs_are_not_phones():
+    assert found("UTR 612345678901 and order 1987654321012", "mobile") == []
+
+
+@pytest.mark.parametrize("text", [
+    "He came on 12 Jan 2026.",
+    "Known as 12 Jan 2026 entry.",
+    "in 5 Mar 2025",
+    "SEEN AS 12 JAN 2026",
+    "VALID UP 31 MAR 2026",
+    "mh 12 ab 1234 was written",
+    "up 12 the 2000 steps",
+    "Ref XY 12 AB 1234",
+])
+def test_dates_words_and_unknown_codes_are_not_plates(text):
+    assert found(text, "vehicle") == []
+
+
+@pytest.mark.parametrize("plate", [
+    "MH 01 AB 1234", "MH01AB1234", "UP-32-AB-1234", "DL 1 CAB 1234", "TG 09 EA 4321", "22 BH 1234 AA",
+])
+def test_real_plates_are_found(plate):
+    assert [e["text"] for e in found(f"Car {plate} left.", "vehicle")] == [plate]
+
+
+def relations(text):
+    return {(r["subject"], r["predicate"], r["object"]) for r in extract_rules(text)["relations"]}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Ravi Kumar called Suresh.", ("Ravi Kumar", "called", "Suresh")),
+    ("On Monday Ravi had called one Suresh Yadav at night.", ("Ravi", "called", "Suresh Yadav")),
+    ("9876543210 called 9123456780", ("9876543210", "called", "9123456780")),
+    ("RAVI CALLED SURESH AT NIGHT", ("RAVI", "called", "SURESH")),
+    ("Ravi transferred money to Suresh.", ("Ravi", "transferred_money_to", "Suresh")),
+    ("Later Mohd. Irfan transferred Rs. 50,000 to R. K. Sharma.", ("Mohd. Irfan", "transferred_money_to", "R. K. Sharma")),
+    ("Anita transferred a sum of ₹5,00,000/- via UPI to the account of Vikas.", ("Anita", "transferred_money_to", "Vikas")),
+])
+def test_called_and_transferred(text, expected):
+    assert relations(text) == {expected}
+
+
+@pytest.mark.parametrize("text, place", [
+    ("Ravi was seen at Karol Bagh with Suresh.", "Karol Bagh"),
+    ("Ravi was seen near the railway station on 5 May with Suresh.", "railway station"),
+    ("Ravi was seen at 10.30 pm at M.G. Road with his friend Suresh.", "M.G. Road"),
+])
+def test_seen_at_a_place_with_someone(text, place):
+    assert relations(text) == {("Ravi", "seen_at", place), ("Ravi", "seen_with", "Suresh")}
+
+
+@pytest.mark.parametrize("text", [
+    "He called Suresh.",
+    "Ravi was called to the station.",
+    "Ravi never called Suresh.",
+    "RAVI NEVER CALLED SURESH",
+    "Ravi transferred the case to Delhi.",
+    "Ravi was not seen at Karol Bagh with Suresh.",
+    "Ravi was seen at the market with a knife.",
+    "Ravi left. Called Suresh",
+])
+def test_no_relation_where_none_is_stated(text):
+    assert relations(text) == set()
+
+
+def test_text_over_the_limit_is_refused_before_any_processing(monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("the text was processed")
+
+    monkeypatch.setattr(main.langdetect, "detect", boom)
+    monkeypatch.setattr(main, "extract_rules", boom)
+    monkeypatch.setattr(main, "extract_models", boom)
+
+    long_text = "a" * 50_001
+    for path in ("/extract", "/transliterate"):
+        response = client.post(path, headers=HEADERS, json={"text": long_text})
+        assert response.status_code == 422
+        assert len(response.text) < 500
+
+
+def test_text_at_the_limit_is_accepted(monkeypatch):
+    monkeypatch.setattr(main, "extract_models", lambda text, lang: [])
+    response = client.post("/extract", headers=HEADERS, json={"text": "a " * 25_000})
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("headers", [{}, {"x-internal-service-key": "wrong-key"}])
+@pytest.mark.parametrize("path", ["/extract", "/transliterate"])
+def test_missing_or_wrong_key_is_401_and_nothing_runs(monkeypatch, path, headers):
+    def boom(*args, **kwargs):
+        raise AssertionError("extraction ran")
+
+    monkeypatch.setattr(main, "extract_rules", boom)
+    monkeypatch.setattr(main, "extract_models", boom)
+    for payload in ({"text": "Ravi called Suresh"}, {}):
+        assert client.post(path, headers=headers, json=payload).status_code == 401
+
+
+def test_health_checks_need_no_key():
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").status_code == 200
+
+
+def test_an_aadhaar_inside_a_model_finding_is_masked(monkeypatch):
+    text = f"Holder of {SPACED}, Delhi"
+    finding = {"start": text.index("Delhi"), "end": len(text), "text": f"{SPACED}, Delhi", "label": "location",
+               "normalized": f"{SPACED}, Delhi", "confidence": 0.8, "source": "gliner"}
+    monkeypatch.setattr(main, "extract_models", lambda t, lang: [finding])
+    response = client.post("/extract", headers=HEADERS, json={"text": text})
+    assert SPACED not in response.text
+    assert [e["label"] for e in response.json()["entities"]] == ["aadhaar", "location"]

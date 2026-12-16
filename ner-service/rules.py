@@ -1,27 +1,11 @@
 import re
-import hashlib
 import dateparser
-from typing import List, Dict, Any
+from typing import Dict, Any
 
-# Verhoeff algorithm tables
-VERHOEFF_D = [
-    [0,1,2,3,4,5,6,7,8,9], [1,2,3,4,0,6,7,8,9,5], [2,3,4,0,1,7,8,9,5,6],
-    [3,4,0,1,2,8,9,5,6,7], [4,0,1,2,3,9,5,6,7,8], [5,9,8,7,6,0,4,3,2,1],
-    [6,5,9,8,7,1,0,4,3,2], [7,6,5,9,8,2,1,0,4,3], [8,7,6,5,9,3,2,1,0,4],
-    [9,8,7,6,5,4,3,2,1,0]
-]
-VERHOEFF_P = [
-    [0,1,2,3,4,5,6,7,8,9], [1,5,7,6,2,8,3,0,9,4], [5,8,0,3,7,9,6,1,4,2],
-    [8,9,1,6,0,4,3,5,2,7], [9,4,5,3,1,2,6,8,7,0], [4,2,8,6,5,7,3,9,0,1],
-    [2,7,9,3,8,0,6,4,1,5], [7,0,4,6,9,1,3,2,5,8]
-]
-VERHOEFF_INV = [0,4,3,2,1,5,6,7,8,9]
-
-def validate_verhoeff(num_str: str) -> bool:
-    c = 0
-    for i, item in enumerate(reversed(num_str)):
-        c = VERHOEFF_D[c][VERHOEFF_P[i % 8][int(item)]]
-    return c == 0
+from identifiers import (
+    ascii_digits, display_aadhaar, find_aadhaar, mask_aadhaar, redact, redact_entities, validate_verhoeff,
+)
+from relations import action_relations, kinship
 
 def validate_luhn(num_str: str) -> bool:
     digits = [int(d) for d in num_str]
@@ -37,14 +21,14 @@ def validate_luhn(num_str: str) -> bool:
         is_second = not is_second
     return checksum % 10 == 0
 
-def mask_aadhaar(aadhaar: str) -> str:
-    cleaned = re.sub(r'\D', '', aadhaar)
-    last4 = cleaned[-4:]
-    hashed = hashlib.sha256(cleaned.encode()).hexdigest()[:8]
-    return f"XXXX-XXXX-{last4}-{hashed}"
-
 def normalize_mobile(mobile: str) -> str:
-    cleaned = re.sub(r'\D', '', mobile)
+    cleaned = ascii_digits(mobile)
+    if cleaned.startswith('0091'):
+        cleaned = cleaned[2:]
+    if len(cleaned) == 11 and cleaned.startswith('0'):
+        cleaned = cleaned[1:]
+    if len(cleaned) == 13 and cleaned.startswith('910'):
+        cleaned = '91' + cleaned[3:]
     if len(cleaned) == 10:
         return f"+91{cleaned}"
     if len(cleaned) == 12 and cleaned.startswith('91'):
@@ -53,11 +37,17 @@ def normalize_mobile(mobile: str) -> str:
         return f"+{cleaned}"
     return mobile
 
-INDIAN_STATES = r'(?:AP|AR|AS|BR|CG|GA|GJ|HR|HP|JH|KA|KL|MP|MH|MN|ML|MZ|NL|OD|PB|RJ|SK|TN|TS|TR|UP|UK|WB|AN|CH|DN|DD|DL|JK|LA|LD|PY)'
+# State and union territory codes on number plates, including ones replaced but still on the road.
+INDIAN_STATES = r'(?:AP|AR|AS|BR|CG|GA|GJ|HR|HP|JH|KA|KL|MP|MH|MN|ML|MZ|NL|OD|OR|PB|RJ|SK|TN|TS|TG|TR|UP|UK|UA|WB|AN|CH|DN|DD|DL|JK|LA|LD|PY)'
+
+# "AS 12 JAN 2026" in a statement written in capitals is a date, not an Assam plate.
+WRITTEN_DATE = re.compile(r'^[A-Z]{2}\s+\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+(?:19|20)\d{2}$')
 
 PATTERNS = {
-    'mobile': r'(?:\+91[-.\s]?)?(?:0)?\b[6789]\d{2}[-.\s]?\d{3}[-.\s]?\d{4}\b',
-    'aadhaar': r'\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b',
+    # Written 9876543210, 98765 43210 or 987-654-3210, alone or after +91, 91 or 0.
+    'mobile': r'(?<![\w+])(?:(?:\+|00)91[-.\s]?0?|91[-.\s]?|0[-.\s]?)?[6-9](?:\d{4}[-.\s]?\d{5}|\d{2}[-.\s]?\d{3}[-.\s]?\d{4})(?!\d)',
+    # Found by identifiers.find_aadhaar; listed here to keep its place when findings overlap.
+    'aadhaar': None,
     'imei': r'\b\d{15}\b',
     'pan': r'\b[A-Z]{5}[0-9]{4}[A-Z]\b',
     'ifsc': r'\b[A-Z]{4}0[A-Z0-9]{6}\b',
@@ -68,46 +58,58 @@ PATTERNS = {
     'email': r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,7}\b',
     'url': r'\b(?:https?://)?(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&//=]*)\b',
     'crypto': r'\b(?:bc1|[13])[a-zA-HJ-NP-Z0-9]{25,39}\b|\b0x[a-fA-F0-9]{40}\b|\bT[A-Za-z1-9]{33}\b',
-    'vehicle': rf'\b(?:{INDIAN_STATES}[-\s]?\d{{1,2}}[-\s]?[A-Z]{{1,3}}[-\s]?\d{{4}}|BH[-\s]?\d{{4}}[-\s]?[A-Z]{{1,2}})\b',
+    'vehicle': rf'\b(?:{INDIAN_STATES}[-\s]?\d{{1,2}}[-\s]?[A-Z]{{1,3}}[-\s]?\d{{4}}|(?:\d{{2}}[-\s]?)?BH[-\s]?\d{{4}}[-\s]?[A-Z]{{1,2}})\b',
     'fir': r'\bFIR\s*(?:NO\.?|Number)?\s*\d{1,4}\s*/\s*\d{2,4}\b',
     'law_section': r'\b(?:u/s|section|sec\.?)\s*\d{1,3}[A-Z]?(?:\s*of\s*[A-Za-z\s]+)?\b',
     'amount': r'(?:rs\.?|rupees|₹|\$)\s*\d+(?:,\d+)*(?:\.\d+)?|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rs\.?|rupees)',
     'date': r'\b(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b',
 }
 
-KINSHIP_PATTERN = r'\b([A-Za-z]+(?:\s+[A-Za-z]+){0,2}?)\s+(S/o|D/o|W/o|R/o)\s+([A-Za-z]+(?:\s+[A-Za-z]+){0,2}?)\b'
+# Plates are written in capitals; in any other case these letters are ordinary words.
+CASE_SENSITIVE = {'vehicle'}
 
 def extract_rules(text: str) -> Dict[str, Any]:
     entities = []
-    relations = []
-    
+    aadhaar_spans = find_aadhaar(text)
+
     # Extract based on regex patterns
     for label, pattern in PATTERNS.items():
-        for match in re.finditer(pattern, text, re.IGNORECASE):
+        if label == 'aadhaar':
+            for start, end in aadhaar_spans:
+                entities.append({
+                    "start": start,
+                    "end": end,
+                    "text": display_aadhaar(text[start:end]),
+                    "label": label,
+                    "normalized": mask_aadhaar(text[start:end]),
+                    "confidence": 1.0,
+                    "source": "rule"
+                })
+            continue
+
+        flags = 0 if label in CASE_SENSITIVE else re.IGNORECASE
+        for match in re.finditer(pattern, text, flags):
             val = match.group(0)
             start, end = match.start(), match.end()
-            
+
+            # An Aadhaar number is never also a telephone or account number.
+            if label in ('mobile', 'bank_account') and any(start < e and s < end for s, e in aadhaar_spans):
+                continue
+
             normalized = None
-            if label == 'aadhaar':
-                cleaned = re.sub(r'\D', '', val)
-                if not validate_verhoeff(cleaned): continue
-                normalized = mask_aadhaar(val)
-            elif label == 'imei':
+            if label == 'imei':
                 if not validate_luhn(val): continue
             elif label == 'mobile':
                 normalized = normalize_mobile(val)
             elif label == 'vehicle':
-                # reject if it looks like a date format (very basic check)
-                if re.match(r'^\d{1,2}[-\s]?\d{1,2}[-\s]?\d{2,4}$', val):
-                    continue
-                val = val.upper()
+                if WRITTEN_DATE.match(val): continue
             elif label == 'date':
                 parsed = dateparser.parse(val)
                 if parsed:
                     normalized = parsed.isoformat()
                 else:
                     continue
-                    
+
             entities.append({
                 "start": start,
                 "end": end,
@@ -117,23 +119,12 @@ def extract_rules(text: str) -> Dict[str, Any]:
                 "confidence": 1.0,
                 "source": "rule"
             })
-            
-    # Extract kinship relations
-    for match in re.finditer(KINSHIP_PATTERN, text, re.IGNORECASE):
-        person, rel_type, related_person = match.groups()
-        start, end = match.start(), match.end()
-        person, related_person = person.strip(), related_person.strip()
-        
-        entities.append({"start": start, "end": start+len(person), "text": person, "label": "person", "normalized": person, "confidence": 0.9, "source": "rule"})
-        entities.append({"start": match.start(3), "end": match.end(3), "text": related_person, "label": "person", "normalized": related_person, "confidence": 0.9, "source": "rule"})
-        
-        rel_map = {"S/o": "son_of", "D/o": "daughter_of", "W/o": "wife_of", "R/o": "resident_of"}
-        relations.append({
-            "subject": person,
-            "predicate": rel_map.get(rel_type.capitalize(), rel_type),
-            "object": related_person,
-            "evidenceSpan": match.group(0),
-            "confidence": 0.9
-        })
 
-    return {"entities": entities, "relations": relations}
+    kin_entities, relations = kinship(text)
+    entities += kin_entities
+    relations += action_relations(text)
+    for relation in relations:
+        for field in ("subject", "object", "evidenceSpan"):
+            relation[field] = redact(relation[field])
+
+    return {"entities": redact_entities(entities), "relations": relations}
