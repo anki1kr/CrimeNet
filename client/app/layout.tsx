@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <NextIntlClientProvider messages={messages} locale={locale}>
           <QueryProvider>
-            <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange themes={["light", "dark", "theme-high-contrast"]}>
+            <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange themes={["light", "dark", "theme-high-contrast"]}>
               <WebVitalsReporter />
               <SandboxRibbon />
               <OfflineBanner />

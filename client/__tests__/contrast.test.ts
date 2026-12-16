@@ -1,72 +1,46 @@
-import { expect, test, describe } from 'vitest';
-import { parse } from 'css-what'; // or just manual testing logic
-// Actually I can just write a script that calculates it.
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
 
-// L values for standard RGB
-const RED = 0.2126;
-const GREEN = 0.7152;
-const BLUE = 0.0722;
+/** Reads the colours the app really uses, so a token cannot drift below WCAG AA unnoticed. */
+const css = readFileSync('app/globals.css', 'utf8');
 
-function hexToRgb(hex: string) {
-  const h = hex.replace('#', '');
-  return {
-    r: parseInt(h.substring(0, 2), 16),
-    g: parseInt(h.substring(2, 4), 16),
-    b: parseInt(h.substring(4, 6), 16)
-  };
+function tokens(selector: ':root' | '.dark'): Record<string, string> {
+  const block = css.match(new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
+  return Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6})\b/g)].map((m) => [m[1]!, m[2]!]));
 }
 
-function srgbToLinear(c: number) {
-  c = c / 255;
-  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
-
-function getLuminance(hex: string) {
-  const rgb = hexToRgb(hex);
-  return (
-    RED * srgbToLinear(rgb.r) +
-    GREEN * srgbToLinear(rgb.g) +
-    BLUE * srgbToLinear(rgb.b)
-  );
-}
-
-function getContrast(hex1: string, hex2: string) {
-  const lum1 = getLuminance(hex1);
-  const lum2 = getLuminance(hex2);
-  const brightest = Math.max(lum1, lum2);
-  const darkest = Math.min(lum1, lum2);
-  return (brightest + 0.05) / (darkest + 0.05);
-}
-
-// Okabe-Ito colors mapped roughly to dark background
-const BACKGROUND = "#22222b"; // approx oklch(0.15 0.02 260)
-const FOREGROUND = "#ececee"; // approx oklch(0.95 0.005 260)
-
-const colors = {
-  okabeOrange: "#E69F00",
-  okabeSky: "#56B4E9",
-  okabeGreen: "#009E73",
-  okabeYellow: "#F0E442",
-  okabeBlue: "#0072B2",
-  okabeVermilion: "#D55E00",
-  okabePurple: "#CC79A7",
-  signalCyan: "#3B82F6", // Approx for testing
-  threatCrimson: "#EF4444"
-};
-
-describe('WCAG 2.2 AA Contrast Checks', () => {
-  test('Semantic colors against background', () => {
-    // WCAG 2.2 AA requires 4.5:1 for normal text, 3:1 for large text / UI components
-    for (const [name, hex] of Object.entries(colors)) {
-      const contrast = getContrast(hex, BACKGROUND);
-      // Most of these are used for UI elements (graphs, badges) so 3.0 is the minimum
-      expect(contrast).toBeGreaterThanOrEqual(3.0);
-    }
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
 
-  test('Foreground against background', () => {
-    const contrast = getContrast(FOREGROUND, BACKGROUND);
-    // Body text must be >= 4.5
-    expect(contrast).toBeGreaterThanOrEqual(4.5);
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+const TEXT = ['foreground', 'muted-foreground', 'primary', 'attention', 'threat', 'verified', 'destructive'];
+const SURFACES = ['background', 'card', 'muted'];
+const PAIRS = [
+  ['primary-foreground', 'primary'],
+  ['destructive-foreground', 'destructive'],
+  ['sidebar-foreground', 'sidebar-background'],
+  ['sidebar-accent-foreground', 'sidebar-accent'],
+  ['sidebar-primary-foreground', 'sidebar-primary'],
+  ['canvas-foreground', 'canvas'],
+];
+
+describe.each([
+  ['light', tokens(':root')],
+  ['dark', { ...tokens(':root'), ...tokens('.dark') }],
+])('%s theme contrast', (_name, theme) => {
+  test.each(TEXT.flatMap((text) => SURFACES.map((surface) => [text, surface])))('%s on %s is at least 4.5:1', (text, surface) => {
+    expect(contrast(theme[text]!, theme[surface]!)).toBeGreaterThanOrEqual(4.5);
+  });
+  test.each(PAIRS)('%s on %s is at least 4.5:1', (text, surface) => {
+    expect(contrast(theme[text]!, theme[surface]!)).toBeGreaterThanOrEqual(4.5);
   });
 });
