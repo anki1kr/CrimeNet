@@ -100,6 +100,7 @@ export const envSchema = z.object({
   S3_ENDPOINT: z.string().url(),
   S3_REGION: z.string().default('auto'),
   S3_FORCE_PATH_STYLE: stringbool().default(true),
+  S3_SSE: z.enum(['AES256', 'aws:kms']).optional(),
   S3_BUCKET: z.string().min(1, 'S3_BUCKET is required'),
   S3_ACCESS_KEY_ID: z.string().min(1, 'S3_ACCESS_KEY_ID is required'),
   S3_SECRET_ACCESS_KEY: z.string().min(1, 'S3_SECRET_ACCESS_KEY is required'),

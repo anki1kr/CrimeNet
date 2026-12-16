@@ -90,6 +90,7 @@ export const ENV_DOCS: Record<keyof Env, EnvDoc> = {
 
   S3_REGION: optional('Storage region.'),
   S3_FORCE_PATH_STYLE: optional('true for local storage.'),
+  S3_SSE: optional('AES256 or aws:kms, to ask the store to encrypt each object. Leave empty for local storage and R2.'),
   S3_PUBLIC_URL: optional('Public base URL of the bucket, if it has one.'),
   CLAMAV_HOST: optional('Virus scanner host.'),
 

@@ -26,8 +26,9 @@ export async function uploadStream(
       Key: key,
       Body: body,
       ContentType: contentType,
-      // Default to AES256 server-side encryption
-      ServerSideEncryption: 'AES256',
+      // Only where the store supports the header: asking a store that does not makes it
+      // refuse the upload.
+      ...(env.S3_SSE ? { ServerSideEncryption: env.S3_SSE } : {}),
     },
   });
 
