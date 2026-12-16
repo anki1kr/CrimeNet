@@ -14,12 +14,12 @@ export class DefaultLLMProvider implements LLMProvider {
     if (!state.configured) throw AppError.notConfigured('The language model', state.missing);
     return new ChatOpenAI({
       // A self-hosted endpoint needs no key, but the client insists on a value.
-      openAIApiKey: env.LLM_API_KEY ?? 'local-endpoint',
+      apiKey: env.LLM_API_KEY ?? 'local-endpoint',
       configuration: {
         baseURL: env.LLM_BASE_URL,
         fetch: safeFetch
       },
-      modelName: overrides?.useStrongModel ? env.LLM_MODEL_STRONG : env.LLM_MODEL_FAST,
+      model: overrides?.useStrongModel ? env.LLM_MODEL_STRONG : env.LLM_MODEL_FAST,
       temperature: overrides?.temperature ?? 0,
       maxRetries: env.LLM_MAX_RETRIES,
       timeout: env.LLM_TIMEOUT_MS,
