@@ -10,6 +10,8 @@ export interface EmbeddingProvider {
   embed(texts: string[]): Promise<number[][]>;
 }
 
+const OPENAI_URL = 'https://api.openai.com/v1';
+
 export class OpenAIEmbeddingProvider implements EmbeddingProvider {
   public model: string;
   public dim: number;
@@ -19,8 +21,11 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
   constructor() {
     this.model = env.EMBEDDING_MODEL || 'text-embedding-3-small';
     this.dim = env.EMBEDDING_DIM || 1536;
-    this.apiKey = env.EMBEDDING_API_KEY ?? env.LLM_API_KEY;
-    this.baseUrl = env.EMBEDDING_BASE_URL || 'https://api.openai.com/v1';
+    const llmUrl = env.LLM_BASE_URL || OPENAI_URL;
+    this.baseUrl = env.EMBEDDING_BASE_URL || llmUrl;
+    // The model key belongs to the model's endpoint and is never sent to another one.
+    const sameEndpoint = this.baseUrl.replace(/\/+$/, '') === llmUrl.replace(/\/+$/, '');
+    this.apiKey = env.EMBEDDING_API_KEY ?? (sameEndpoint ? env.LLM_API_KEY : undefined);
   }
 
   async embed(texts: string[]): Promise<number[][]> {
@@ -35,7 +40,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
     for (let i = 0; i < texts.length; i += BATCH_SIZE) {
       const batch = texts.slice(i, i + BATCH_SIZE);
       
-      const response = await safeFetch(`${this.baseUrl}/embeddings`, {
+      const response = await safeFetch(`${this.baseUrl.replace(/\/+$/, '')}/embeddings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
