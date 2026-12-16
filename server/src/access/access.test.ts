@@ -12,7 +12,7 @@
  * 8. Grants change buildEvidenceScope results
  * 9. Search budget enforcement
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'bun:test';
 
 // ── Mock all external dependencies ───────────────────────────────────────────
 vi.mock('../lib/db.js', () => {

@@ -1,7 +1,7 @@
 /**
  * Shape and scoping of the approvals lists (inbox | mine | audit) and own grants.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'bun:test';
 
 vi.mock('../lib/db.js', () => ({
   default: {
