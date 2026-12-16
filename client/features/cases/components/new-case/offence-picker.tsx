@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { type OffenceOption, useOffenceOptions } from '../../api/case-lookups';
+import { sectionName } from '../../lib/format';
 import { Note } from '../states';
 
-const label = (section: OffenceOption) => `${section.act} ${section.code}: ${section.title}`;
+const label = (section: OffenceOption) => `${sectionName(section.code, section.act)}: ${section.title}`;
 
 export function OffencePicker({
   selected,

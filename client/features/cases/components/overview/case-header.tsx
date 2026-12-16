@@ -3,7 +3,7 @@
 import React from 'react';
 import { AlertTriangle, Building2, Calendar, Clock, Scale, ShieldAlert, Users } from 'lucide-react';
 import type { CaseDetails, CaseOfficer, OffenceSectionItem } from '../../api/case-overview';
-import { formatIST, humanise } from '../../lib/format';
+import { formatIST, humanise, sectionName } from '../../lib/format';
 
 export interface CaseHeaderProps {
   details: CaseDetails;
@@ -72,9 +72,9 @@ export function CaseHeader({ details, sections, officers, className = '' }: Case
         ) : (
           sections.map((section) => (
             <span key={section.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs">
-              <span className="font-mono text-foreground font-semibold">{section.code}</span>
-              {section.ipcEquivalent && (
-                <span className="font-mono text-[11px] text-muted-foreground">({section.ipcEquivalent})</span>
+              <span className="font-mono text-foreground font-semibold">{sectionName(section.code, section.act)}</span>
+              {section.ipcEquivalent && section.ipcEquivalent !== 'N/A' && (
+                <span className="font-mono text-[11px] text-muted-foreground">(was {sectionName(section.ipcEquivalent)})</span>
               )}
               <span className="text-muted-foreground">{section.title}</span>
               {section.isHeinous && <AlertTriangle aria-label="Heinous offence" className="w-3 h-3 text-rose-500" />}

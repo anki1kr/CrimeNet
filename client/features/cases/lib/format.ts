@@ -20,6 +20,12 @@ export function humanise(value: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** `IT_66C` -> `IT Act 66C`, `BNS_318` -> `BNS 318`, and `303` of the BNS -> `BNS 303`. */
+export function sectionName(code: string, act?: string | null): string {
+  if (act && act !== 'SPECIAL' && /^\d/.test(code)) return `${act} ${code}`;
+  return code.replace(/^IT_/, 'IT Act ').replace(/_/g, ' ');
+}
+
 /** A stored FIR number may already carry the year; do not print it twice. */
 export function firLabel(firNumber: string, firYear?: number | null): string {
   if (!firYear || firNumber.includes(String(firYear))) return `FIR ${firNumber}`;
