@@ -75,7 +75,9 @@ export async function runStructuredLlm<T>({
   input: Record<string, any>;
   context: string;
 }): Promise<T> {
-  const llm = getHarnessLlm().withStructuredOutput(schema);
+  // Tool calling is what compatible endpoints have in common. Their JSON-schema modes differ: some
+  // reject an optional field, others a field of any type.
+  const llm = getHarnessLlm().withStructuredOutput(schema, { method: 'functionCalling' });
   const promptTemplate =
     typeof prompt === 'string' ? PromptTemplate.fromTemplate(prompt) : prompt;
 

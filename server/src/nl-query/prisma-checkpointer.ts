@@ -21,6 +21,19 @@ const THREAD_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
 
 type CheckpointPayload = { checkpoint: Checkpoint; parentConfig?: RunnableConfig };
 
+/**
+ * What is kept of a turn. The running config carries functions (an abort signal, callbacks) that
+ * cannot be stored, so only the ids that locate the checkpoint are saved.
+ */
+function toStored(checkpoint: Checkpoint, config: RunnableConfig): object {
+  const { thread_id, checkpoint_ns, checkpoint_id } = config.configurable ?? {};
+  const payload: CheckpointPayload = {
+    checkpoint,
+    parentConfig: { configurable: { thread_id, checkpoint_ns, checkpoint_id } },
+  };
+  return JSON.parse(JSON.stringify(payload)) as object;
+}
+
 export class PrismaCheckpointer extends MemorySaver {
 
   /**
@@ -79,10 +92,11 @@ export class PrismaCheckpointer extends MemorySaver {
 
     try {
       const prisma = (await import('../lib/db.js')).default;
+      const checkpointData = toStored(checkpoint, config);
       await prisma.chatThread.upsert({
         where: { id: threadId },
         update: {
-          checkpointData: ({ checkpoint, parentConfig: config } as CheckpointPayload) as object,
+          checkpointData,
           metadata: metadata as object,
           expiresAt,
         },
@@ -90,7 +104,7 @@ export class PrismaCheckpointer extends MemorySaver {
           id: threadId,
           caseId,
           userId,
-          checkpointData: ({ checkpoint, parentConfig: config } as CheckpointPayload) as object,
+          checkpointData,
           metadata: metadata as object,
           expiresAt,
         },
