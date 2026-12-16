@@ -62,6 +62,27 @@ export async function* readCsvBuffer(
   }
 }
 
+/**
+ * What a spreadsheet cell says, as text. Excel keeps a date as a number with no time zone and
+ * exceljs hands it over as UTC, so the UTC parts are the clock time the sheet shows.
+ */
+export function cellText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    const [day = '', clock = ''] = value.toISOString().slice(0, 19).split('T');
+    // A time typed on its own is stored against Excel's day zero.
+    if (value.getUTCFullYear() < 1900) return clock;
+    return clock === '00:00:00' ? day : `${day} ${clock}`;
+  }
+  if (typeof value !== 'object') return String(value).trim();
+  const cell = value as { result?: unknown; formula?: string; sharedFormula?: string; richText?: { text: string }[]; text?: unknown; error?: string };
+  if (cell.richText) return cell.richText.map((part) => part.text).join('').trim();
+  if (cell.formula !== undefined || cell.sharedFormula !== undefined) return cellText(cell.result);
+  if (cell.text !== undefined) return cellText(cell.text);
+  return cell.error ?? '';
+}
+
 // Read an XLSX buffer as an async iterable of raw string records.
 export async function* readXlsxBuffer(
   raw: Buffer,
@@ -73,39 +94,23 @@ export async function* readXlsxBuffer(
   const sheet = wb.worksheets[opts.sheetIndex ?? 0];
   if (!sheet) throw new Error('XLSX: sheet not found');
 
-  const headerRow = sheet.getRow(1);
+  // By column number: an empty heading must not shift the ones after it.
   const headers: string[] = [];
-  headerRow.eachCell((cell) => {
-    headers.push(String(cell.value ?? '').trim());
+  sheet.getRow(1).eachCell((cell, colIdx) => {
+    headers[colIdx - 1] = cellText(cell.value);
   });
 
-  let rowCount = 0;
   const max = opts.maxRows ?? Infinity;
-  sheet.eachRow((_row, rowIdx) => {
-    if (rowIdx === 1 || rowCount >= max) return;
+  let count = 0;
+  for (let rowIdx = 2; rowIdx <= sheet.rowCount && count < max; rowIdx++) {
     const record: Record<string, string> = {};
-    _row.eachCell({ includeEmpty: true }, (cell, colIdx) => {
-      const header = headers[colIdx - 1] ?? '';
-      record[header] = String(cell.value ?? '').trim();
-    });
-    rowCount++;
-    // Note: eachRow is synchronous; we collect then yield
-  });
-
-  // Re-iterate properly with yielding
-  let idx = 0;
-  for (let rowIdx = 2; rowIdx <= sheet.rowCount; rowIdx++) {
-    if (idx >= max) break;
-    const row = sheet.getRow(rowIdx);
-    const record: Record<string, string> = {};
-    row.eachCell({ includeEmpty: true }, (cell, colIdx) => {
-      const header = headers[colIdx - 1] ?? '';
-      record[header] = String(cell.value ?? '').trim();
+    sheet.getRow(rowIdx).eachCell({ includeEmpty: true }, (cell, colIdx) => {
+      record[headers[colIdx - 1] ?? ''] = cellText(cell.value);
     });
     // Skip entirely empty rows
     if (Object.values(record).every((v) => v === '')) continue;
     yield record;
-    idx++;
+    count++;
   }
 }
 

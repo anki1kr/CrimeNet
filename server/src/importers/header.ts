@@ -69,9 +69,12 @@ export async function matchProfile(
   }
 
   const matched = bestScore >= AUTO_MATCH_THRESHOLD && bestProfile !== null;
+  // A file can carry none of the telling headings and still have columns that can be told apart.
   const suggestedMapping = bestProfile
     ? suggestMapping(normHeaders, bestProfile)
-    : {};
+    : allProfiles
+        .map((profile) => suggestMapping(normHeaders, profile))
+        .reduce((best, next) => (Object.keys(next).length > Object.keys(best).length ? next : best), {} as ColumnMapping);
 
   return {
     matched,
