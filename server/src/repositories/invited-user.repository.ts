@@ -29,6 +29,7 @@ export async function listInvitedUsers() {
       status: true,
       createdAt: true,
       activatedAt: true,
+      expiresAt: true,
       invitedBy: {
         select: { id: true, name: true, email: true },
       },

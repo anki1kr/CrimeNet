@@ -939,6 +939,42 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/users',
+  request: { query: z.object({ page: z.string().optional(), pageSize: z.string().optional() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/{id}/suspend',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/{id}/restore',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/{id}/end-sessions',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
   method: 'post',
   path: '/api/police-stations',
   request: { body: { content: { 'application/json': { schema: z.any() } } } },

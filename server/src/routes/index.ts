@@ -52,6 +52,7 @@ import { dlpRouter, watermarkRouter } from './dlp.routes.js';
 import { breakGlassRouter } from './break-glass.routes.js';
 import { insiderRouter } from './insider.routes.js';
 import dashboardRouter from './dashboard.routes.js';
+import { userRouter } from './user.routes.js';
 
 /**
  * Mount all application routers onto the Express app.
@@ -64,6 +65,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/evidence', evidenceRouter);
   app.use('/api/invited-users', invitedUserRouter);
+  app.use('/api/users', userRouter);
   app.use('/api/cases', caseRouter);
   app.use('/api/cases/:caseId/cdr', cdrRouter);
   app.use('/api/cases/:id/money', moneyRouter);

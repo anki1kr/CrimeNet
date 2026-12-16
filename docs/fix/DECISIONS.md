@@ -66,3 +66,4 @@
 | D-062 | A spreadsheet date is read as the clock time the sheet shows, and taken as Indian time | Excel stores no time zone |
 | D-063 | The map's draw, circle and measure buttons, the tower and hotspot switches and the typed station id are removed; playback shows incidents in the order they happened | The buttons and switches changed nothing, and nobody knows a station by its database id |
 | D-064 | A map snapshot is saved only after the audit log has accepted the record of it | An export that was not written down must not leave the system |
+| D-065 | The account list, suspend, restore and sign-out go through the app's own audited endpoints (`/api/users`), not the sign-in library's admin API | That API only admits a role spelled `admin`, which nobody has, so it refused every administrator |
