@@ -50,47 +50,34 @@ export function parseCsv(csvText: string): { rows: CellTowerRow[]; dropped: numb
   return { rows, dropped: records.length - rows.length };
 }
 
-/** Upsert cell towers from CSV text. Returns count of upserted rows. */
-export async function importCellTowersFromCsv(csvText: string): Promise<{ upserted: number; invalid: number }> {
+/**
+ * Loads towers from CSV text. Every case shares this table, so only a caller allowed to replace may
+ * change a tower that is already on record; for anyone else those rows are counted as `kept`.
+ */
+export async function importCellTowersFromCsv(
+  csvText: string,
+  { mayReplace = false }: { mayReplace?: boolean } = {},
+): Promise<{ upserted: number; invalid: number; kept: number }> {
   const { rows, dropped } = parseCsv(csvText);
   if (rows.length === 0 && dropped > 0) {
     throw AppError.badRequest(400, 'No row has both a cell id and a LAC. Name the columns cellId (or cell_id) and lac.');
   }
   let upserted = 0;
   let invalid = dropped;
+  let kept = 0;
 
   // Batch in chunks of 500 to avoid large transactions
   const CHUNK = 500;
   for (let i = 0; i < rows.length; i += CHUNK) {
     const chunk = rows.slice(i, i + CHUNK);
+    if (!mayReplace) {
+      const added = await prisma.cellTower.createMany({ data: chunk, skipDuplicates: true });
+      upserted += added.count;
+      kept += chunk.length - added.count;
+      continue;
+    }
     const results = await Promise.allSettled(
-      chunk.map(row =>
-        prisma.cellTower.upsert({
-          where: { cellId_lac: { cellId: row.cellId, lac: row.lac } },
-          create: {
-            cellId:   row.cellId,
-            lac:      row.lac,
-            mcc:      row.mcc,
-            mnc:      row.mnc,
-            lat:      row.lat,
-            lng:      row.lng,
-            azimuth:  row.azimuth,
-            sector:   row.sector,
-            address:  row.address,
-            operator: row.operator,
-          },
-          update: {
-            mcc:      row.mcc,
-            mnc:      row.mnc,
-            lat:      row.lat,
-            lng:      row.lng,
-            azimuth:  row.azimuth,
-            sector:   row.sector,
-            address:  row.address,
-            operator: row.operator,
-          },
-        }),
-      ),
+      chunk.map((row) => prisma.cellTower.upsert({ where: { cellId_lac: { cellId: row.cellId, lac: row.lac } }, create: row, update: row })),
     );
     for (const r of results) {
       if (r.status === 'fulfilled') upserted++;
@@ -99,7 +86,7 @@ export async function importCellTowersFromCsv(csvText: string): Promise<{ upsert
   }
   // Calls already on record may name towers that were unknown until now.
   if (upserted > 0) await requestTowerResolve();
-  return { upserted, invalid };
+  return { upserted, invalid, kept };
 }
 
 // Column names are fixed here; only the case id and the limit are bound.

@@ -189,6 +189,7 @@ export async function importTowerMaster(req: Request, res: Response) {
     resourceType: 'cell_tower',
     metadata: { bytes: csv.length },
   });
-  const result = await importCellTowersFromCsv(csv);
+  // Moving a tower changes where every case's calls appear, so that needs a supervisor.
+  const result = await importCellTowersFromCsv(csv, { mayReplace: req.session.user.role === 'SUPERVISOR' });
   AppResponse.created(res, 'Cell towers imported', result);
 }
