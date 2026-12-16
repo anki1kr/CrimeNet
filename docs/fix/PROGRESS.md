@@ -75,14 +75,14 @@ list are kept outside the repository history.
 
 ## Phase 4: real pipeline end to end
 
-- [ ] P4.1 case, upload, hash, store, anchor, OCR, NER
-- [ ] P4.2 entity review, merge, unmerge, projection, analytics
-- [ ] P4.3 CDR and bank import with a dry run that writes nothing
+- [x] P4.1 case, upload, hash, store, anchor, OCR, NER (seen on the running stack 2026-12-16: a scanned page gave its text, a mobile number, a vehicle number and both people; image uploads no longer hang, `8b409ac`; OCR for images, `b593c56`. Hindi script is not covered by the reader)
+- [ ] P4.2 entity review, merge, unmerge, projection, analytics (review, merge, undo and projection seen working; analytics answers empty until an ownership link is confirmed)
+- [x] P4.3 CDR and bank import with a dry run that writes nothing (both imported from the case screen, `427e41d`; record counts unchanged after a preview)
 - [ ] P4.4 chat with citations that open the right page; says so when unsupported
 - [ ] P4.5 graph write proposed, approved, applied once, audited
 - [ ] P4.6 face match with human decision
 - [ ] P4.7 access request, approval, watermarked view
-- [ ] P4.8 ledger verification; tampered row visibly fails
+- [x] P4.8 ledger verification; tampered row visibly fails (seen through the API: a changed stored file, ledger entry and audit row were each reported, and passed again once restored)
 
 ## Phase 5: gaps
 
