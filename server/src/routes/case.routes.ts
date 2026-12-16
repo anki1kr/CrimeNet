@@ -10,6 +10,7 @@ import {
   updateCase,
   archiveCase,
 } from '../controllers/case.controller.js';
+import { getOverview, addJournalEntry } from '../cases/case-overview.controller.js';
 
 export const caseRouter = Router();
 
@@ -45,4 +46,20 @@ caseRouter.post('/:id/archive',
     caseResolver: (req) => Promise.resolve(req.params.id as string),
   }),
   asyncHandler(archiveCase),
+);
+
+caseRouter.get('/:caseId/overview',
+  withAudit('READ', 'case', (req) => req.params.caseId as string),
+  requirePermission('case', 'read', {
+    caseResolver: (req) => Promise.resolve(req.params.caseId as string),
+  }),
+  asyncHandler(getOverview),
+);
+
+caseRouter.post('/:caseId/journal',
+  withAudit('CASE_UPDATE', 'case-journal'),
+  requirePermission('case', 'update', {
+    caseResolver: (req) => Promise.resolve(req.params.caseId as string),
+  }),
+  asyncHandler(addJournalEntry),
 );

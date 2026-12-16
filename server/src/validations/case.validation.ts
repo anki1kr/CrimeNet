@@ -39,6 +39,10 @@ export const baseCaseBodySchema = z.object({
 });
 
 export const createCaseBodySchema = baseCaseBodySchema.extend({
+  // Seeded station ids are not cuids; the handler checks the station exists.
+  policeStationId: z.string().trim().min(1, 'Police station is required').max(100),
+  classification: z.enum(['ROUTINE', 'SENSITIVE', 'RESTRICTED']).optional(),
+  offenceSectionIds: z.array(z.string().min(1).max(100)).max(30).optional(),
   status: caseStatusSchema.optional().default('OPEN'),
   latitude: baseCaseBodySchema.shape.latitude.optional(),
   longitude: baseCaseBodySchema.shape.longitude.optional(),

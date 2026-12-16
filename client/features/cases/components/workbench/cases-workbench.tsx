@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Table as TableIcon, Kanban, Clock, Plus, RefreshCw } from "lucide-react";
 import { apiClient } from "@/lib/api/client";
+import { AppError } from "@/lib/api/error";
+import { INLINE_ERRORS } from "@/lib/api/inline-errors";
+import { formatIST, humanise } from "../../lib/format";
+import { ErrorState } from "../states";
 import { useSession } from "@/features/auth/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CustodyTimeline, TimelineEvent } from "@/components/sentinel/core/custody-timeline";
 import { CasesFilters, CaseFilterState, SavedViewId } from "./cases-filters";
 import { CasesTable, CaseRecord } from "./cases-table";
 import { CasesBoard, BoardStatus } from "./cases-board";
@@ -20,6 +23,19 @@ export interface CasesWorkbenchProps {
   initialCases?: CaseRecord[];
   className?: string;
 }
+
+const PAGE_SIZE = 100;
+
+interface CasePage {
+  data: CaseRecord[];
+  total: number;
+  totalPages: number;
+}
+
+const isAssignedTo = (c: CaseRecord, userId: string | undefined) =>
+  c.assignments?.some((a) => a.user.id === userId) ?? false;
+
+const needsReview = (c: CaseRecord) => !!c.legalHold || c.status === "OPEN";
 
 const DEFAULT_FILTERS: CaseFilterState = {
   savedView: "all",
@@ -41,21 +57,29 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
   const [filters, setFilters] = useState<CaseFilterState>(DEFAULT_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  const { data: fetchedData, isLoading, refetch, isFetching } = useQuery({
-    queryKey: ["cases"],
-    queryFn: async () => {
-      const res = await apiClient.GET("/api/cases", { params: { query: {} } });
-      if (res.error) throw res.error;
-      return res.data?.data || [];
+  const [page, setPage] = useState(1);
+  const [writeError, setWriteError] = useState<string | null>(null);
+
+  const { data: casePage, error: loadError, isLoading, refetch, isFetching } = useQuery({
+    queryKey: ["cases", "list", page],
+    queryFn: async (): Promise<CasePage> => {
+      const res = await apiClient.GET("/api/cases", {
+        params: { query: { page, pageSize: PAGE_SIZE } },
+        headers: INLINE_ERRORS,
+      });
+      if (res.error || !Array.isArray(res.data?.data?.data)) {
+        throw new AppError(res.error?.message || "The case list could not be loaded.", res.response?.status ?? 500);
+      }
+      return res.data.data;
     },
     enabled: !initialCases,
+    retry: false,
   });
 
-  const rawCases: CaseRecord[] = useMemo(() => {
-    if (initialCases) return initialCases;
-    const items = (fetchedData as any)?.data || fetchedData || [];
-    return Array.isArray(items) ? items : [];
-  }, [initialCases, fetchedData]);
+  const rawCases: CaseRecord[] = useMemo(() => initialCases ?? casePage?.data ?? [], [initialCases, casePage]);
+  const total = initialCases ? initialCases.length : (casePage?.total ?? 0);
+  const totalPages = casePage?.totalPages ?? 1;
+  const loadFailed = !initialCases && !casePage && !isLoading;
 
   const userStationId = (session?.user as any)?.policeStationId;
   const currentUserId = (session?.user as any)?.id;
@@ -65,7 +89,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
     return rawCases.filter((c) => {
       if (filters.search.trim()) {
         const q = filters.search.toLowerCase();
-        const matches = [c.firNumber, c.title, c.narrative, (c as any).offenseType].some(
+        const matches = [c.firNumber, c.narrative, c.offenseType].some(
           (field) => field?.toLowerCase().includes(q)
         );
         if (!matches) return false;
@@ -74,18 +98,14 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
       if (filters.classification !== "ALL" && c.classification !== filters.classification) return false;
 
       if (filters.savedView === "my_cases") {
-        const isAssigned = c.assignedTo?.some((u) => u.id === currentUserId) || c.owner?.id === currentUserId;
-        if (!isAssigned) return false;
+        if (!isAssignedTo(c, currentUserId)) return false;
       } else if (filters.savedView === "my_station") {
         if (userStationId && c.policeStationId !== userStationId) return false;
       } else if (filters.savedView === "needs_review") {
-        if (!c.legalHold && c.status !== "OPEN" && (c.evidenceReadiness ?? 50) >= 40) return false;
+        if (!needsReview(c)) return false;
       } else if (filters.savedView === "stale") {
         const updated = new Date(c.updatedAt || c.createdAt).getTime();
         if (updated > Date.now() - filters.staleDays * 86400000) return false;
-      } else if (filters.savedView === "high_severity") {
-        const s = (c.severity || c.priority || "").toUpperCase();
-        if (s !== "CRITICAL" && s !== "HIGH") return false;
       } else if (filters.savedView === "restricted") {
         if (c.classification !== "RESTRICTED") return false;
       }
@@ -101,17 +121,14 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
       my_station: 0,
       needs_review: 0,
       stale: 0,
-      high_severity: 0,
       restricted: 0,
     };
     const staleTime = Date.now() - 30 * 86400000;
     rawCases.forEach((c) => {
-      if (c.assignedTo?.some((u) => u.id === currentUserId) || c.owner?.id === currentUserId) counts.my_cases! += 1;
+      if (isAssignedTo(c, currentUserId)) counts.my_cases! += 1;
       if (userStationId && c.policeStationId === userStationId) counts.my_station! += 1;
-      if (c.legalHold || c.status === "OPEN" || (c.evidenceReadiness ?? 50) < 40) counts.needs_review! += 1;
+      if (needsReview(c)) counts.needs_review! += 1;
       if (new Date(c.updatedAt || c.createdAt).getTime() <= staleTime) counts.stale! += 1;
-      const s = (c.severity || c.priority || "").toUpperCase();
-      if (s === "CRITICAL" || s === "HIGH") counts.high_severity! += 1;
       if (c.classification === "RESTRICTED") counts.restricted! += 1;
     });
     return counts;
@@ -134,35 +151,49 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ caseId, status }: { caseId: string; status: string }) => {
-      const res = await apiClient.PATCH('/api/cases/{caseId}', { params: { path: { caseId } }, body: { status } });
-      if (res.error) throw res.error;
+      const res = await apiClient.PATCH('/api/cases/{caseId}', {
+        params: { path: { caseId } },
+        body: { status },
+        headers: INLINE_ERRORS,
+      });
+      if (res.error) {
+        throw new AppError(res.error.message || "The server refused the change.", res.response?.status ?? 500);
+      }
       return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cases"] }),
   });
 
   const handleStatusChange = (caseId: string, newStatus: BoardStatus) => {
-    updateStatusMutation.mutate({ caseId, status: newStatus });
-  };
-
-  const handleBulkStatusUpdate = (ids: string[], newStatus: string) => {
-    Promise.all(ids.map((id) => updateStatusMutation.mutateAsync({ caseId: id, status: newStatus })))
-      .then(() => setSelectedIds(new Set()))
-      .catch((err) => console.error("Bulk status update failed", err));
-  };
-
-  const timelineEvents = useMemo<TimelineEvent[]>(() => {
-    const sorted = [...filteredCases].sort(
-      (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+    setWriteError(null);
+    updateStatusMutation.mutate(
+      { caseId, status: newStatus },
+      { onError: (err) => setWriteError(`Status not changed: ${err.message}`) },
     );
-    return sorted.map((c) => ({
-      id: c.id,
-      timestamp: new Date(c.updatedAt || c.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
-      action: `FIR ${c.firNumber || c.id} — Status: ${c.status}`,
-      actor: c.owner?.name || (c as any).policeStation?.name || "Investigating Officer",
-      details: `${c.classification} Classification • ${c.title || "General Offence"} — ${c.narrative || c.title || "No notes"}`,
-    }));
-  }, [filteredCases]);
+  };
+
+  const handleBulkStatusUpdate = async (ids: string[], newStatus: string) => {
+    setWriteError(null);
+    const results = await Promise.allSettled(
+      ids.map((id) => updateStatusMutation.mutateAsync({ caseId: id, status: newStatus })),
+    );
+    const failed = ids.filter((_, i) => results[i]?.status === "rejected");
+    setSelectedIds(new Set(failed));
+    if (failed.length > 0) setWriteError(`${failed.length} of ${ids.length} cases were not updated.`);
+  };
+
+  const goToPage = (next: number) => {
+    setSelectedIds(new Set());
+    setPage(next);
+  };
+
+  const byLastUpdate = useMemo(
+    () =>
+      [...filteredCases].sort(
+        (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+      ),
+    [filteredCases]
+  );
 
   return (
     <div className={`flex flex-col gap-5 w-full ${className}`}>
@@ -171,10 +202,14 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Cases Workbench</h1>
-            <Badge variant="outline" className="font-mono text-xs">{filteredCases.length} Active</Badge>
+            {!loadFailed && !isLoading && (
+              <Badge variant="outline" className="font-mono text-xs">
+                Showing {filteredCases.length} of {total}
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Operational investigation repository with BNS tagging, CDR linkages, and evidentiary readiness.
+            The cases your account can open.
           </p>
         </div>
 
@@ -220,13 +255,29 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
         </div>
       </div>
 
-      <CasesFilters filters={filters} onChange={setFilters} onReset={() => setFilters(DEFAULT_FILTERS)} counts={viewCounts} />
+      <CasesFilters filters={filters} onChange={setFilters} onReset={() => setFilters(DEFAULT_FILTERS)} counts={loadFailed || isLoading ? {} : viewCounts} />
+
+      {writeError && <p role="alert" className="text-sm text-destructive">{writeError}</p>}
+      {loadError && casePage && (
+        <p role="alert" className="text-sm text-destructive">
+          The list could not be refreshed, so it may be out of date: {loadError.message}
+        </p>
+      )}
+      {totalPages > 1 && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>Page {page} of {totalPages}. Search, views and counts cover this page only.</span>
+          <Button variant="outline" size="xs" disabled={page <= 1} onClick={() => goToPage(page - 1)}>Previous</Button>
+          <Button variant="outline" size="xs" disabled={page >= totalPages} onClick={() => goToPage(page + 1)}>Next</Button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex flex-col items-center justify-center p-16 text-muted-foreground gap-3">
           <RefreshCw className="w-6 h-6 animate-spin text-primary" />
           <span className="text-xs font-mono">Loading cases repository...</span>
         </div>
+      ) : loadFailed ? (
+        <ErrorState title="Cases could not be loaded" message={loadError?.message} onRetry={() => void refetch()} />
       ) : rawCases.length === 0 ? (
         <CasesEmptyState type="onboarding" onCreateCase={() => router.push("/cases/new")} onResetFilters={() => setFilters(DEFAULT_FILTERS)} />
       ) : filteredCases.length === 0 ? (
@@ -241,7 +292,6 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
               onSelectAll={handleSelectAll}
               onCaseClick={(c) => router.push(`/cases/${c.id}`)}
               onBulkStatusUpdate={handleBulkStatusUpdate}
-              onBulkExport={(ids) => router.push(`/cases/export?ids=${ids.join(",")}`)}
             />
           )}
 
@@ -258,9 +308,20 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
               <div className="max-w-3xl mx-auto py-4">
                 <div className="mb-6 flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-foreground">Chronological Case Activity Stream</h3>
-                  <span className="text-xs font-mono text-muted-foreground">{timelineEvents.length} events</span>
+                  <span className="text-xs font-mono text-muted-foreground">{byLastUpdate.length} cases, by last update</span>
                 </div>
-                <CustodyTimeline events={timelineEvents} />
+                <ol className="space-y-3">
+                  {byLastUpdate.map((c) => (
+                    <li key={c.id} className="rounded-lg border border-border/60 bg-background p-3 text-sm">
+                      <button type="button" className="font-semibold hover:underline" onClick={() => router.push(`/cases/${c.id}`)}>
+                        FIR {c.firNumber || c.id}
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        {humanise(c.status)}. Last updated {formatIST(c.updatedAt || c.createdAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
           )}

@@ -5,6 +5,9 @@ import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import { buildCaseScope } from '../auth/case-access.service.js';
+import { logAuditAction } from '../audit/audit.service.js';
+import prisma from '../lib/db.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import type { Role } from '../auth/policy/types.js';
 import { z } from 'zod';
 
@@ -18,23 +21,77 @@ function getSessionUser(req: Request) {
 }
 
 export async function createCase(req: Request, res: Response): Promise<void> {
-  const body = createCaseBodySchema.parse(req.body);
+  const { offenceSectionIds = [], ...body } = createCaseBodySchema.parse(req.body);
   const user = getSessionUser(req);
 
-  // INSPECTOR can only create for their own station
-  if (user.role === 'INSPECTOR' && body.policeStationId !== user.policeStationId) {
+  // An inspector, and a supervisor attached to a station, register cases for that station only.
+  const bound = user.role === 'INSPECTOR' || (user.role === 'SUPERVISOR' && !!user.policeStationId);
+  if (bound && body.policeStationId !== user.policeStationId) {
     throw AppError.forbidden(403, 'You can only create cases for your own police station.');
   }
 
-  const newCase = await caseRepository.create(body);
+  const station = await prisma.policeStation.findUnique({ where: { id: body.policeStationId }, select: { id: true } });
+  if (!station) throw AppError.badRequest(400, 'Police station not found.');
+
+  const sectionIds = [...new Set(offenceSectionIds)];
+  if (sectionIds.length > 0) {
+    const known = await prisma.offenceSection.count({ where: { id: { in: sectionIds }, isActive: true } });
+    if (known !== sectionIds.length) throw AppError.badRequest(400, 'Unknown offence section.');
+  }
+
+  // The officer who registers the case is assigned to it; without this an inspector
+  // could not open what they had just created.
+  const newCase = await caseRepository.create({
+    ...body,
+    offenceSectionId: sectionIds[0],
+    offenceSections: { create: sectionIds.map((offenceSectionId) => ({ offenceSectionId, addedById: user.id })) },
+    assignments: { create: { userId: user.id, role: 'OWNER', grantedById: user.id } },
+  });
+  await logAuditAction({
+    userId: user.id,
+    action: 'CASE_CREATE',
+    caseId: newCase.id,
+    resourceType: 'case',
+    resourceId: newCase.id,
+  });
   AppResponse.created(res, 'Case created successfully.', newCase);
+}
+
+/** A list row: the case, its station and the officers currently assigned to it. */
+function caseListSelect() {
+  return {
+    id: true,
+    firNumber: true,
+    firYear: true,
+    policeStationId: true,
+    offenseType: true,
+    narrative: true,
+    status: true,
+    classification: true,
+    legalHold: true,
+    occurredAt: true,
+    registeredAt: true,
+    createdAt: true,
+    updatedAt: true,
+    policeStation: { select: { id: true, name: true } },
+    assignments: {
+      where: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+      select: { role: true, user: { select: { id: true, name: true } } },
+    },
+  } satisfies Prisma.CaseSelect;
 }
 
 export async function getCases(req: Request, res: Response): Promise<void> {
   const user = getSessionUser(req);
   const { page, pageSize } = parsePagination(req.query);
   const scopeWhere = await buildCaseScope(user);
-  const result = await caseRepository.findPaginated(scopeWhere as any, page, pageSize);
+  const result = await caseRepository.findPaginated(
+    scopeWhere as any,
+    page,
+    pageSize,
+    [{ updatedAt: 'desc' }, { id: 'asc' }],
+    caseListSelect(),
+  );
   AppResponse.ok(res, 'Cases fetched successfully.', result);
 }
 

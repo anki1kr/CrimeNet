@@ -77,7 +77,7 @@ export const CasesEmptyState: React.FC<CasesEmptyStateProps> = ({
         Investigation Workbench Ready
       </h2>
       <p className="text-sm text-muted-foreground max-w-lg mb-8 leading-relaxed">
-        No active cases were found for your station. Follow the standard evidentiary workflow to initialize a case workspace and unlock AI link analysis.
+        There are no cases your account can open yet. Follow the standard evidentiary workflow to initialize a case workspace and unlock AI link analysis.
       </p>
 
       {/* Guided Onboarding Steps: FIR first, then CDR, then Graph */}

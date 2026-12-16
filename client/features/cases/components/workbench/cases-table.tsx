@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/sentinel/core/data-table";
 import { ClassificationBadge } from "@/components/sentinel/core/classification-badge";
 import { StatusPill, StatusVariant } from "@/components/sentinel/core/status-pill";
-import { RiskChip, RiskLevel } from "@/components/sentinel/core/risk-chip";
 import { AvatarStack, SubjectAvatar } from "@/components/sentinel/core/avatar-stack";
 import { useSession } from "@/features/auth/lib/auth-client";
 
@@ -17,17 +16,14 @@ export interface CaseRecord {
   id: string;
   firNumber: string;
   firYear?: number;
-  title?: string;
   narrative?: string;
+  offenseType?: string;
   status: "OPEN" | "UNDER_INVESTIGATION" | "CLOSED" | "ARCHIVED";
   classification: "ROUTINE" | "SENSITIVE" | "RESTRICTED";
-  severity?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  evidenceReadiness?: number;
   policeStationId?: string;
   legalHold?: boolean;
-  assignedTo?: Array<{ id: string; name: string; initials: string; imageUrl?: string }>;
-  owner?: { id: string; name: string; initials: string; imageUrl?: string };
+  policeStation?: { id: string; name: string } | null;
+  assignments?: Array<{ role: string; user: { id: string; name: string } }>;
   updatedAt: string;
   createdAt: string;
 }
@@ -54,12 +50,6 @@ function mapStatusToPill(status: string): { variant: StatusVariant; label: strin
   return map[status] || { variant: "info", label: status || "Unknown" };
 }
 
-function mapSeverityToRisk(severity?: string): RiskLevel {
-  const s = severity?.toLowerCase();
-  if (s === "critical" || s === "high" || s === "medium") return s as RiskLevel;
-  return "low";
-}
-
 function formatRelative(dateStr?: string): string {
   if (!dateStr) return "—";
   const diffHrs = Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60));
@@ -67,6 +57,15 @@ function formatRelative(dateStr?: string): string {
   if (diffHrs < 24) return `${diffHrs}h ago`;
   const diffDays = Math.floor(diffHrs / 24);
   return diffDays < 30 ? `${diffDays}d ago` : new Date(dateStr).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+/** The officers the server says are assigned. Nobody is shown when there are none. */
+export function assignedSubjects(item: Pick<CaseRecord, "assignments">): SubjectAvatar[] {
+  return (item.assignments ?? []).map(({ user }) => ({
+    id: user.id,
+    name: user.name,
+    initials: user.name.slice(0, 2).toUpperCase(),
+  }));
 }
 
 export const CasesTable: React.FC<CasesTableProps> = ({
@@ -156,7 +155,7 @@ export const CasesTable: React.FC<CasesTableProps> = ({
               {c.classification === "SENSITIVE" && <Shield className="w-3.5 h-3.5 text-attention"  />}
               {c.legalHold && <Badge variant="destructive" className="text-[9px] py-0 px-1">Hold</Badge>}
             </div>
-            <span className="text-xs text-muted-foreground truncate">{c.title || c.narrative || "No summary recorded"}</span>
+            <span className="text-xs text-muted-foreground truncate">{c.narrative || "No summary recorded"}</span>
           </div>
         );
       },
@@ -175,40 +174,11 @@ export const CasesTable: React.FC<CasesTableProps> = ({
       },
     },
     {
-      accessorKey: "severity",
-      header: "Severity",
-      cell: ({ row }: any) => <RiskChip level={mapSeverityToRisk(row.original.severity || row.original.priority)} />,
-    },
-    {
-      id: "readiness",
-      header: "Readiness",
-      cell: ({ row }: any) => {
-        const pct = Math.min(100, Math.max(0, row.original.evidenceReadiness ?? 45));
-        const color = pct >= 75 ? "bg-verified" : pct >= 40 ? "bg-attention" : "bg-threat";
-        return (
-          <div className="flex flex-col gap-1 w-24">
-            <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
-              <span>Readiness</span>
-              <span className="font-semibold text-foreground">{pct}%</span>
-            </div>
-            <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
-            </div>
-          </div>
-        );
-      },
-    },
-    {
       id: "assignees",
       header: "Assigned",
       cell: ({ row }: any) => {
-        const c = row.original;
-        const subjects: SubjectAvatar[] = c.assignedTo?.map((u: any) => ({
-          id: u.id,
-          name: u.name,
-          initials: u.initials || u.name?.slice(0, 2).toUpperCase() || "IO",
-          imageUrl: u.imageUrl,
-        })) || (c.owner ? [{ id: c.owner.id, name: c.owner.name, initials: c.owner.initials || "IO" }] : [{ id: "ps", name: "Station", initials: "PS" }]);
+        const subjects = assignedSubjects(row.original);
+        if (subjects.length === 0) return <span className="text-xs text-muted-foreground">Unassigned</span>;
         return <AvatarStack subjects={subjects} maxCount={3} />;
       },
     },
@@ -243,12 +213,16 @@ export const CasesTable: React.FC<CasesTableProps> = ({
               <Button variant="outline" size="xs" onClick={() => onBulkStatusUpdate?.(Array.from(selectedIds), "UNDER_INVESTIGATION")}>
                 Investigate
               </Button>
-              <Button variant="outline" size="xs" onClick={() => onBulkClassificationUpdate?.(Array.from(selectedIds), "RESTRICTED")} className="text-threat">
-                <Lock className="w-3 h-3 mr-1" /> Restrict
-              </Button>
-              <Button variant="secondary" size="xs" onClick={() => onBulkExport?.(Array.from(selectedIds))}>
-                <Download className="w-3 h-3 mr-1" /> Export
-              </Button>
+              {onBulkClassificationUpdate && (
+                <Button variant="outline" size="xs" onClick={() => onBulkClassificationUpdate(Array.from(selectedIds), "RESTRICTED")} className="text-threat">
+                  <Lock className="w-3 h-3 mr-1" /> Restrict
+                </Button>
+              )}
+              {onBulkExport && (
+                <Button variant="secondary" size="xs" onClick={() => onBulkExport(Array.from(selectedIds))}>
+                  <Download className="w-3 h-3 mr-1" /> Export
+                </Button>
+              )}
             </div>
           ) : (
             <span className="text-[11px] text-muted-foreground italic">Bulk actions restricted to supervisory role</span>

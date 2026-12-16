@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { AppError } from '@/lib/api/error';
+import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 
 export interface Case {
   id: string;
@@ -35,13 +36,38 @@ export function useCase(id: string) {
   });
 }
 
+export interface NewCase {
+  firNumber: string;
+  firYear: number;
+  policeStationId: string;
+  offenseType: string;
+  narrative: string;
+  occurredAt: string;
+  registeredAt: string;
+  classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED';
+  offenceSectionIds: string[];
+}
+
+/** The server's message plus its field errors, as one readable line. Never an object. */
+function failureText(body: unknown, status: number): string {
+  const { message, details } = (body ?? {}) as { message?: unknown; details?: unknown };
+  const base = typeof message === 'string' && message ? message : `The case was not created (status ${status}).`;
+  if (!details || typeof details !== 'object') return base;
+  const fields = Object.entries(details)
+    .map(([field, errors]) => (Array.isArray(errors) ? `${field}: ${errors.join(', ')}` : ''))
+    .filter(Boolean);
+  return fields.length ? `${base} (${fields.join('; ')})` : base;
+}
+
 export function useCreateCase() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: any) => {
-      const { data, error } = await apiClient.POST('/api/cases', { body });
-      if (error) throw new AppError(error.message || 'Failed to create case', 500);
-      return data?.data;
+    mutationFn: async (body: NewCase): Promise<{ id: string }> => {
+      const { data, error, response } = await apiClient.POST('/api/cases', { body, headers: INLINE_ERRORS });
+      if (error || !data?.data?.id) {
+        throw new AppError(failureText(error, response.status), response.status);
+      }
+      return data.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cases'] });

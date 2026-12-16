@@ -13,34 +13,16 @@ import {
   MoreVertical,
   ExternalLink,
   ChevronRight,
-  FileCheck2,
 } from "lucide-react";
 import { ClassificationBadge } from "@/components/sentinel/core/classification-badge";
-import { RiskChip, RiskLevel } from "@/components/sentinel/core/risk-chip";
-import { AvatarStack, SubjectAvatar } from "@/components/sentinel/core/avatar-stack";
+import { AvatarStack } from "@/components/sentinel/core/avatar-stack";
+import { assignedSubjects, type CaseRecord } from "./cases-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export type BoardStatus = "OPEN" | "UNDER_INVESTIGATION" | "CLOSED" | "ARCHIVED";
 
-export interface CaseBoardItem {
-  id: string;
-  firNumber: string;
-  firYear?: number;
-  title?: string;
-  narrative?: string;
-  offenseType?: string;
-  status: BoardStatus;
-  classification: "ROUTINE" | "SENSITIVE" | "RESTRICTED";
-  severity?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  evidenceReadiness?: number;
-  policeStation?: { id: string; name: string };
-  assignedTo?: Array<{ id: string; name: string; initials: string; imageUrl?: string }>;
-  owner?: { id: string; name: string; initials: string; imageUrl?: string };
-  updatedAt: string;
-  createdAt: string;
-}
+export type CaseBoardItem = CaseRecord;
 
 export interface CasesBoardProps {
   cases: CaseBoardItem[];
@@ -93,19 +75,12 @@ const COLUMNS: ColumnConfig[] = [
   },
 ];
 
-function mapSeverityToRisk(severity?: string): RiskLevel {
-  const s = severity?.toLowerCase();
-  if (s === "critical") return "critical";
-  if (s === "high") return "high";
-  if (s === "medium") return "medium";
-  return "low";
-}
-
 function formatRelative(dateStr?: string): string {
   if (!dateStr) return "—";
   const date = new Date(dateStr);
   const diffHrs = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60));
-  if (diffHrs < 24) return `${Math.max(1, diffHrs)}h ago`;
+  if (diffHrs < 1) return "Just now";
+  if (diffHrs < 24) return `${diffHrs}h ago`;
   const diffDays = Math.floor(diffHrs / 24);
   return `${diffDays}d ago`;
 }
@@ -229,19 +204,8 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
                 </div>
               ) : (
                 columnCases.map((item) => {
-                  const pct = Math.min(100, Math.max(0, item.evidenceReadiness ?? 40));
                   const isRestricted = item.classification === "RESTRICTED";
-
-                  const subjects: SubjectAvatar[] =
-                    item.assignedTo?.map((u) => ({
-                      id: u.id,
-                      name: u.name,
-                      initials: u.initials || "IO",
-                      imageUrl: u.imageUrl,
-                    })) ||
-                    (item.owner
-                      ? [{ id: item.owner.id, name: item.owner.name, initials: item.owner.initials || "IO" }]
-                      : [{ id: "ps", name: "Station Team", initials: "PS" }]);
+                  const subjects = assignedSubjects(item);
 
                   return (
                     <motion.div
@@ -274,34 +238,18 @@ export const CasesBoard: React.FC<CasesBoardProps> = ({
                           </span>
                         )}
                         <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                          {item.title || item.narrative || "No narrative details recorded."}
+                          {item.narrative || "No narrative details recorded."}
                         </p>
                       </div>
 
-                      {/* Evidence Readiness Progress Mini-bar */}
-                      <div className="flex flex-col gap-1 pt-1">
-                        <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
-                          <span>Evidence Readiness</span>
-                          <span className="font-semibold text-foreground">{pct}%</span>
-                        </div>
-                        <div className="h-1 w-full bg-muted rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              pct >= 75 ? "bg-verified" : pct >= 40 ? "bg-attention" : "bg-threat"
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Bottom Footer: Severity + Avatars + Date */}
+                      {/* Bottom Footer: Officers + Date */}
                       <div className="flex items-center justify-between pt-1 border-t border-border/40 text-xs">
                         <div className="flex items-center gap-1.5">
-                          <RiskChip
-                            level={mapSeverityToRisk(item.severity || item.priority)}
-                            className="text-[9px] py-0 px-1"
-                          />
-                          <AvatarStack subjects={subjects} maxCount={2} className="scale-75 origin-left" />
+                          {subjects.length === 0 ? (
+                            <span className="text-[11px] text-muted-foreground">Unassigned</span>
+                          ) : (
+                            <AvatarStack subjects={subjects} maxCount={2} className="scale-75 origin-left" />
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-mono">

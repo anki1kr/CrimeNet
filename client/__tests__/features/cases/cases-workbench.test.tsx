@@ -152,7 +152,8 @@ describe('Cases Workbench Feature', () => {
       expect(screen.getByRole('button', { name: /My Station/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Needs Review/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Stale/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /High Severity/i })).toBeDefined();
+      // Cases carry no severity, so there is no view that claims to filter by it.
+      expect(screen.queryByRole('button', { name: /Severity/i })).toBeNull();
       expect(screen.getByRole('button', { name: /Restricted/i })).toBeDefined();
 
       // Click "Restricted" preset
@@ -174,6 +175,14 @@ describe('Cases Workbench Feature', () => {
       expect(screen.getByText('FIR-2026-001')).toBeDefined();
       expect(screen.getByText('FIR-2026-002')).toBeDefined();
       expect(screen.getByText('FIR-2026-003')).toBeDefined();
+    });
+
+    it('shows no score, severity or officer the case list did not send', () => {
+      render(<CasesBoard cases={mockCases} />);
+      expect(screen.queryByText(/Readiness/i)).toBeNull();
+      expect(screen.queryByText(/\d+%/)).toBeNull();
+      expect(screen.queryByText(/critical|medium|low/i)).toBeNull();
+      expect(screen.getAllByText('Unassigned')).toHaveLength(mockCases.length);
     });
   });
 

@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { useRouter } from 'next/navigation';
 import type { DashboardSummary } from '../api/use-dashboard-summary';
 import { StatCard } from '@/components/sentinel/core/stat-card';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
@@ -18,6 +21,7 @@ export interface InspectorDashboardProps {
 }
 
 export function InspectorDashboard({ data }: InspectorDashboardProps) {
+  const router = useRouter();
   if (data.role !== 'INSPECTOR') return null;
 
   const { 
@@ -38,6 +42,7 @@ export function InspectorDashboard({ data }: InspectorDashboardProps) {
         title="No Active Cases"
         description="You do not have any open investigation cases assigned to you."
         actionLabel="Create New Case"
+        onAction={() => router.push('/cases/new')}
       />
     );
   }

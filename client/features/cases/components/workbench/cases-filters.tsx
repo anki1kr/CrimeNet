@@ -23,7 +23,6 @@ export type SavedViewId =
   | "my_station"
   | "needs_review"
   | "stale"
-  | "high_severity"
   | "restricted";
 
 export interface CaseFilterState {
@@ -51,9 +50,8 @@ const SAVED_VIEWS: Array<{
   { id: "all", label: "All Cases", icon: Bookmark, description: "All visible cases in jurisdiction" },
   { id: "my_cases", label: "My Cases", icon: UserCheck, description: "Cases directly assigned to you" },
   { id: "my_station", label: "My Station", icon: Building2, description: "Cases under your home police station" },
-  { id: "needs_review", label: "Needs Review", icon: AlertTriangle, description: "Pending legal hold, missing evidence, or open triage" },
+  { id: "needs_review", label: "Needs Review", icon: AlertTriangle, description: "Under legal hold, or still open" },
   { id: "stale", label: "Stale (> 30d)", icon: Clock, description: "Inactive cases with no updates for over 30 days" },
-  { id: "high_severity", label: "High Severity", icon: AlertTriangle, description: "Critical or high severity offences" },
   { id: "restricted", label: "Restricted", icon: ShieldAlert, description: "Restricted sensitivity classification" },
 ];
 
@@ -202,7 +200,7 @@ export const CasesFilters: React.FC<CasesFiltersProps> = ({
           <Input
             value={filters.search}
             onChange={handleSearchChange}
-            placeholder="Search by FIR #, section, title, or suspect..."
+            placeholder="Search by FIR number, offence or narrative..."
             className="pl-9 pr-8 h-8.5 text-xs bg-background"
           />
           {filters.search && (
