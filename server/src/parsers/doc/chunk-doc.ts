@@ -16,6 +16,7 @@
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { registerParser } from '../registry.ts';
 import { extractDocText } from './extract-doc.ts';
+import { extractStructuredFields } from './extract-structured-fields.js';
 import type { FileParser, ParsedChunk, ParserOptions } from '../types.ts';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +43,8 @@ const docParser: FileParser = {
     // Extraction — throws AppError for legacy .doc files.
     const { text } = await extractDocText(buffer, opts.mimeType ?? DOCX_MIME);
 
+    const { recognizedFields, unrecognizedFields } = extractStructuredFields(text);
+
     // Chunking
     const splitter = new RecursiveCharacterTextSplitter({ chunkSize, chunkOverlap });
     const texts    = await splitter.splitText(text);
@@ -61,6 +64,8 @@ const docParser: FileParser = {
           fileName:   opts.fileName,
           mimeType:   opts.mimeType ?? DOCX_MIME,
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
+          recognizedFields,
+          unrecognizedFields,
         },
       });
     }

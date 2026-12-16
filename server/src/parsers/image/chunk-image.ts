@@ -54,6 +54,7 @@ const imageParser: FileParser = {
 
     const splitter = new RecursiveCharacterTextSplitter({ chunkSize, chunkOverlap });
     const texts = text ? await splitter.splitText(text) : [];
+    const { recognizedFields, unrecognizedFields } = extractStructuredFields(text);
 
     const chunks: ParsedChunk[] = [];
 
@@ -68,6 +69,8 @@ const imageParser: FileParser = {
           fileName: opts.fileName, mimeType,
           startOffset, endOffset,
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
+          recognizedFields,
+          unrecognizedFields,
         },
       });
     }

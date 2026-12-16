@@ -83,6 +83,8 @@ export async function chunkPages(
           mimeType,
           // Only include sourceId when the caller supplied one.
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
+          // The form fields of the whole document: entity linking reads the accused from them.
+          ...structFields,
         },
       });
     }
