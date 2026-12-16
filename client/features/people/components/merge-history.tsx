@@ -1,17 +1,51 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
+import { useCan } from '@/lib/hooks/use-can';
 import type { MergeRecord } from '../api/types';
+import { useUndoMerge } from '../api/use-people';
+
+/** Undoing moves records between two people, so it takes a second press. */
+function UndoMerge({ mergeId }: { mergeId: string }) {
+  const [asking, setAsking] = useState(false);
+  const undo = useUndoMerge();
+
+  return (
+    <div className="space-y-2">
+      {asking ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-foreground/80">Put both records back as they were?</span>
+          <Button size="sm" disabled={undo.isPending} onClick={() => undo.mutate(mergeId)}>
+            Yes, undo
+          </Button>
+          <Button size="sm" variant="outline" disabled={undo.isPending} onClick={() => setAsking(false)}>
+            Keep merged
+          </Button>
+        </div>
+      ) : (
+        <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+          Undo merge
+        </Button>
+      )}
+      {undo.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {undo.error.message}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function MergeHistory({ merges }: { merges: MergeRecord[] }) {
+  const canUndo = useCan('entityResolution', 'unmerge');
   if (merges.length === 0) {
     return <EmptyState title="No merge history" description="No merge of this record is visible in cases you can read." />;
   }
   return (
     <div className="space-y-3">
-      <p className="text-xs text-foreground/60">Reversing a merge is not available on this screen yet.</p>
       <ul className="space-y-3">
         {merges.map((merge) => (
           <li key={merge.id} className="space-y-2 rounded-xl border border-foreground/15 bg-background p-4 text-sm">
@@ -26,6 +60,7 @@ export function MergeHistory({ merges }: { merges: MergeRecord[] }) {
               {merge.undoneAt ? ` · undone ${merge.undoneAt.slice(0, 10)}` : ''}
             </p>
             <p className="text-xs text-foreground/80">Reason: {merge.reason ?? 'Not recorded'}</p>
+            {canUndo && !merge.undoneAt && <UndoMerge mergeId={merge.id} />}
           </li>
         ))}
       </ul>

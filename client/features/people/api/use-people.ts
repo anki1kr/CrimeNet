@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api/client';
 import { AppError } from '@/lib/api/error';
 import { INLINE_ERRORS } from '@/lib/api/inline-errors';
@@ -50,5 +50,22 @@ export function usePersonProfile(id: string) {
       return unwrap<PersonProfile>(result, (p) => Array.isArray(p.cases) && Boolean(p.assets));
     },
     retry: false,
+  });
+}
+
+/** Puts both records back as they were before the merge. */
+export function useUndoMerge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (mergeId: string) => {
+      const result = (await apiClient.POST('/api/entity-resolution/merges/{id}/undo', {
+        params: { path: { id: mergeId } },
+        headers: INLINE_ERRORS,
+      })) as ApiResult;
+      if (result.error) {
+        throw new AppError(result.error.message ?? 'The merge could not be undone.', result.response?.status ?? 0);
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['people'] }),
   });
 }
