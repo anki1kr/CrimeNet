@@ -53,8 +53,8 @@
 - **Location:** Case Detail -> Evidence Tab (`/cases/case-demo-1`)
 - **Action:**
   1. Open case **FIR-2024-MH-4019** (Bandra Jewelry Mart Armed Robbery).
-  2. In the **Evidence Vault**, show the uploaded `FIR_2024_4019_Bandra_Armed_Robbery.pdf` and `CDR_Bandra_Cell_Tower_Dump.csv`.
-  3. Click to inspect the evidence metadata badge: show **SHA-256**, **SHA-512**, and the **Ledger Transaction ID**.
+  2. In the **Evidence** tab, upload a file of your own. The loaded sample files are short made-up text files that no pipeline has read.
+  3. Open the uploaded file: show **SHA-256**, **SHA-512** and, once the ledger has taken it, its ledger entry.
 - **Judge Narration:**
   > *"Every piece of evidence entering CrimeNet is fingerprinted with dual SHA-256 and SHA-512 hashes and anchored to an immutable ledger before extraction begins. Background pipelines automatically parse multi-lingual narratives and telecom dumps into structured entities."*
 
@@ -112,7 +112,7 @@
 - **Role:** `inspector1@crimenet.demo`
 - **Location:** Global Search / Evidence Vault
 - **Action:**
-  1. Locate sensitive inter-state exhibit `Port_Terminal_Hawala_Ledger.pdf` residing in Case **FIR-2024-MH-2088** (outside the officer's jurisdiction).
+  1. Locate sensitive inter-state exhibit `Port_Terminal_Ledger_sample.txt` residing in Case **FIR-2024-MH-2088** (outside the officer's jurisdiction).
   2. Notice the access restriction overlay. Click **"Request Access"** to open the Need-to-Know cart.
   3. Select **Purpose Code: ACTIVE_INVESTIGATION**, set **Urgency: ROUTINE**, enter justification, and submit.
 - **Judge Narration:**

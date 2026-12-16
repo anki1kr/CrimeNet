@@ -14,8 +14,6 @@ import {
   CaseStatus,
   CaseClassification,
   EvidenceSourceType,
-  ProcessingStatus,
-  EvidenceOrigin,
   PersonStatus,
   PersonRoleInCase,
   PersonSensitivity,
@@ -82,54 +80,34 @@ export function getDemoCases(baseDate: Date) {
   ];
 }
 
+/** Made-up files. The loader stores this text and fingerprints what it stored; nothing is pre-written. */
 export const DEMO_EVIDENCE = [
   {
     id: 'ev-fir-4019',
     caseId: 'case-demo-1',
-    originalFileName: 'FIR_2024_4019_Bandra_Armed_Robbery.pdf',
-    declaredMimeType: 'application/pdf',
-    detectedMimeType: 'application/pdf',
-    sizeBytes: 154200n,
-    sha256Hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    sha512Hash: 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e',
-    processingStatus: ProcessingStatus.COMPLETED,
-    storageKey: 'evidence/case-demo-1/fir_4019.pdf',
-    origin: EvidenceOrigin.UPLOAD,
+    originalFileName: 'FIR_2024_4019_sample.txt',
+    storageKey: 'evidence/case-demo-1/fir_4019.txt',
     sourceType: EvidenceSourceType.FIR,
     uploadedById: 'user-inspector1',
-    ledgerTxId: 'tx-ledger-fir-4019-verified',
+    text: 'FICTIONAL SAMPLE. No real person, account or event.\nFIR 4019/2024: a fictional armed robbery at a jewellery shop.\n',
   },
   {
     id: 'ev-cdr-4019',
     caseId: 'case-demo-1',
-    originalFileName: 'CDR_Bandra_Cell_Tower_Dump.csv',
-    declaredMimeType: 'text/csv',
-    detectedMimeType: 'text/csv',
-    sizeBytes: 98400n,
-    sha256Hash: '4a58403bc69963e6e7371192e21c6086f685d34199c90f5c400bf90fb05f1710',
-    sha512Hash: '5e7f12e873a4b6f811566cb730cb1056586326e2e5033c7f9bc88a56ec39d675c9bb0d8f07297e68fa7075c3db1991cf6f9a0c20be32810a9fbe9f97d396ebaa',
-    processingStatus: ProcessingStatus.COMPLETED,
-    storageKey: 'evidence/case-demo-1/cdr_4019.csv',
-    origin: EvidenceOrigin.UPLOAD,
+    originalFileName: 'CDR_sample.csv.txt',
+    storageKey: 'evidence/case-demo-1/cdr_4019.txt',
     sourceType: EvidenceSourceType.CDR,
     uploadedById: 'user-inspector1',
-    ledgerTxId: 'tx-ledger-cdr-4019-verified',
+    text: 'FICTIONAL SAMPLE. No real person, account or event.\ncaller,callee,seconds\n+919820123456,+919820987654,240\n',
   },
   {
     id: 'ev-hawala-2088',
     caseId: 'case-demo-2',
-    originalFileName: 'Port_Terminal_Hawala_Ledger.pdf',
-    declaredMimeType: 'application/pdf',
-    detectedMimeType: 'application/pdf',
-    sizeBytes: 215000n,
-    sha256Hash: 'a587e914ebdeab59b20b299e52ceba4a263884323c21a1f0a0f58544a8fbca8c',
-    sha512Hash: 'f4534a6ef22e698ab9bb58f8b449b2512140bb8e930f3c05c3c0499709d3b07484d85e78ec6e3305f2fc4313f8c5b05a6393b4a2bf17758368812bb147814400',
-    processingStatus: ProcessingStatus.COMPLETED,
-    storageKey: 'evidence/case-demo-2/hawala_2088.pdf',
-    origin: EvidenceOrigin.UPLOAD,
+    originalFileName: 'Port_Terminal_Ledger_sample.txt',
+    storageKey: 'evidence/case-demo-2/hawala_2088.txt',
     sourceType: EvidenceSourceType.BANK_STATEMENT,
     uploadedById: 'user-supervisor',
-    ledgerTxId: 'tx-ledger-hawala-2088-verified',
+    text: 'FICTIONAL SAMPLE. No real person, account or event.\nfrom,to,amount\nACC9988776655,ACC1122334455,250000\n',
   },
 ];
 
@@ -181,37 +159,41 @@ export function getDemoTransactions(baseDate: Date) {
   ];
 }
 
-export async function cleanDemoEntities(prismaClient: any): Promise<void> {
+/** Returns what could not be removed, so the loader never reports a clean-up that did not happen. */
+export async function cleanDemoEntities(prismaClient: any): Promise<string[]> {
+  const errors: string[] = [];
+  const failed = (err: unknown) => void errors.push(err instanceof Error ? err.message : String(err));
   await prismaClient.accessRequestItem.deleteMany({
     where: { request: { linkedCaseId: { in: ['case-demo-1', 'case-demo-2'] } } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.accessRequest.deleteMany({
     where: { linkedCaseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.entityResolutionCandidate.deleteMany({
     where: { sourcePersonId: 'p-alias-bhai' },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.callRecord.deleteMany({
     where: { caseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.transaction.deleteMany({
     where: { caseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.ownership.deleteMany({
     where: { personId: { in: ['p-rahul', 'p-vikram', 'p-amitabh', 'p-alias-bhai'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.personCase.deleteMany({
     where: { caseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.evidenceFile.deleteMany({
     where: { caseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.caseAssignment.deleteMany({
     where: { caseId: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
   await prismaClient.case.deleteMany({
     where: { id: { in: ['case-demo-1', 'case-demo-2'] } },
-  }).catch(() => {});
+  }).catch(failed);
+  return errors;
 }
 
 export async function syncDemoGraph(baseDate: Date): Promise<void> {

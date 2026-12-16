@@ -11,7 +11,10 @@
  *   bun run scripts/sandbox-demo.ts --seed --reset
  */
 
+import { createHash } from 'node:crypto';
 import prisma from '../src/lib/db.js';
+import { audit } from '../src/audit/audit.service.js';
+import { uploadStream } from '../src/storage/object-store.js';
 import { env } from '../src/env.js';
 import { readEnvVar } from '../src/config/raw-env.js';
 import {
@@ -29,6 +32,8 @@ import {
   ActorType,
   Outcome,
   InviteStatus,
+  ProcessingStatus,
+  EvidenceOrigin,
 } from '../src/generated/prisma/enums.js';
 import {
   DEMO_STATIONS,
@@ -92,7 +97,8 @@ async function runSandboxSeed() {
 
   if (hasResetFlag) {
     console.log('🧹 --reset specified: cleaning previous demo entities...');
-    await cleanDemoEntities(prisma);
+    const errors = await cleanDemoEntities(prisma);
+    if (errors.length > 0) throw new Error(`Clean-up failed: ${errors.join('; ')}`);
     console.log('✨ Cleanup complete.');
   }
 
@@ -169,12 +175,20 @@ async function runSandboxSeed() {
 
   // E. Evidence Files
   console.log('📄 Creating Seeded Evidence Files...');
-  for (const ev of DEMO_EVIDENCE) {
-    await prisma.evidenceFile.upsert({
-      where: { id: ev.id },
-      update: {},
-      create: ev,
-    });
+  for (const { text, ...file } of DEMO_EVIDENCE) {
+    const body = Buffer.from(text, 'utf8');
+    await uploadStream(file.storageKey, body, 'text/plain');
+    const data = {
+      ...file,
+      declaredMimeType: 'text/plain',
+      detectedMimeType: 'text/plain',
+      sizeBytes: BigInt(body.length),
+      sha256Hash: createHash('sha256').update(body).digest('hex'),
+      sha512Hash: createHash('sha512').update(body).digest('hex'),
+      processingStatus: ProcessingStatus.UPLOADED, // stored, but nothing has read it
+      origin: EvidenceOrigin.UPLOAD,
+    };
+    await prisma.evidenceFile.upsert({ where: { id: file.id }, update: data, create: data });
   }
 
   // F. Entities (Persons, Phones, Accounts, Ownerships)
@@ -313,22 +327,16 @@ async function runSandboxSeed() {
     },
   });
 
-  // K. Audit Logs
-  console.log('🛡️ Appending Immutable Audit Logs...');
-  await prisma.auditLog.create({
-    data: {
-      actorType: ActorType.USER,
-      userId: 'user-inspector1',
-      action: AuditAction.EVIDENCE_UPLOAD,
-      outcome: Outcome.SUCCESS,
-      requestId: 'req-audit-seed-01',
-      caseId: 'case-demo-1',
-      resourceType: 'evidence_file',
-      resourceId: 'ev-fir-4019',
-      metadata: { fileName: 'FIR_2024_4019_Bandra_Armed_Robbery.pdf', size: 154200 },
-      prevHash: 'GENESIS',
-      entryHash: 'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592',
-    },
+  // K. Audit log: through the service, so the hash chain stays intact.
+  console.log('🛡️ Recording the load in the audit log...');
+  await audit.record({
+    actorType: ActorType.SYSTEM,
+    action: AuditAction.EVIDENCE_UPLOAD,
+    outcome: Outcome.SUCCESS,
+    caseId: 'case-demo-1',
+    resourceType: 'evidence_file',
+    resourceId: 'ev-fir-4019',
+    metadata: { loadedBy: 'sandbox-demo' },
   });
 
   // L. Neo4j Graph Sync (Best Effort)
@@ -356,4 +364,5 @@ runSandboxSeed()
   })
   .finally(async () => {
     await prisma.$disconnect();
+    process.exit(0); // the graph driver would otherwise keep the script running
   });
