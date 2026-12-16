@@ -3,6 +3,7 @@ import prisma from '../lib/db.js';
 import { auditContextStorage } from '../middleware/audit-context.middleware.js';
 import type { AuditAction, ActorType, Outcome, Prisma } from '../generated/prisma/client.js';
 import { entryHash, GENESIS } from './audit-chain.js';
+import { isReadAction } from './read-actions.js';
 import crypto from 'node:crypto';
 
 export interface AuditEvent {
@@ -60,6 +61,7 @@ async function append(event: AuditEvent): Promise<void> {
         },
       });
     });
+    if (ctx && !isReadAction(event.action)) ctx.writeRecorded = true;
   } catch (err) {
     logger.error(err, '[audit] Failed to write audit log:');
     throw err; // FAILS CLOSED

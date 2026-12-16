@@ -8,6 +8,8 @@ export interface AuditContext {
   userId?: string;
   ipAddress?: string;
   userAgent?: string;
+  /** Set once something that changes state has been written to the audit log for this request. */
+  writeRecorded?: boolean;
 }
 
 export const auditContextStorage = new AsyncLocalStorage<AuditContext>();

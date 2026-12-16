@@ -5,6 +5,7 @@ import { flattenError, ZodError } from 'zod';
 import { AppError } from '../types/app-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { audit } from '../audit/audit.service.js';
+import { isReadAction } from '../audit/read-actions.js';
 
 export function errorHandler(
     error: unknown,
@@ -19,7 +20,7 @@ export function errorHandler(
         const auditEvent = (req as any).auditEvent;
         if (auditEvent) {
             const outcome = (statusCode === 401 || statusCode === 403) ? ('DENIED' as const) : ('ERROR' as const);
-            const isRead = ['READ', 'GRAPH_QUERY', 'NL_QUERY', 'FACE_MATCH_QUERY', 'SEARCH', 'RAG_QUERY', 'FACE_SEARCH', 'CASE_EXPORT', 'EXPORT'].includes(auditEvent.action);
+            const isRead = isReadAction(auditEvent.action);
             
             const eventPayload = {
                 action: auditEvent.action,
