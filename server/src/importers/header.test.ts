@@ -13,3 +13,10 @@ describe('recognising call record columns', () => {
     }
   });
 });
+
+describe('recognising bank statement columns', () => {
+  it('knows the abbreviated amount headings Indian banks print', async () => {
+    const { suggestedMapping } = await matchProfile(['Date', 'Narration', 'Withdrawal Amt.', 'Deposit Amt.', 'Closing Balance']);
+    expect(suggestedMapping).toMatchObject({ withdrawal: 'withdrawalamt', deposit: 'depositamt' });
+  });
+});
