@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, XCircle } from 'lucide-react';
+import { request } from '@/features/review/api/candidate';
+import { ERSideBySide } from '@/features/review/components/er-side-by-side';
+import { unidentified } from '@/features/people/lib/identity';
 import { AppError } from '@/lib/api/error';
 import { INLINE_ERRORS_HEADER } from '@/lib/api/inline-errors';
 import { ErrorState, LoadingState, Note } from '../states';
@@ -13,22 +16,15 @@ interface Candidate {
   id: string;
   caseId: string;
   confidenceScore: number | null;
-  sourcePerson?: { fullName: string | null } | null;
-  candidatePerson?: { fullName: string | null } | null;
+  sourcePersonId?: string | null;
+  candidatePersonId?: string;
+  sourcePerson?: { id?: string; fullName: string | null } | null;
+  candidatePerson?: { id?: string; fullName: string | null } | null;
 }
 
 interface CandidatePage {
   total: number;
   candidates: Candidate[];
-}
-
-async function request(url: string, init?: RequestInit) {
-  const res = await fetch(url, init);
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new AppError(typeof body?.message === 'string' ? body.message : `Request failed (${res.status})`, res.status);
-  }
-  return body;
 }
 
 async function fetchCandidates(): Promise<CandidatePage> {
@@ -41,6 +37,7 @@ async function fetchCandidates(): Promise<CandidatePage> {
 
 export function ReviewTab({ caseId }: { caseId: string }) {
   const queryClient = useQueryClient();
+  const [comparing, setComparing] = useState<string | null>(null);
 
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['entity-resolution', 'candidates', caseId],
@@ -49,14 +46,16 @@ export function ReviewTab({ caseId }: { caseId: string }) {
   });
 
   const decide = useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: 'confirm' | 'reject' }) =>
+    mutationFn: ({ id, decision, reason }: { id: string; decision: 'confirm' | 'reject'; reason: string }) =>
       request(`/api/entity-resolution/candidates/${id}/${decision}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [INLINE_ERRORS_HEADER]: '1' },
-        // The handler reads an optional reason from the body, so a body must be sent.
-        body: '{}',
+        body: JSON.stringify({ reason }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entity-resolution', 'candidates'] }),
+    onSuccess: () => {
+      setComparing(null);
+      return queryClient.invalidateQueries({ queryKey: ['entity-resolution', 'candidates'] });
+    },
   });
 
   // The endpoint returns every case the user can see, so keep this case only.
@@ -77,26 +76,37 @@ export function ReviewTab({ caseId }: { caseId: string }) {
     );
   } else {
     body = candidates.map((candidate) => {
-      const source = candidate.sourcePerson?.fullName || 'unnamed record';
-      const target = candidate.candidatePerson?.fullName || 'unnamed record';
+      const name = (person: Candidate['sourcePerson'], personId: string | null | undefined) =>
+        person?.fullName || unidentified(person?.id ?? personId ?? candidate.id);
+      const source = name(candidate.sourcePerson, candidate.sourcePersonId);
+      const target = name(candidate.candidatePerson, candidate.candidatePersonId);
+      const open = comparing === candidate.id;
       return (
-        <div key={candidate.id} className="flex items-center justify-between gap-4 p-4">
-          <div>
-            <p className="font-medium">
-              {candidate.confidenceScore === null
-                ? 'Match score not recorded'
-                : `Match score: ${(candidate.confidenceScore * 100).toFixed(1)}%`}
-            </p>
-            <p className="text-sm text-muted-foreground">Merge {source} into {target}?</p>
+        <div key={candidate.id} className="space-y-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-medium">
+                {candidate.confidenceScore === null
+                  ? 'Match score not recorded'
+                  : `Match score: ${(candidate.confidenceScore * 100).toFixed(1)}%`}
+              </p>
+              <p className="text-sm text-muted-foreground">Merge {source} into {target}?</p>
+            </div>
+            {!open && (
+              <Button variant="outline" aria-label={`Compare ${source} with ${target}`} onClick={() => setComparing(candidate.id)}>
+                Compare before deciding
+              </Button>
+            )}
           </div>
-          <div className="flex gap-2">
-            <Button size="icon" variant="outline" aria-label={`Confirm merge of ${source} into ${target}`} className="text-green-600 hover:bg-green-50" disabled={decide.isPending} onClick={() => decide.mutate({ id: candidate.id, decision: 'confirm' })}>
-              <CheckCircle className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="outline" aria-label={`Reject merge of ${source} into ${target}`} className="text-red-600 hover:bg-red-50" disabled={decide.isPending} onClick={() => decide.mutate({ id: candidate.id, decision: 'reject' })}>
-              <XCircle className="h-4 w-4" />
-            </Button>
-          </div>
+          {open && (
+            <ERSideBySide
+              candidateId={candidate.id}
+              caseId={caseId}
+              busy={decide.isPending}
+              onDecide={(decision, reason) => decide.mutate({ id: candidate.id, decision, reason })}
+              onClose={() => setComparing(null)}
+            />
+          )}
         </div>
       );
     });
