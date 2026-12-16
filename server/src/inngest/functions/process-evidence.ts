@@ -15,7 +15,8 @@ export const processEvidence = inngest.createFunction(
       limit: 5,
       key: 'event.data.caseId',
     },
-    idempotency: 'event.data.evidenceFileId',
+    // One run per queueing, so that asking for a file to be read again is not dropped.
+    idempotency: 'event.data.evidenceFileId + "-" + event.data.runId',
     triggers: [{ event: types.evidenceReceived }],
     onFailure: async ({ event, error }) => {
       // Mark as failed in DB

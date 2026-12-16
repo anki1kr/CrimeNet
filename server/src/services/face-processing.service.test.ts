@@ -4,6 +4,8 @@ import { processFaceEmbeddings } from './face-processing.service.js';
 
 let dbUpdates: any[] = [];
 let dbCreates: any[] = [];
+let decided = 0;
+let cleared = 0;
 
 let clusteredCaseId: string | null = null;
 let upsertedVectors: any[] = [];
@@ -11,6 +13,8 @@ let upsertedVectors: any[] = [];
 mock.module('../lib/db.js', () => ({
   default: {
     faceEmbedding: {
+      count: async () => decided,
+      deleteMany: async () => void cleared++,
       create: async (args: any) => {
         const row = { id: 'face_123', ...args.data };
         dbCreates.push(row);
@@ -58,6 +62,8 @@ describe('processFaceEmbeddings', () => {
   beforeEach(() => {
     dbUpdates = [];
     dbCreates = [];
+    decided = 0;
+    cleared = 0;
     clusteredCaseId = null;
     upsertedVectors = [];
     mockCandidates = [];
@@ -134,5 +140,16 @@ describe('processFaceEmbeddings', () => {
     expect(file.name).toBe('suspect.png');
     expect(file.type).toBe('image/png');
     expect(await file.text()).toBe('fake-image-bytes');
+  });
+
+  it('leaves a file alone once an officer has decided about a face in it', async () => {
+    decided = 1;
+    await processFaceEmbeddings('ev_1', 'key', 'station_1');
+    expect([dbCreates.length, cleared]).toEqual([0, 0]);
+  });
+
+  it('replaces what an earlier run stored', async () => {
+    await processFaceEmbeddings('ev_1', 'key', 'station_1');
+    expect(cleared).toBe(1);
   });
 });

@@ -270,7 +270,8 @@ export async function ingest({
             storageKey,
             mimeType: detectedMime,
             fileName: fileName,
-            origin
+            origin,
+            runId: randomUUID()
           },
           status: 'PENDING'
         }

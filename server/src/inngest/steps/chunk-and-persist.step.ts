@@ -42,6 +42,19 @@ export async function chunkAndPersistStep(input: {
     sectionPath: chunk.metadata.sectionPath,
   }));
 
+  // Reading a file again must not add its text twice. Unchanged text keeps its ids, which
+  // answers already given point to.
+  const where = { evidenceFileId: input.evidenceFileId };
+  const before = await prisma.caseNarrativeEmbedding.findMany({
+    where,
+    select: { contentHash: true },
+    orderBy: { chunkIndex: 'asc' },
+  });
+  if (before.length === rows.length && before.every((row, i) => row.contentHash === rows[i]!.contentHash)) {
+    return rows.length;
+  }
+  if (before.length > 0) await prisma.caseNarrativeEmbedding.deleteMany({ where });
+
   await batchCreateNarrativeEmbeddings(rows);
   return rows.length;
 }

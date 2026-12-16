@@ -9,6 +9,8 @@ export const evidenceReceived = eventType('evidence.received', {
         mimeType: z.string(),
         fileName: z.string(),
         origin: z.string().optional(),
+        /** Set each time the file is queued. */
+        runId: z.string(),
         // Support older properties optionally if needed, but the new intake passes the above
     }),
 });

@@ -15,6 +15,10 @@ export async function extractEntitiesStep(input: { evidenceFileId: string }) {
   const texts = validChunks.map(c => c.textSnippet);
   const results = await extractEntitiesAndRelations(texts);
 
+  // What an earlier run of this file found is replaced, not added to.
+  await prisma.extractedRelation.deleteMany({ where: { evidenceFileId: input.evidenceFileId } });
+  await prisma.extractedEntity.deleteMany({ where: { evidenceFileId: input.evidenceFileId } });
+
   let processedCount = 0;
 
   for (let i = 0; i < validChunks.length; i++) {

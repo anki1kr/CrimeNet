@@ -20,7 +20,7 @@ import { buildWatermarkText, deriveWatermarkId, renderTile, embedInvisibleWaterm
 import { checkBudget, recordDownload } from '../dlp/download-budget.service.js';
 import { checkTripwire } from '../dlp/tripwire.service.js';
 import { checkNetworkFence } from '../dlp/network-fence.service.js';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { audit } from '../audit/audit.service.js';
 import { checkIntegrity } from '../evidence/evidence-integrity.service.js';
 import { assertStillMayView } from '../evidence/evidence-access.js';
@@ -404,7 +404,8 @@ export async function reprocessEvidence(req: Request, res: Response): Promise<vo
         storageKey: evidence.storageKey,
         mimeType: evidence.detectedMimeType,
         fileName: evidence.originalFileName,
-        origin: evidence.origin
+        origin: evidence.origin,
+        runId: randomUUID()
       }
     }
   });

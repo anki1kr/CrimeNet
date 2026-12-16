@@ -10,9 +10,15 @@ export async function processFaceEmbeddings(
   fileName = 'image.jpg',
   mimeType = 'image/jpeg',
 ) {
+  // An officer's decision about a face in this file stands: the file is not looked at again.
+  const decided = await prisma.faceEmbedding.count({ where: { evidenceFileId, reviewedById: { not: null } } });
+  if (decided > 0) return;
+
   const buffer = await downloadAsBuffer(r2ObjectKey);
   const { engine, modelVersion, dim, faces } = await detectAndEmbed(buffer, fileName, mimeType);
 
+  // Replaces what an earlier, unfinished or repeated run stored.
+  await prisma.faceEmbedding.deleteMany({ where: { evidenceFileId } });
   if (!faces || faces.length === 0) return;
 
   for (const f of faces) {

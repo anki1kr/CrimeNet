@@ -15,6 +15,10 @@ export async function createAndAnchorArtifact(
   const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
   const storageKey = `artifacts/${evidenceFileId}/${kind}_${sha256.substring(0, 8)}`;
 
+  // The key names the content: a file read again that says the same thing is already on record.
+  const existing = await prisma.evidenceArtifact.findUnique({ where: { storageKey } });
+  if (existing) return existing;
+
   await uploadStream(storageKey, buffer, typeof content === 'string' ? 'text/plain' : 'application/octet-stream');
 
   const artifact = await prisma.evidenceArtifact.create({
