@@ -33,20 +33,24 @@ export const moveRecordSchema = z.object({
   droppedAssociations: z.array(row),
   candidatesAsCandidate: ids,
   candidatesAsSource: ids,
+  // Absent from merges recorded before sightings were moved.
+  proximities: ids.default([]),
 });
 
 export type MoveRecord = z.infer<typeof moveRecordSchema>;
 
 /** Every case whose records a merge of this person would move. */
 export async function casesHoldingPerson(tx: Tx, personId: string): Promise<string[]> {
-  const [links, sightings] = await Promise.all([
+  const [links, sightings, placed] = await Promise.all([
     tx.personCase.findMany({ where: { personId }, select: { caseId: true } }),
     tx.coOccurrence.findMany({
       where: { OR: [{ personAId: personId }, { personBId: personId }] },
       select: { caseId: true },
     }),
+    tx.physicalProximity.findMany({ where: { personId }, select: { sourceEvidence: { select: { caseId: true } } } }),
   ]);
-  return [...new Set([...links, ...sightings].map((r) => r.caseId))];
+  const fromEvidence = placed.flatMap((p) => (p.sourceEvidence ? [p.sourceEvidence.caseId] : []));
+  return [...new Set([...[...links, ...sightings].map((r) => r.caseId), ...fromEvidence])];
 }
 
 const idsOf = (rows: Array<{ id: string }>) => rows.map((r) => r.id);
@@ -98,6 +102,7 @@ export async function mergePeople(
     droppedAssociations: [],
     candidatesAsCandidate: [],
     candidatesAsSource: [],
+    proximities: [],
   };
 
   await moveCaseLinks(tx, sourceId, targetId, moved);
@@ -107,6 +112,9 @@ export async function mergePeople(
 
   moved.faces = idsOf(await tx.faceEmbedding.findMany({ where: { personId: sourceId }, select: { id: true } }));
   await tx.faceEmbedding.updateMany({ where: { id: { in: moved.faces } }, data: { personId: targetId } });
+
+  moved.proximities = idsOf(await tx.physicalProximity.findMany({ where: { personId: sourceId }, select: { id: true } }));
+  await tx.physicalProximity.updateMany({ where: { id: { in: moved.proximities } }, data: { personId: targetId } });
 
   moved.ownership = idsOf(await tx.ownership.findMany({ where: { personId: sourceId }, select: { id: true } }));
   await tx.ownership.updateMany({ where: { id: { in: moved.ownership } }, data: { personId: targetId } });
@@ -245,6 +253,7 @@ export async function unmergePeople(tx: Tx, sourceId: string, targetId: string, 
   await tx.personCase.updateMany(stillOnTarget(moved.caseLinks));
   await tx.faceEmbedding.updateMany(stillOnTarget(moved.faces));
   await tx.ownership.updateMany(stillOnTarget(moved.ownership));
+  await tx.physicalProximity.updateMany(stillOnTarget(moved.proximities));
   await tx.personEvidenceMention.updateMany(stillOnTarget(moved.mentions));
 
   for (const dropped of moved.droppedCaseLinks) {

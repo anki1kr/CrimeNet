@@ -40,6 +40,9 @@ function withhold<T extends PersonFields>(person: T | null, hidden: Set<string>)
     nameNormalized: null,
     phoneticKeyLat: null,
     phoneticKeyIndic: null,
+    // Their numbers, accounts, plates and faces identify them as surely as the name does.
+    ...('ownershipClaims' in person ? { ownershipClaims: [] } : {}),
+    ...('faceEmbeddings' in person ? { faceEmbeddings: [] } : {}),
     isRedacted: true,
   };
 }
