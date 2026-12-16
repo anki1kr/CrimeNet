@@ -59,9 +59,9 @@ list are kept outside the repository history.
 - [x] D05 graph page calls `/api/graph/undefined/...` (params not awaited) (seen in the browser)
 - [x] D06 sidebar `/graph` and `/audit` are 404 (sidebar links only existing pages; seen in the browser)
 - [x] D07 People page shows invented people (`2cd8fd8`)
-- [ ] D08 new case shows invented officers, suspects, sections; `[object Object]`, `Invalid Date`
+- [x] D08 new case shows invented officers, suspects, sections; `[object Object]`, `Invalid Date`
 - [x] D09 map routes `incidents`, `jurisdictions` missing (`8a4c28a`, `2eff861`)
-- [ ] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
+- [x] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
 - [x] D11 duplicated graph toolbar panels (seen in the browser)
 - [x] D12 invented AI brief, citations and mock inspector data (`14470b0`, `2cd8fd8`)
 - [x] D13 ledger "verify" shows verified when the request failed (most dangerous) (`63327f6`, `317ccd8`)

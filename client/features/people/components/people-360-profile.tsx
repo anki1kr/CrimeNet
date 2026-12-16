@@ -110,7 +110,7 @@ export function People360Profile({ personId, className = '' }: People360ProfileP
           ))}
         </dl>
         <p className="text-xs text-foreground/50">
-          Photo preview is not available yet. Only records from cases you can read are shown.
+          Only records from cases you can read are shown.
         </p>
       </div>
 
@@ -132,7 +132,7 @@ export function People360Profile({ personId, className = '' }: People360ProfileP
       {activeTab === 'cases' && <CaseList cases={person.cases} />}
       {activeTab === 'assets' && <PersonAssets assets={assets} />}
       {activeTab === 'relationships' && <RelationshipList relationships={person.relationships} />}
-      {activeTab === 'faces' && <FaceGallery faces={person.faces} />}
+      {activeTab === 'faces' && <FaceGallery faces={person.faces} withheld={person.isRedacted} />}
       {activeTab === 'merges' && <MergeHistory merges={person.merges} />}
     </div>
   );

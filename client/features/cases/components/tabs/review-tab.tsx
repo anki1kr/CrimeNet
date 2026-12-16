@@ -114,13 +114,6 @@ export function ReviewTab({ caseId }: { caseId: string }) {
         )}
         <div className="divide-y rounded-lg border bg-card">{body}</div>
       </section>
-
-      <section className="space-y-4" aria-label="Face match candidates">
-        <h2 className="text-xl font-semibold">Face match candidates</h2>
-        <div className="rounded-lg border bg-card p-4">
-          <Note>Face match review is not available on this tab yet.</Note>
-        </div>
-      </section>
     </div>
   );
 }
