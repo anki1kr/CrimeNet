@@ -90,10 +90,10 @@ list are kept outside the repository history.
 
 ## Phase 6: frontend
 
-- [ ] P6.1 `DESIGN.md`, self-critiqued
+- [x] P6.1 `DESIGN.md`, self-critiqued
 - [ ] P6.2 tokens, fonts, shell, states, error pages
-- [ ] P6.3 landing page
-- [ ] P6.4 link chart, money trail, pipeline view, merge review, charts, map
+- [x] P6.3 landing page
+- [ ] P6.4 link chart, money trail, pipeline view, merge review, charts, map (link chart done)
 - [ ] P6.5 all screens; screenshots at 1440/1024/390, light and dark, inspected
 
 ## Phase 7: verification and handoff

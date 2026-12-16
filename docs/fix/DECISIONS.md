@@ -37,3 +37,8 @@
 | D-033 | Emergency access needs the officer's own urgent request for the case to be past its deadline and still unanswered; it is view only | The later need-to-know section narrows the earlier general description |
 | D-034 | The officer-side button for emergency access is left to the frontend redesign; the server route is complete | The screen it belongs on is being rebuilt |
 | D-035 | Downloading asks for the `download` right by name, so view-only assignments and emergency access cannot take a copy | They could, because the check only asked for `read` |
+| D-036 | The link chart is read from the database records, not from the graph store's ids | It needs names, numbers, amounts, times and the source file of every line |
+| D-037 | Above 300 boxes the chart uses the WebGL view; arranging 600 boxes takes about 0.6 s | Past that, one element per box is slow to pan |
+| D-038 | `elkjs` (EPL-2.0) arranges the chart | The mission names it; used unmodified |
+| D-039 | Fonts stay self-hosted through `@fontsource` rather than `next/font/local` | Already self-hosted with no request to a third party |
+| D-040 | The two-step page says the check cannot be run on screen yet | No enrolment or verification screen exists, and a made-up one would be worse |

@@ -100,7 +100,7 @@ export function CaseChart() {
           connectionMode={ConnectionMode.Loose}
           onEdgeClick={(_, edge) => setSelected(edge.id)}
           fitView
-          fitViewOptions={{ padding: 0.12 }}
+          fitViewOptions={{ padding: '8%' }}
           nodesConnectable={false}
           nodesDraggable={false}
           panOnDrag={false}
