@@ -84,7 +84,7 @@ function compare(manifest: ExportManifest, found: Unpacked['hashes']) {
     const index = remaining.findIndex(test);
     return index >= 0 ? remaining.splice(index, 1)[0] : undefined;
   };
-  const listed = manifest.files.map((f) => ({ name: f.originalFileName, path: `evidence/${f.originalFileName}`, sha256: f.sha256Hash.toLowerCase() }));
+  const listed = manifest.files.map((f) => ({ name: f.originalFileName, path: `evidence/${f.packagedAs ?? f.originalFileName}`, sha256: f.sha256Hash.toLowerCase() }));
   const matched = listed.map((f) => take((e) => e.name === f.path && e.sha256 === f.sha256) !== undefined);
   const files = listed.map((f, i): PackageCheck['files'][number] => {
     if (matched[i]) return { name: f.name, status: 'match' };

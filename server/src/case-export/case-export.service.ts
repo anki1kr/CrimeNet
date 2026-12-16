@@ -4,6 +4,8 @@ import * as crypto from 'crypto';
 import { PassThrough } from 'stream';
 import { env } from '../env.js';
 import { buildExportManifest } from './export-manifest.service.js';
+import { sha256Of } from './package-entries.js';
+import { AppError } from '../types/app-error.js';
 import { generatePdfReport } from './export-pdf.service.js';
 import { uploadStream, downloadStream } from '../storage/object-store.js';
 import { anchorOnLedger } from '../ledger/ledger-client.service.js';
@@ -33,6 +35,15 @@ export async function createCaseExport(
       whereClause.id = { in: filters.evidenceIds };
     }
     const files = await prisma.evidenceFile.findMany({ where: whereClause });
+
+    // A signed list naming a file the package does not hold, or holds altered, proves nothing.
+    for (const file of files) {
+      const actual = await downloadStream(file.storageKey).then(sha256Of).catch(() => null);
+      if (actual === null) throw AppError.conflict(409, `Export stopped: ${file.originalFileName} could not be read from storage.`);
+      if (actual !== file.sha256Hash.toLowerCase()) {
+        throw AppError.conflict(409, `Export stopped: ${file.originalFileName} no longer matches the hash recorded when it was uploaded.`);
+      }
+    }
 
     // 3. Fetch Audit Logs
     const auditLogs = await prisma.auditLog.findMany({
@@ -84,27 +95,30 @@ export async function createCaseExport(
     const uploadPromise = uploadStream(zipKey, passThrough, 'application/zip');
     
     archive.pipe(passThrough);
+    archive.on('error', (err) => passThrough.destroy(err));
 
-    // Append manifest and signature
-    archive.append(manifestJson, { name: 'manifest.json' });
-    if (signature) {
-      archive.append(signature, { name: 'manifest.sig' });
-    }
-
-    // Append PDF
-    archive.append(pdfBuffer, { name: 'report.pdf' });
-
-    // Append Files
-    for (const file of files) {
-      try {
-        const fileStream = await downloadStream(file.storageKey);
-        archive.append(fileStream, { name: `evidence/${file.originalFileName}` });
-      } catch (err) {
-        logger.error(err, `[case-export] failed to add file ${file.id}`);
+    try {
+      // Append manifest and signature
+      archive.append(manifestJson, { name: 'manifest.json' });
+      if (signature) {
+        archive.append(signature, { name: 'manifest.sig' });
       }
-    }
 
-    await archive.finalize();
+      // Append PDF
+      archive.append(pdfBuffer, { name: 'report.pdf' });
+
+      // Append Files, in the order the manifest lists them
+      for (const [index, file] of files.entries()) {
+        const fileStream = await downloadStream(file.storageKey);
+        archive.append(fileStream, { name: `evidence/${manifest.files[index]!.packagedAs}` });
+      }
+
+      await archive.finalize();
+    } catch (err) {
+      passThrough.destroy(err as Error);
+      await uploadPromise.catch(() => {});
+      throw err;
+    }
     await uploadPromise;
 
     // 8. Anchor on Ledger (Fire & Forget)

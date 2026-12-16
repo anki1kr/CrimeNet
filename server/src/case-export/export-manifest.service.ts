@@ -1,8 +1,11 @@
 import type { EvidenceFile, AuditLog } from '../generated/prisma/client.js';
+import { packagedNames } from './package-entries.js';
 
 export interface ManifestFileEntry {
   storageKey: string;
   originalFileName: string;
+  /** The name under evidence/ in the package. Absent from packages made before it was recorded. */
+  packagedAs?: string;
   sha256Hash: string;
   sha512Hash: string;
   ledgerTxId: string | null;
@@ -30,9 +33,11 @@ export function buildExportManifest(
   files: EvidenceFile[],
   auditLogs: AuditLog[]
 ): ExportManifest {
-  const fileEntries: ManifestFileEntry[] = files.map((f) => ({
+  const names = packagedNames(files.map((f) => f.originalFileName));
+  const fileEntries: ManifestFileEntry[] = files.map((f, index) => ({
     storageKey: f.storageKey,
     originalFileName: f.originalFileName,
+    packagedAs: names[index],
     sha256Hash: f.sha256Hash,
     sha512Hash: f.sha512Hash,
     ledgerTxId: f.ledgerTxId,
