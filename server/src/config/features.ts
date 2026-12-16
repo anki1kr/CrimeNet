@@ -37,6 +37,8 @@ export function featureState(env: Env, name: FeatureName): FeatureState {
     case 'llm':
       return keyOrLocalEndpoint(env.LLM_BASE_URL, env.LLM_API_KEY);
     case 'embeddings':
+      // Some model providers offer no embeddings; `none` says so instead of failing on each file.
+      if (env.EMBEDDING_MODEL === 'none') return { configured: false, missing: ['EMBEDDING_MODEL'] };
       return keyOrLocalEndpoint(env.EMBEDDING_BASE_URL, env.EMBEDDING_API_KEY ?? env.LLM_API_KEY);
     case 'pinecone':
       return need(env, 'PINECONE_API_KEY', 'PINECONE_INDEX_NAME');

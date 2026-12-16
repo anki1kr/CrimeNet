@@ -54,6 +54,12 @@ describe('boot without third-party keys', () => {
     expect(report.llm.configured).toBeTrue();
   });
 
+  it('embeddings can be switched off for a model provider that has none', () => {
+    const report = featureReport(load({ LLM_API_KEY: 'key', EMBEDDING_MODEL: 'none' }));
+    expect(report.llm.configured).toBeTrue();
+    expect(report.embeddings).toEqual({ configured: false, missing: ['EMBEDDING_MODEL'] });
+  });
+
   it('choosing the pinecone store without its key is reported, not a crash', () => {
     const report = featureReport(load({ VECTOR_STORE: 'pinecone' }));
     expect(report.vectorStore).toEqual({ configured: false, missing: ['PINECONE_API_KEY', 'PINECONE_INDEX_NAME'] });

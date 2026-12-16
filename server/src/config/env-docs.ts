@@ -42,7 +42,7 @@ export const ENV_DOCS: Record<keyof Env, EnvDoc> = {
   LLM_TIMEOUT_MS: optional('Timeout per model call.'),
   EMBEDDING_API_KEY: optional('Only if embeddings use a different provider than LLM_API_KEY.'),
   EMBEDDING_BASE_URL: optional('OpenAI-compatible embeddings endpoint.'),
-  EMBEDDING_MODEL: optional('Embedding model name.'),
+  EMBEDDING_MODEL: optional('Embedding model name, or none if the model provider has no embeddings.'),
   EMBEDDING_DIM: optional('Length of a text embedding.'),
 
   VECTOR_STORE: optional('pgvector (local, default) or pinecone.'),
