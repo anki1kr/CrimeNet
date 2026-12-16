@@ -51,6 +51,6 @@ entityResolutionRouter.post('/candidates/bulk-reject',
 
 entityResolutionRouter.post('/merges/:id/undo',
   withAudit('WRITE', 'entity-resolution'),
-  requirePermission('entityResolution', 'decide'),
+  requirePermission('entityResolution', 'unmerge'),
   asyncHandler(entityResolutionController.undoMerge),
 );
