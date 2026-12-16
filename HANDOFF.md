@@ -58,6 +58,7 @@ A case marked above `ROUTINE` is not sent to an outside provider unless
   a merge, restricted downloads), nothing is re-checked.
 - An open tab keeps its session alive, because background refreshes count as activity.
 - Sign-in, sign-out and failed sign-in are not written to the audit log.
+- The insider risk score counts only refused case reads and decoy hits. It does not compare officers with their peers.
 - A warrant for bulk financial access is not enforced: nothing defines what "bulk" means.
 - An officer assigned to a case can download its routine files without a separate grant, whatever their role.
 - The administrator who asks for a court erasure can also give the administrator's approval. There is no erasure

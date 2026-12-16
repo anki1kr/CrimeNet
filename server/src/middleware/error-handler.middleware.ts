@@ -39,12 +39,9 @@ export function errorHandler(
                 metadata: { error: message, details }
             };
 
-            // Don't wait for it since we're in error handler, but it will be logged.
-            if (isRead) {
-                audit.recordRead(eventPayload).catch(() => {});
-            } else {
-                audit.record(eventPayload).catch(() => {});
-            }
+            // The response does not wait for it; an entry that cannot be written is logged.
+            const written = isRead ? audit.recordRead(eventPayload) : audit.record(eventPayload);
+            written.catch((err) => logger.error(err, '[audit] A refused or failed request could not be recorded'));
         } else if (statusCode === 403) {
             void recordDenial(req, context);
         }

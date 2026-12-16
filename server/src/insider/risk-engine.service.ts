@@ -27,13 +27,11 @@ export class RiskEngineService {
       select: { id: true, role: true, policeStationId: true },
     });
 
-    // Dummy computation for demonstration.
-    // In production, we group users by role+station, compute medians, then compare.
+    // Partial: only refused case reads and decoy hits are scored. No comparison with peers yet.
     for (const user of users) {
       const factors: RiskFactors = {
         unassignedAttempts: await this.countUnassignedAttempts(user.id),
         tripwireHits: await this.countTripwireHits(user.id),
-        offHoursUse: 0, // Placeholder
       };
 
       let score = 0;
