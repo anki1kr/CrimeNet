@@ -9,6 +9,7 @@
 import { env } from '../env.js';
 import { serviceHeaders } from '../utils/service-headers.js';
 import { logger } from '../utils/logger.js';
+import { raiseSystemAlert } from '../insider/system-alert.js';
 
 const LEDGER_URL = env.LEDGER_SERVICE_URL;
 const TIMEOUT_MS = 5000;
@@ -112,6 +113,11 @@ export async function anchorOnLedger(payload: AnchorPayload): Promise<AnchorResp
 
     if (res.status === 409) {
       const data = await res.json() as any;
+      // The ledger already holds a different hash for this thing. Someone has to look.
+      await raiseSystemAlert('LEDGER_TAMPER', 'CRITICAL', `${payload.resourceType}:${payload.resourceId ?? payload.type}`, {
+        anchorType: payload.type,
+        resourceId: payload.resourceId ?? null,
+      }).catch((err) => logger.error(err, '[ledger] The conflicting hash could not be raised as an alert'));
       throw new Error(`TAMPER_DETECTED: ${data.error}`);
     }
 
