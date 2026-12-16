@@ -90,7 +90,10 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
 
               <div className="p-3 bg-card border-t flex flex-col gap-2">
                 <h3 className="font-semibold text-sm truncate" title={item.title}>
-                  {item.title}
+                  {/* The click reaches the card; the button makes the file reachable by keyboard. */}
+                  <button type="button" className="max-w-full truncate text-left hover:underline" aria-label={`Open ${item.title}`}>
+                    {item.title}
+                  </button>
                 </h3>
                 <div className="flex items-center justify-between mt-1">
                   {item.classification ? <ClassificationBadge level={item.classification} /> : <span />}

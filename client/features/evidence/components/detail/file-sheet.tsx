@@ -1,0 +1,65 @@
+'use client';
+
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useEvidenceDetail } from '../../api/file';
+import { Integrity, ReadDetails, Steps } from './file-facts';
+import { PageView } from './page-view';
+
+const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff'];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2 border-t pt-4">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function FileBody({ fileId }: { fileId: string }) {
+  const detail = useEvidenceDetail(fileId);
+  if (detail.isPending) return <p role="status" className="p-4">Loading the file...</p>;
+  if (detail.error) return <p role="alert" className="p-4 text-destructive">{detail.error.message}</p>;
+  const { evidence, entities } = detail.data;
+  const type = evidence.detectedMimeType ?? '';
+
+  return (
+    <div className="space-y-4 overflow-y-auto px-4 pb-6">
+      {VIEWABLE.includes(type) ? (
+        <PageView fileId={fileId} title={evidence.originalFileName} paged={type === 'application/pdf'} />
+      ) : (
+        <p className="text-sm text-muted-foreground">This kind of file has no page view.</p>
+      )}
+      <Section title="Integrity">
+        <p className="text-xs break-all text-muted-foreground">SHA-256 at upload: <span className="font-mono">{evidence.sha256Hash}</span></p>
+        <Integrity fileId={fileId} />
+      </Section>
+      <Section title="Picked out of the file">
+        <ReadDetails entities={entities} />
+      </Section>
+      <Section title="What was done with it">
+        <Steps fileId={fileId} />
+      </Section>
+    </div>
+  );
+}
+
+/** One evidence file: its page, whether it is unchanged, and what was read from it. */
+export function FileSheet({ file, onClose }: { file: { id: string; title: string; uploadedAt: string } | null; onClose: () => void }) {
+  return (
+    <Sheet open={file !== null} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full data-[side=right]:sm:max-w-2xl">
+        {file && (
+          <>
+            <SheetHeader>
+              <SheetTitle className="break-all">{file.title}</SheetTitle>
+              <SheetDescription>Added {when.format(new Date(file.uploadedAt))}</SheetDescription>
+            </SheetHeader>
+            <FileBody key={file.id} fileId={file.id} />
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

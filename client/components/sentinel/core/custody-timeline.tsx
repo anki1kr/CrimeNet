@@ -5,7 +5,7 @@ export interface TimelineEvent {
   id: string;
   timestamp: string;
   action: string;
-  actor: string;
+  actor?: string;
   details?: string;
 }
 
@@ -31,9 +31,11 @@ export const CustodyTimeline: React.FC<CustodyTimelineProps> = ({ events, classN
               <span className="text-sm font-semibold text-foreground">{event.action}</span>
               <span className="text-xs font-mono text-foreground/50">{event.timestamp}</span>
             </div>
-            <div className="text-xs text-foreground/70">
-              By <span className="font-medium text-foreground/90">{event.actor}</span>
-            </div>
+            {event.actor && (
+              <div className="text-xs text-foreground/70">
+                By <span className="font-medium text-foreground/90">{event.actor}</span>
+              </div>
+            )}
             {event.details && (
               <div className="mt-1 text-sm text-foreground/80 bg-foreground/5 p-2 rounded border border-foreground/10">
                 {event.details}

@@ -26,7 +26,6 @@ export const VaultTimeline: React.FC<VaultTimelineProps> = ({
         id: item.id,
         timestamp: dateStr,
         action: action,
-        actor: "System / User", // Placeholder, since EvidenceItem doesn't have an uploader field yet
         details: `Evidence: ${item.title} ${item.classification ? `[${item.classification}] ` : ''}- ${item.sourceType}`,
       };
     });

@@ -4,12 +4,15 @@ import { useState } from 'react';
 import { Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCaseEvidence } from '@/features/evidence/api/evidence';
+import { FileSheet } from '@/features/evidence/components/detail/file-sheet';
+import type { EvidenceItem } from '@/features/evidence/components/vault/vault-grid';
 import { PendingImports } from '@/features/evidence/components/import/pending-imports';
 import { UploadWizard } from '@/features/evidence/components/upload/upload-wizard';
 import { VaultOrchestrator } from '@/features/evidence/components/vault/vault-orchestrator';
 
 export function EvidenceTab({ caseId }: { caseId: string }) {
   const [uploading, setUploading] = useState(false);
+  const [open, setOpen] = useState<EvidenceItem | null>(null);
   const evidence = useCaseEvidence(caseId);
 
   return (
@@ -27,8 +30,9 @@ export function EvidenceTab({ caseId }: { caseId: string }) {
           <Button size="sm" variant="outline" className="ml-3" onClick={() => void evidence.refetch()}>Try again</Button>
         </div>
       ) : (
-        <VaultOrchestrator data={evidence.data?.items ?? []} isLoading={evidence.isLoading} />
+        <VaultOrchestrator data={evidence.data?.items ?? []} isLoading={evidence.isLoading} onOpen={setOpen} />
       )}
+      <FileSheet file={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

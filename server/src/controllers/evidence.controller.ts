@@ -123,7 +123,9 @@ export async function getEvidenceCases(req: Request, res: Response): Promise<voi
   const items = await prisma.evidenceFile.findMany({
     where: { caseId },
     orderBy: { uploadedAt: 'desc' },
-    take: 50
+    take: 50,
+    // Where a file is kept is the server's business.
+    omit: { storageKey: true }
   });
 
   AppResponse.ok(res, 'Evidence retrieved', { items });
@@ -142,14 +144,23 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
 
   const evidence = await prisma.evidenceFile.findUnique({
     where: { id },
-    include: { artifacts: true }
+    include: { artifacts: { omit: { storageKey: true } } },
+    omit: { storageKey: true }
   });
 
   if (!evidence) {
     throw AppError.notFound(404, 'Evidence not found');
   }
 
-  AppResponse.ok(res, 'Evidence retrieved', { evidence });
+  // What was read out of the file, for the officer to check against the page.
+  const entities = await prisma.extractedEntity.findMany({
+    where: { evidenceFileId: id },
+    select: { id: true, label: true, text: true, confidence: true },
+    orderBy: [{ label: 'asc' }, { start: 'asc' }],
+    take: 200
+  });
+
+  AppResponse.ok(res, 'Evidence retrieved', { evidence, entities });
 }
 
 /**

@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button";
 export interface VaultOrchestratorProps {
   data: EvidenceItem[];
   isLoading?: boolean;
+  onOpen?: (item: EvidenceItem) => void;
 }
 
 type ViewMode = "GRID" | "LIST" | "TIMELINE";
 
-export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLoading }) => {
+export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLoading, onOpen }) => {
   const [viewMode, setViewMode] = useState<ViewMode>("GRID");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [filters, setFilters] = useState<FilterChip[]>([]);
@@ -142,6 +143,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
                 data={filteredData} 
                 selectedIds={selectedIds} 
                 onToggleSelect={handleToggleSelect} 
+                onItemClick={onOpen}
               />
             )}
             {viewMode === "LIST" && (
@@ -150,6 +152,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
                 selectedIds={selectedIds} 
                 onToggleSelect={handleToggleSelect} 
                 onSelectAll={handleSelectAll}
+                onItemClick={onOpen}
               />
             )}
             {viewMode === "TIMELINE" && (

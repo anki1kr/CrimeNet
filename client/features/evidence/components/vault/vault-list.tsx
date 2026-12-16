@@ -64,7 +64,7 @@ export const VaultList: React.FC<VaultListProps> = ({
         return (
           <div className="flex items-center gap-3">
             <div className="flex flex-col max-w-[200px] sm:max-w-[300px]">
-              <span className="font-medium truncate">{item.title}</span>
+              <button type="button" className="truncate text-left font-medium hover:underline" aria-label={`Open ${item.title}`}>{item.title}</button>
               <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                 <SourceIcon type={item.sourceType} className="w-3 h-3" />
                 <span>{item.sourceType}</span>
