@@ -4,6 +4,7 @@
  */
 import { AppError } from '../types/app-error.js';
 import { logAuditAction } from '../audit/audit.service.js';
+import { alreadyAudited } from '../audit/denial-marks.js';
 import { requireCaseAccess } from './case-access.service.js';
 import type { SessionUser } from './session-user.js';
 
@@ -21,6 +22,7 @@ export async function authoriseCase(user: SessionUser, caseId: string, action: s
         resourceId: caseId,
         metadata: { attempted: action },
       });
+      alreadyAudited(error);
     }
     throw error;
   }

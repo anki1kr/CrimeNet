@@ -14,6 +14,7 @@ import prisma from '../lib/db.js';
 import { env } from '../env.js';
 import { AppError } from '../types/app-error.js';
 import { logAuditAction } from '../audit/audit.service.js';
+import { alreadyAudited } from '../audit/denial-marks.js';
 
 /** Parse a single CIDR block and check if an IP is in it. IPv4 only. */
 function ipInCidr(ip: string, cidr: string): boolean {
@@ -70,7 +71,7 @@ export async function checkNetworkFence(opts: {
         metadata: { ip: opts.ip, classification: opts.classification },
       });
 
-      throw AppError.forbidden(403, 'Access to RESTRICTED evidence is not permitted from your network location.');
+      throw alreadyAudited(AppError.forbidden(403, 'Access to RESTRICTED evidence is not permitted from your network location.'));
     }
   }
 
@@ -90,7 +91,7 @@ export async function checkNetworkFence(opts: {
         resourceType: 'evidence',
         metadata: { reason: 'unregistered_device', deviceId: opts.deviceId },
       });
-      throw AppError.forbidden(403, 'Device not registered. Register this device before accessing RESTRICTED evidence.');
+      throw alreadyAudited(AppError.forbidden(403, 'Device not registered. Register this device before accessing RESTRICTED evidence.'));
     }
     // Update last seen
     await prisma.registeredDevice.update({

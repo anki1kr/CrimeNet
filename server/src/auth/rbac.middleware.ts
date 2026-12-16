@@ -13,6 +13,7 @@ import { hasPermission, Role } from './policy/index.js';
 import type { Resource, Action } from './policy/types.js';
 import { AppError } from '../types/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { describeDenial } from '../audit/denial-marks.js';
 import { requireCaseAccess } from './case-access.service.js';
 import type { CaseUser } from './case-access.service.js';
 
@@ -50,10 +51,14 @@ export function requirePermission(
     const { userId, role } = extractUser(req);
 
     if (!hasPermission(role, resource, action)) {
-      throw AppError.forbidden(
+      const refusal = AppError.forbidden(
         403,
         `Role "${role}" does not have "${action}" access to "${resource}".`,
       );
+      // Named in the audit entry where it can be told; a failed lookup changes nothing about the answer.
+      const caseId = (await opts.caseResolver?.(req).catch(() => undefined)) ?? undefined;
+      describeDenial(refusal, { resourceType: resource, attempted: action, caseId });
+      throw refusal;
     }
 
     // Case-level access check when a resolver is provided. A record whose case cannot be
@@ -69,7 +74,12 @@ export function requirePermission(
         role,
         policeStationId: sessionUser?.['policeStationId'] as string | undefined,
       };
-      await requireCaseAccess(caseUser, caseId, action);
+      try {
+        await requireCaseAccess(caseUser, caseId, action);
+      } catch (error) {
+        describeDenial(error, { resourceType: resource, attempted: action, caseId });
+        throw error;
+      }
     }
 
     next();

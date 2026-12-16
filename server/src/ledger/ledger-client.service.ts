@@ -219,7 +219,8 @@ export async function revokeWarrantOnLedger(warrantId: string): Promise<void> {
     method: 'POST',
     headers: serviceHeaders(),
   });
-  if (!res.ok) throw new Error(`Ledger revoke-warrant failed: ${res.status}`);
+  // 404: the ledger holds no active grant under this id, which is what a revoke is meant to leave.
+  if (!res.ok && res.status !== 404) throw new Error(`Ledger revoke-warrant failed: ${res.status}`);
 }
 
 export async function getProofFromLedger(entryId: string): Promise<unknown> {

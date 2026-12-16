@@ -22,5 +22,5 @@ export function serve(mounts: Array<[string, Router]>): TestServer {
 }
 
 export function fakeSession(user: { id: string; role: string; policeStationId?: string }) {
-  return { user, session: { id: `session-${user.id}`, updatedAt: new Date() } };
+  return { user, session: { id: `session-${user.id}`, createdAt: new Date(), updatedAt: new Date() } };
 }

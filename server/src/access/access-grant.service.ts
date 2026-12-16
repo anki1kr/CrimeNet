@@ -12,6 +12,7 @@ import prisma from '../lib/db.js';
 import { AppError } from '../types/app-error.js';
 import { env } from '../env.js';
 import { logAuditAction } from '../audit/audit.service.js';
+import { alreadyAudited } from '../audit/denial-marks.js';
 import type { CaseUser } from '../auth/case-access.service.js';
 import { resolveCaseAccess } from '../auth/case-access.service.js';
 
@@ -44,7 +45,10 @@ export async function resolveEvidenceAccess(
   // 2. Check if user has case-level access (assigned case). Downloading is asked for by name, so that
   //    a view-only assignment or emergency access cannot take a copy.
   const caseAccess = await resolveCaseAccess(user, file.caseId, level === 'DOWNLOAD' ? 'download' : 'read');
-  if (caseAccess.allowed) {
+  // Being on the case is not enough to take a copy of SENSITIVE or RESTRICTED evidence: that needs an
+  // approved grant. A case whose class cannot be read is treated the same way.
+  const needsApproval = level === 'DOWNLOAD' && caseAccess.allowed && !(await isRoutine(file.caseId));
+  if (caseAccess.allowed && !needsApproval) {
     await logAuditAction({
       userId: user.id,
       action: level === 'DOWNLOAD' ? 'EVIDENCE_DOWNLOAD' : 'EVIDENCE_VIEW',
@@ -101,12 +105,19 @@ export async function resolveEvidenceAccess(
     action: 'PERMISSION_DENIED',
     resourceType: 'evidence',
     resourceId: evidenceFileId,
-    metadata: { requestedLevel: level, reason: 'no-grant' },
+    caseId: file.caseId,
+    metadata: { requestedLevel: level, reason: needsApproval ? 'approval-required' : 'no-grant' },
   });
 
-  throw AppError.forbidden(403,
-    'You do not have access to this evidence. Submit an access request via POST /api/access-requests.'
-  );
+  throw alreadyAudited(AppError.forbidden(403, needsApproval
+    ? 'Downloading SENSITIVE or RESTRICTED evidence needs an approved download request. Submit one via POST /api/access-requests.'
+    : 'You do not have access to this evidence. Submit an access request via POST /api/access-requests.'
+  ));
+}
+
+async function isRoutine(caseId: string): Promise<boolean> {
+  const found = await prisma.case.findUnique({ where: { id: caseId }, select: { classification: true } });
+  return found?.classification === 'ROUTINE';
 }
 
 /**
@@ -180,7 +191,7 @@ export async function revokeGrant(
       resourceId: grantId,
       metadata: { reason: 'revoke-not-allowed' },
     });
-    throw AppError.forbidden(403, 'Only the grant holder, the originating case owner, its station supervisor or an administrator can revoke this grant.');
+    throw alreadyAudited(AppError.forbidden(403, 'Only the grant holder, the originating case owner, its station supervisor or an administrator can revoke this grant.'));
   }
   if (grant.revokedAt) {
     throw AppError.conflict(409, 'Grant is already revoked');

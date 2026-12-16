@@ -106,6 +106,10 @@ model WarrantAccess {
   expiresAt      DateTime?
   revokedAt      DateTime?
   grantedAt      DateTime        @default(now())
+  // The ledger service's own id for this grant: the only id its revoke route accepts.
+  ledgerGrantId   String?
+  // Unset on a revoked row until the ledger has confirmed the revocation.
+  ledgerRevokedAt DateTime?
 
   @@index([caseId])
   @@index([grantedToId])

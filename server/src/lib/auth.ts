@@ -147,11 +147,11 @@ export const auth = betterAuth({
 
   // ── Sessions ──────────────────────────────────────────────────────────────────
   session: {
+    // The absolute lifetime. Nothing extends it, and requireAuth checks it from the start time too.
     expiresIn: env.SESSION_MAX_HOURS * 60 * 60,
-    updateAge: 5 * 60, // update session in db every 5 min to track idle
-    cookieCache: {
-      maxAge: 5 * 60,
-    }
+    // Left on, a read of the session renews it and rewrites updatedAt, which is the record of the
+    // last activity: requireAuth would then never see an idle session. It keeps updatedAt itself.
+    disableSessionRefresh: true,
   },
 
   advanced: {

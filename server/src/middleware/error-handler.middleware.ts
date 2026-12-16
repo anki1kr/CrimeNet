@@ -6,6 +6,8 @@ import { AppError } from '../types/app-error.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { audit } from '../audit/audit.service.js';
 import { isReadAction } from '../audit/read-actions.js';
+import { recordDenial } from '../audit/denial.js';
+import { denialContext, isAudited } from '../audit/denial-marks.js';
 
 export function errorHandler(
     error: unknown,
@@ -18,7 +20,11 @@ export function errorHandler(
     const sendError = (statusCode: number, message: string, details?: any) => {
         // If we have an audit event pending on the request, log it as DENIED or ERROR
         const auditEvent = (req as any).auditEvent;
-        if (auditEvent) {
+        const context = denialContext(error);
+        // A refusal that has its own entry already is not written again.
+        if (isAudited(error)) {
+            // nothing to add
+        } else if (auditEvent) {
             const outcome = (statusCode === 401 || statusCode === 403) ? ('DENIED' as const) : ('ERROR' as const);
             const isRead = isReadAction(auditEvent.action);
             
@@ -27,7 +33,7 @@ export function errorHandler(
                 actorType: 'USER' as any,
                 outcome,
                 userId: (req as any).session?.user?.id,
-                caseId: auditEvent.caseId,
+                caseId: auditEvent.caseId ?? context?.caseId,
                 resourceType: auditEvent.resourceType,
                 resourceId: auditEvent.resourceId,
                 metadata: { error: message, details }
@@ -39,6 +45,8 @@ export function errorHandler(
             } else {
                 audit.record(eventPayload).catch(() => {});
             }
+        } else if (statusCode === 403) {
+            void recordDenial(req, context);
         }
 
         res.status(statusCode).json({

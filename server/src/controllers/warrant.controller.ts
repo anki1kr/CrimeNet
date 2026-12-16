@@ -5,7 +5,8 @@ import prisma from '../lib/db.js';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { WarrantResource, WarrantStatus } from '../generated/prisma/client.js';
-import { anchorOnLedger, grantWarrantOnLedger, revokeWarrantOnLedger, invalidateWarrantCache } from '../ledger/ledger-client.service.js';
+import { anchorOnLedger, invalidateWarrantCache } from '../ledger/ledger-client.service.js';
+import { grantOnLedger, revokeOnLedger, withdrawGrant } from '../ledger/warrant-ledger.service.js';
 import { logAuditAction } from '../audit/audit.service.js';
 
 const RESTRICTED_RESOURCES: WarrantResource[] = [
@@ -106,8 +107,6 @@ export async function approveWarrant(req: Request, res: Response) {
 
   // For restricted resources, require a second approval
   const isRestricted = RESTRICTED_RESOURCES.includes(warrant.resource);
-  let newStatus: WarrantStatus;
-
   if (isRestricted && !warrant.approvedById) {
     // First approval recorded; still waiting for second
     await prisma.warrantRequest.update({
@@ -116,29 +115,53 @@ export async function approveWarrant(req: Request, res: Response) {
     });
     return AppResponse.accepted(res, 'First approval recorded. A second supervisor must also approve this restricted warrant.');
   }
-
-  if (isRestricted && warrant.approvedById) {
-    // Must be a different supervisor for second approval
-    if (warrant.approvedById === user.id) {
-      throw AppError.forbidden(403, 'The second approver must be a different supervisor');
-    }
-    await prisma.warrantRequest.update({
-      where: { id },
-      data: { approvedBy2Id: user.id, approvedBy2At: new Date(), status: WarrantStatus.APPROVED },
-    });
-  } else {
-    // Non-restricted: single approval
-    await prisma.warrantRequest.update({
-      where: { id },
-      data: { approvedById: user.id, approvedAt: new Date(), status: WarrantStatus.APPROVED },
-    });
+  // Must be a different supervisor for second approval
+  if (isRestricted && warrant.approvedById === user.id) {
+    throw AppError.forbidden(403, 'The second approver must be a different supervisor');
   }
 
-  newStatus = WarrantStatus.APPROVED;
+  // The warrant check reads the ledger, so the grant goes there first: without it nothing is approved.
+  const ledgerGrantId = await grantOnLedger({
+    caseId: warrant.caseId,
+    resource: warrant.resource,
+    grantedToId: warrant.requestedById,
+    grantedById: user.id,
+    legalBasis: warrant.legalBasis,
+    orderReference: warrant.orderReference ?? undefined,
+    expiresAt: warrant.expiresAt ?? undefined,
+  });
 
-  // Anchor the approval on the ledger (fire-and-forget; non-blocking)
+  const approval = isRestricted
+    ? { approvedBy2Id: user.id, approvedBy2At: new Date() }
+    : { approvedById: user.id, approvedAt: new Date() };
+  try {
+    await prisma.$transaction(async (tx) => {
+      const taken = await tx.warrantRequest.updateMany({
+        where: { id, status: WarrantStatus.PENDING },
+        data: { ...approval, status: WarrantStatus.APPROVED },
+      });
+      if (taken.count !== 1) throw AppError.conflict(409, 'This warrant has already been decided');
+      // Create WarrantAccess cache record
+      await tx.warrantAccess.create({
+        data: {
+          caseId: warrant.caseId,
+          resource: warrant.resource,
+          grantedToId: warrant.requestedById,
+          warrantReqId: id,
+          status: WarrantStatus.APPROVED,
+          expiresAt: warrant.expiresAt,
+          ledgerGrantId,
+        },
+      });
+    });
+  } catch (err) {
+    await withdrawGrant(ledgerGrantId);
+    throw err;
+  }
+
+  // Anchor the approval on the ledger chain (non-blocking when the ledger is slow)
   let anchorSeq: number | undefined;
-  const payloadHash = require('crypto').createHash('sha256').update(JSON.stringify({ id, resource: warrant.resource, approvedBy: user.id, approvedAt: new Date().toISOString() })).digest('hex');
+  const payloadHash = createHash('sha256').update(JSON.stringify({ id, resource: warrant.resource, approvedBy: user.id, approvedAt: new Date().toISOString() })).digest('hex');
   const anchorResult = await anchorOnLedger({
     type: 'WARRANT_GRANT',
     resourceType: 'WarrantRequest',
@@ -163,30 +186,6 @@ export async function approveWarrant(req: Request, res: Response) {
     await prisma.warrantRequest.update({ where: { id }, data: { ledgerAnchorId } });
   }
 
-  // Create WarrantAccess cache record
-  await prisma.warrantAccess.create({
-    data: {
-      caseId: warrant.caseId,
-      resource: warrant.resource,
-      grantedToId: warrant.requestedById,
-      warrantReqId: id,
-      status: WarrantStatus.APPROVED,
-      expiresAt: warrant.expiresAt,
-    },
-  });
-
-  // Also grant on ledger service
-  await grantWarrantOnLedger({
-    caseId: warrant.caseId,
-    resource: warrant.resource,
-    grantedToId: warrant.requestedById,
-    grantedById: user.id,
-    legalBasis: warrant.legalBasis,
-    orderReference: warrant.orderReference ?? undefined,
-    expiresAt: warrant.expiresAt ?? undefined,
-    ledgerEntrySeq: anchorSeq,
-  }).catch(() => {}); // Non-blocking
-
   invalidateWarrantCache(warrant.caseId, warrant.resource, warrant.requestedById);
 
   await logAuditAction({
@@ -201,7 +200,7 @@ export async function approveWarrant(req: Request, res: Response) {
     metadata: { resource: warrant.resource, anchoredSeq: anchorSeq },
   });
 
-  AppResponse.ok(res, 'Warrant approved', { warrantId: id, status: newStatus, ledgerAnchorId });
+  AppResponse.ok(res, 'Warrant approved', { warrantId: id, status: WarrantStatus.APPROVED, ledgerAnchorId });
 }
 
 /** POST /api/warrants/:id/reject */
@@ -252,38 +251,27 @@ export async function revokeWarrant(req: Request, res: Response) {
     include: { warrantAccess: true },
   });
   if (!warrant) throw AppError.notFound(404, 'Warrant not found');
-  if (warrant.status !== WarrantStatus.APPROVED) {
+  const access = warrant.warrantAccess;
+  // Revoked here but never confirmed by the ledger: the same call finishes the job.
+  const unfinished = warrant.status === WarrantStatus.REVOKED && !!access && !access.ledgerRevokedAt;
+  if (warrant.status !== WarrantStatus.APPROVED && !unfinished) {
     throw AppError.badRequest(400, 'Only approved warrants can be revoked');
   }
 
-  await prisma.$transaction([
-    prisma.warrantRequest.update({
-      where: { id },
-      data: { status: WarrantStatus.REVOKED, revokedById: user.id, revokedReason: body.data.reason, revokedAt: new Date() },
-    }),
-    ...(warrant.warrantAccess ? [
-      prisma.warrantAccess.update({
-        where: { id: warrant.warrantAccess.id },
-        data: { status: WarrantStatus.REVOKED, revokedAt: new Date() },
+  if (!unfinished) {
+    await prisma.$transaction([
+      prisma.warrantRequest.update({
+        where: { id },
+        data: { status: WarrantStatus.REVOKED, revokedById: user.id, revokedReason: body.data.reason, revokedAt: new Date() },
       }),
-    ] : []),
-  ]);
-
-  // Anchor revocation on ledger (fire-and-forget)
-  const payloadHash = require('crypto').createHash('sha256').update(JSON.stringify({ id, revokedBy: user.id, revokedAt: new Date().toISOString() })).digest('hex');
-  anchorOnLedger({
-    type: 'WARRANT_REVOKE',
-    resourceType: 'WarrantRequest',
-    resourceId: id,
-    version: 2,
-    payloadHash,
-  }).catch(() => {});
-
-  // Revoke on ledger service
-  if (warrant.warrantAccess) {
-    revokeWarrantOnLedger(warrant.warrantAccess.id).catch(() => {});
+      ...(access ? [
+        prisma.warrantAccess.update({
+          where: { id: access.id },
+          data: { status: WarrantStatus.REVOKED, revokedAt: new Date() },
+        }),
+      ] : []),
+    ]);
   }
-
   invalidateWarrantCache(warrant.caseId, warrant.resource, warrant.requestedById);
 
   await logAuditAction({
@@ -295,8 +283,25 @@ export async function revokeWarrant(req: Request, res: Response) {
     resourceType: 'warrant_request',
     resourceId: id,
     caseId: warrant.caseId,
-    metadata: { action: 'revoke', resource: warrant.resource, reason: body.data.reason },
+    metadata: { action: unfinished ? 'revoke-retry' : 'revoke', resource: warrant.resource, reason: body.data.reason },
   });
+
+  if (!unfinished) {
+    // Anchor revocation on ledger (fire-and-forget)
+    const payloadHash = createHash('sha256').update(JSON.stringify({ id, revokedBy: user.id, revokedAt: new Date().toISOString() })).digest('hex');
+    anchorOnLedger({
+      type: 'WARRANT_REVOKE',
+      resourceType: 'WarrantRequest',
+      resourceId: id,
+      version: 2,
+      payloadHash,
+    }).catch(() => {});
+  }
+
+  if (access) {
+    await revokeOnLedger(access);
+    await prisma.warrantAccess.update({ where: { id: access.id }, data: { ledgerRevokedAt: new Date() } });
+  }
 
   AppResponse.ok(res, 'Warrant revoked', { warrantId: id, status: 'REVOKED' });
 }

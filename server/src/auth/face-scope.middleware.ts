@@ -6,6 +6,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { logAuditAction } from '../audit/audit.service.js';
+import { alreadyAudited } from '../audit/denial-marks.js';
 import { AppError } from '../types/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { sessionUser } from './session-user.js';
@@ -24,5 +25,5 @@ export const limitFaceSearchScope = asyncHandler(async (req: Request, _res: Resp
     resourceType: 'face_search',
     metadata: { attempted: 'cross-station' },
   });
-  throw AppError.forbidden(403, 'Only a supervisor can search beyond your own station.');
+  throw alreadyAudited(AppError.forbidden(403, 'Only a supervisor can search beyond your own station.'));
 });

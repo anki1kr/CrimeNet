@@ -7,6 +7,7 @@ import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import { sessionUser } from '../auth/session-user.js';
 import { assertThreadOwner, findStoredThread } from '../auth/thread-guard.js';
+import { recordDenial } from '../audit/denial.js';
 import { MemoryController } from '../controllers/memory.controller.js';
 
 export const memoryRouter = Router();
@@ -25,7 +26,18 @@ const caseFromFact = async (req: Request) => {
 const ownThread = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
   const thread = await findStoredThread(req.params.id as string);
   if (!thread) throw AppError.notFound(404, 'Thread not found');
-  assertThreadOwner([thread], sessionUser(req).id);
+  try {
+    assertThreadOwner([thread], sessionUser(req).id);
+  } catch (error) {
+    // Answered as "not found", but it was a refusal and is recorded as one.
+    await recordDenial(req, {
+      resourceType: 'chat_thread',
+      resourceId: req.params.id as string,
+      caseId: thread.caseId,
+      attempted: req.method === 'DELETE' ? 'erase' : 'read',
+    });
+    throw error;
+  }
   res.locals.caseId = thread.caseId;
   next();
 });
