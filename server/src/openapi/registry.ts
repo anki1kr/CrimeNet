@@ -593,6 +593,17 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'post',
+  path: '/api/exports/verify',
+  request: {
+    body: { content: { 'multipart/form-data': { schema: z.object({ package: z.string().openapi({ format: 'binary' }) }) } } },
+  },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
   method: 'get',
   path: '/api/ledger/verify-entry/{id}',
   request: { params: z.object({ id: z.string() }) },

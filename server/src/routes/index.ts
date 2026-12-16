@@ -35,6 +35,7 @@ import { semanticSearchRouter } from './semantic-search.routes.js';
 import { caseExportRouter } from './case-export.routes.js';
 import { auditRouter } from './audit.routes.js';
 import { ledgerRouter } from './ledger.routes.js';
+import { exportVerifyRouter } from './export-verify.routes.js';
 import { warrantRouter } from './warrant.routes.js';
 import { memoryRouter } from './memory.routes.js';
 import { preferencesRouter } from './preferences.routes.js';
@@ -73,6 +74,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/semantic-search', semanticSearchRouter);
   app.use('/api/audit', auditRouter);
   app.use('/api/ledger', ledgerRouter);
+  app.use('/api/exports', exportVerifyRouter);
   app.use('/api/warrants', warrantRouter);
   app.use('/api/unmask', unmaskRouter);
   app.use('/api/offences', offenceRouter);
