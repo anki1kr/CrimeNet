@@ -9,6 +9,7 @@ import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { StringOutputParser } from '@langchain/core/output_parsers';
 import { getHarnessLlm } from '../lib/llm-harness.js';
 import type { SemanticSearchResult } from '../vector-search/narrative-vector.service.js';
+import { wholeCaseChunkLimit } from './budget.js';
 
 export interface RetrievedChunk extends SemanticSearchResult {
   chunkId: string;
@@ -65,8 +66,7 @@ export function fuseResults(resultsLists: RetrievedChunk[][], k = 60, limit = 40
 
 export async function checkSmallCaseMode(caseId: string): Promise<boolean> {
   const count = await prisma.caseNarrativeEmbedding.count({ where: { caseId } });
-  const limit = env.RAG_LONGCONTEXT_TOKENS ? parseInt(env.RAG_LONGCONTEXT_TOKENS, 10) / 256 : 390;
-  return count < limit;
+  return count <= wholeCaseChunkLimit();
 }
 
 export async function retrieveSmallCase(caseId: string): Promise<RetrievedChunk[]> {
@@ -77,7 +77,8 @@ export async function retrieveSmallCase(caseId: string): Promise<RetrievedChunk[
   return chunks.map(c => ({
     text: c.textSnippet,
     chunkId: c.id,
-    metadata: { chunkId: c.id, evidenceFileId: c.evidenceFileId },
+    // Nothing was ranked: the model reads the whole file, so no passage needs grading.
+    metadata: { chunkId: c.id, evidenceFileId: c.evidenceFileId, wholeCase: true },
     score: 1.0
   }));
 }
@@ -161,9 +162,4 @@ export async function retrieveNarrative(caseId: string, question: string, intent
   }
 
   return fused.slice(0, 8);
-}
-
-export async function executeGraphQuery(_caseId: string, _question: string): Promise<string[]> {
-  // Graph query via P16 tools - returns structured facts from Neo4j
-  return [];
 }

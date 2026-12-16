@@ -2,10 +2,11 @@ import { StateGraph, END, START, Command } from '@langchain/langgraph';
 import { RagGraphAnnotation, type RagGraphState } from './state.js';
 import { AppError } from '../types/app-error.js';
 import { analyzeQuery } from './analyzer.js';
-import { retrieveNarrative, type RetrievedChunk } from './retriever.js';
+import { checkSmallCaseMode, retrieveLookup, retrieveNarrative } from './retriever.js';
 import { evaluateRetrieval, type CragEvaluation } from './crag.js';
 import { synthesizeAnswer } from './synthesizer.js';
 import { checkGroundedness } from './grounding.js';
+import { citedLabels, describeSources } from './sources.js';
 import { PrismaCheckpointer } from '../nl-query/prisma-checkpointer.js';
 import * as legacyNodes from '../nl-query/graph/nodes.js';
 
@@ -26,28 +27,17 @@ export async function analyze(state: RagGraphState) {
 }
 
 export async function retrieveNodes(state: RagGraphState) {
-  let chunks: RetrievedChunk[] = [];
-  const intent = state.intent || 'NARRATIVE';
   const q = state.standaloneQuestion || state.question;
-  
-  if (intent === 'LOOKUP') {
-    const { retrieveLookup } = await import('./retriever.js');
-    chunks = await retrieveLookup(state.caseId, q, state.extractedEntities || []);
-  } else if (intent === 'GRAPH' || intent === 'HYBRID') {
-    // We would execute graph tools here and push to context
-    const { executeGraphQuery } = await import('./retriever.js');
-    const graphFacts = await executeGraphQuery(state.caseId, q);
-    // Combine if hybrid
-    if (intent === 'HYBRID') {
-      chunks = await retrieveNarrative(state.caseId, q, intent);
-    }
-    // We would put graphFacts in state
-    return { ragContext: chunks, graphFacts };
-  } else {
-    chunks = await retrieveNarrative(state.caseId, q, intent);
+  const intent = state.intent || 'NARRATIVE';
+
+  // A long file is first searched for the exact name or number asked about.
+  if (intent === 'LOOKUP' && !(await checkSmallCaseMode(state.caseId))) {
+    const matches = await retrieveLookup(state.caseId, q, state.extractedEntities || []);
+    if (matches.length > 0) return { ragContext: matches, graphFacts: [] };
   }
-  
-  return { ragContext: chunks, graphFacts: [] };
+
+  // Graph facts are not added to answers yet, so a question about links is answered from the text.
+  return { ragContext: await retrieveNarrative(state.caseId, q, intent), graphFacts: [] };
 }
 
 export async function gradeChunks(state: RagGraphState) {
@@ -86,9 +76,10 @@ export async function verify(state: RagGraphState) {
   const chunks = state.ragContextUsed ? state.ragContext : [];
   const grounding = await checkGroundedness(answer, chunks, state.graphFacts || []);
   
-  return { 
+  const offered = (state.results[0]?.citations ?? {}) as Record<string, string>;
+  return {
     groundednessScore: grounding.score,
-    results: [{ answer: grounding.correctedAnswer, citations: state.results[0]?.citations }]
+    results: [{ answer: grounding.correctedAnswer, citations: citedLabels(grounding.correctedAnswer, offered) }]
   };
 }
 
@@ -175,6 +166,7 @@ export async function submitChatQuery(
     proposal: null,
     proposalStatus: null,
     results: [],
+    groundednessScore: null,
   };
 
   await agenticRagApp.invoke(stateUpdate, config);
@@ -204,10 +196,11 @@ export async function submitChatQuery(
   return {
     threadId,
     results: finalState.results,
-    ragContext: finalState.ragContext?.map((r: any) => r.text) || [],
+    sources: await describeSources(caseId, (finalState.results?.[0]?.citations ?? {}) as Record<string, string>),
+    // null when the answer could not be checked against its sources.
+    groundednessScore: finalState.groundednessScore ?? null,
     ragGrade: finalState.ragGrade,
     ragContextUsed: finalState.ragContextUsed,
-    hypotheticalDocument: finalState.hypotheticalDocument,
     mode: 'llm',
   };
 }

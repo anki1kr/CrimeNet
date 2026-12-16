@@ -17,6 +17,8 @@ If a sentence in the answer is NOT supported by the context, add it to 'unsuppor
 Calculate a 'score' from 0.0 to 1.0 representing the proportion of supported claims.
 Provide a 'correctedAnswer' which removes or flags the unsupported sentences. If the answer is already fully supported, 'correctedAnswer' should match the original answer.
 
+Keep the citation labels such as [C1] exactly where they are.
+
 Answer to evaluate:
 {answer}
 
@@ -28,8 +30,8 @@ export async function checkGroundedness(
   answer: string,
   chunks: RetrievedChunk[],
   graphFacts: string[] = []
-): Promise<z.infer<typeof GroundingEvaluationSchema>> {
-  const contextStr = chunks.map(c => `[Chunk ${c.chunkId}]\n${c.text}`).join('\n\n') +
+): Promise<Omit<z.infer<typeof GroundingEvaluationSchema>, 'score'> & { score: number | null }> {
+  const contextStr = chunks.map((c, i) => `[C${i + 1}]\n${c.text}`).join('\n\n') +
                      '\n\n' + graphFacts.map((f, idx) => `[GraphFact ${idx}]\n${f}`).join('\n');
 
   try {
@@ -41,9 +43,9 @@ export async function checkGroundedness(
     });
     return result;
   } catch {
-    // If validation fails, fail open but score 0
+    // The answer is still shown, marked as not checked.
     return {
-      score: 0,
+      score: null,
       unsupportedSentences: [],
       reasoning: 'Groundedness check failed.',
       correctedAnswer: answer

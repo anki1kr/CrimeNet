@@ -33,7 +33,7 @@ async function runEval() {
     const t0 = Date.now();
     let mrr = 0;
     let recallAt10 = 0;
-    let groundedness = 0;
+    let groundedness: number | null = null;
     
     try {
       if (useFakes) {
@@ -86,7 +86,9 @@ async function runEval() {
 
   const avgMrr = results.reduce((acc, r) => acc + r.mrr, 0) / results.length;
   const avgRecall = results.reduce((acc, r) => acc + r.recallAt10, 0) / results.length;
-  const avgGroundedness = results.reduce((acc, r) => acc + r.groundedness, 0) / results.length;
+  // An answer that could not be checked is left out, not counted as unsupported.
+  const checked = results.flatMap(r => (r.groundedness === null ? [] : [r.groundedness]));
+  const avgGroundedness = checked.length ? checked.reduce((acc, g) => acc + g, 0) / checked.length : null;
 
   const report = {
     timestamp: new Date().toISOString(),

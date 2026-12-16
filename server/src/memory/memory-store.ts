@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import type { CaseJournalEntry as JournalEntry, ChatThreadStatus, FactKind, FactSourceType, FactStatus, JournalEntryKind } from '../generated/prisma/client.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
+import { featureState } from '../config/features.js';
 
 export interface MessagePayload {
   role: string;
@@ -45,6 +46,11 @@ export class DefaultMemoryStore implements MemoryStore {
   private async embedText(text: string): Promise<number[]> {
     const vecs = await this.embeddingProvider.embed([text]);
     return vecs[0]!;
+  }
+
+  /** Without an embedding model notes are still kept and read; only search by meaning is off. */
+  private get canSearchByMeaning(): boolean {
+    return featureState(env, 'embeddings').configured;
   }
 
   private generateHash(content: string, prevHash?: string): string {
@@ -123,6 +129,8 @@ export class DefaultMemoryStore implements MemoryStore {
       }
     });
 
+    if (!this.canSearchByMeaning) return fact;
+
     // Vectorise
     const embedding = await this.embedText(payload.content);
     await this.store.upsert(`mem:${caseId}`, [{
@@ -147,6 +155,13 @@ export class DefaultMemoryStore implements MemoryStore {
   }
 
   async searchFacts(caseId: string, query: string, topK: number = 5): Promise<any[]> {
+    if (!this.canSearchByMeaning) {
+      return prisma.caseFact.findMany({
+        where: { caseId, status: 'CONFIRMED', validTo: null },
+        orderBy: { id: 'desc' },
+        take: topK,
+      });
+    }
     const embedding = await this.embedText(query);
     const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,
@@ -172,6 +187,7 @@ export class DefaultMemoryStore implements MemoryStore {
     const entry = await prisma.caseJournalEntry.create({
       data: { caseId, userId, kind, summary, refs }
     });
+    if (!this.canSearchByMeaning) return;
 
     const embedding = await this.embedText(summary);
     await this.store.upsert(`mem:${caseId}`, [{
@@ -187,6 +203,7 @@ export class DefaultMemoryStore implements MemoryStore {
   }
 
   async searchJournal(caseId: string, query: string, topK: number = 5): Promise<any[]> {
+    if (!this.canSearchByMeaning) return this.listJournal(caseId, topK);
     const embedding = await this.embedText(query);
     const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,

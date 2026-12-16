@@ -1,6 +1,8 @@
 import { env } from '../env.js';
 import prisma from '../lib/db.js';
 import { DefaultMemoryStore } from './memory-store.js';
+import { contextTokens, evidenceCharBudget } from '../rag/budget.js';
+import { evidenceBlock } from '../rag/evidence-block.js';
 
 const store = new DefaultMemoryStore();
 
@@ -12,16 +14,16 @@ export interface ContextParams {
   retrievedEvidence: any[];
 }
 
-export async function buildContext(params: ContextParams): Promise<string> {
+/** `included` is how many passages fitted; only those can be cited. */
+export async function buildContext(params: ContextParams): Promise<{ context: string; included: number }> {
   const { caseId, userId, threadId, question, retrievedEvidence } = params;
-  const maxTokens = parseInt(env.RAG_LONGCONTEXT_TOKENS || '100000', 10);
+  const maxTokens = contextTokens();
   
   const budgets = {
     system: Math.floor(maxTokens * 0.10),
     recent: Math.floor(maxTokens * 0.25),
     summary: Math.floor(maxTokens * 0.15),
-    facts: Math.floor(maxTokens * 0.15),
-    evidence: Math.floor(maxTokens * 0.35)
+    facts: Math.floor(maxTokens * 0.15)
   };
 
   let contextString = '';
@@ -58,11 +60,12 @@ export async function buildContext(params: ContextParams): Promise<string> {
 
   // 4. Evidence
   let evidenceContext = '';
+  let included = 0;
   for (const ev of retrievedEvidence) {
-    const block = `<memory kind="EVIDENCE" status="CONFIRMED" source="EVIDENCE">\n${ev.text || ev.content}\n</memory>\n`;
-    if (evidenceContext.length + block.length < budgets.evidence * 4) {
-      evidenceContext += block;
-    }
+    const block = `${evidenceBlock(ev, included)}\n`;
+    if (evidenceContext.length + block.length > evidenceCharBudget()) break;
+    evidenceContext += block;
+    included += 1;
   }
 
   contextString = `
@@ -79,7 +82,7 @@ ${recentContext}
 ${evidenceContext}
 `;
 
-  return contextString;
+  return { context: contextString, included };
 }
 
 export function screenMemoryWrite(content: string): void {

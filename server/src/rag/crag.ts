@@ -60,6 +60,8 @@ export type CragEvaluation = {
 
 export async function evaluateRetrieval(question: string, chunks: RetrievedChunk[]): Promise<CragEvaluation> {
   if (chunks.length === 0) return { grade: 'INCORRECT', chunks: [] };
+  // A whole case file is read as it is: grading it would be one model call for every passage.
+  if (chunks.every(c => c.metadata?.wholeCase)) return { grade: 'CORRECT', chunks };
 
   const tauHigh = 0.75;
   const tauLow = 0.25;
