@@ -20,37 +20,52 @@ export interface WriteResult {
   errors: RowError[];
 }
 
-// Upsert a Phone row and update PhoneDeviceHistory.
-async function upsertPhone(
-  number: string,
-  imei: string | null,
-  imsi: string | null,
-  seenAt: Date,
-  sourceId: string,
-): Promise<string> {
+async function upsertPhone(number: string): Promise<string> {
   const phone = await prisma.phone.upsert({
     where: { number },
     create: { number },
     update: {},
     select: { id: true },
   });
-
-  if (imei) {
-    await prisma.phoneDeviceHistory.upsert({
-      where: { phoneId_imei: { phoneId: phone.id, imei } },
-      create: {
-        phoneId: phone.id,
-        imei,
-        imsi: imsi ?? undefined,
-        firstSeen: seenAt,
-        lastSeen: seenAt,
-        source: sourceId,
-      },
-      update: { lastSeen: seenAt, imsi: imsi ?? undefined },
-    });
-  }
-
   return phone.id;
+}
+
+interface Sighting {
+  number: string;
+  imei: string;
+  imsi: string | null;
+  imsiSeen: Date | null;
+  firstSeen: Date;
+  lastSeen: Date;
+}
+
+// Only the target subscriber's IMEI and IMSI are known. Every row counts: a number can change
+// handsets within one file, and it may first appear as the other party.
+function deviceSightings(rows: NormalisedCdrRow[]): Sighting[] {
+  const found = new Map<string, Sighting>();
+  for (const { aParty, bParty, targetMsisdn, imei, imsi, occurredAtUtc: at } of rows) {
+    if (!imei || (targetMsisdn !== aParty && targetMsisdn !== bParty)) continue;
+    const key = `${targetMsisdn}|${imei}`;
+    const seen = found.get(key) ?? { number: targetMsisdn, imei, imsi: null, imsiSeen: null, firstSeen: at, lastSeen: at };
+    if (at < seen.firstSeen) seen.firstSeen = at;
+    if (at > seen.lastSeen) seen.lastSeen = at;
+    if (imsi && (!seen.imsiSeen || at >= seen.imsiSeen)) Object.assign(seen, { imsi, imsiSeen: at });
+    found.set(key, seen);
+  }
+  return [...found.values()];
+}
+
+async function recordSighting(phoneId: string, seen: Sighting, source: string): Promise<void> {
+  const { imei, firstSeen, lastSeen } = seen;
+  const imsi = seen.imsi ?? undefined;
+  await prisma.phoneDeviceHistory.upsert({
+    where: { phoneId_imei: { phoneId, imei } },
+    create: { phoneId, imei, imsi, firstSeen, lastSeen, source },
+    update: { imsi },
+  });
+  // Files arrive in any order, so an import only ever widens the period.
+  await prisma.phoneDeviceHistory.updateMany({ where: { phoneId, imei, firstSeen: { gt: firstSeen } }, data: { firstSeen } });
+  await prisma.phoneDeviceHistory.updateMany({ where: { phoneId, imei, lastSeen: { lt: lastSeen } }, data: { lastSeen } });
 }
 
 export async function writeCdrBatch(
@@ -61,50 +76,14 @@ export async function writeCdrBatch(
   const result: WriteResult = { inserted: 0, skipped: 0, errors: [] };
   if (rows.length === 0) return result;
 
-  // Pre-upsert all unique phones
+  // Pre-upsert all unique phones; SMS alphanumeric senders ("SENDER:") are stored as-is.
   const phoneMap = new Map<string, string>(); // E.164 -> id
-  const phoneNumbers = new Set<string>();
-  for (const row of rows) {
-    phoneNumbers.add(row.aParty);
-    phoneNumbers.add(row.bParty);
-  }
-  for (const number of phoneNumbers) {
-    if (number.startsWith('SENDER:')) {
-      // SMS alphanumeric senders stored as-is
-      const ph = await prisma.phone.upsert({
-        where: { number },
-        create: { number },
-        update: {},
-        select: { id: true },
-      });
-      phoneMap.set(number, ph.id);
-    }
+  for (const number of new Set(rows.flatMap((row) => [row.aParty, row.bParty]))) {
+    phoneMap.set(number, await upsertPhone(number));
   }
 
-  // Target subscriber phones need IMEI/IMSI history
-  for (const row of rows) {
-    if (!phoneMap.has(row.aParty)) {
-      const isTarget = row.targetMsisdn === row.aParty;
-      const id = await upsertPhone(
-        row.aParty,
-        isTarget ? row.imei : null,
-        isTarget ? row.imsi : null,
-        row.occurredAtUtc,
-        evidenceFileId,
-      );
-      phoneMap.set(row.aParty, id);
-    }
-    if (!phoneMap.has(row.bParty)) {
-      const isTarget = row.targetMsisdn === row.bParty;
-      const id = await upsertPhone(
-        row.bParty,
-        isTarget ? row.imei : null,
-        isTarget ? row.imsi : null,
-        row.occurredAtUtc,
-        evidenceFileId,
-      );
-      phoneMap.set(row.bParty, id);
-    }
+  for (const seen of deviceSightings(rows)) {
+    await recordSighting(phoneMap.get(seen.number)!, seen, evidenceFileId);
   }
 
   // Batch insert call records

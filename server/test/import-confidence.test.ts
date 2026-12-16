@@ -8,7 +8,7 @@ const createMany = async ({ data }: { data: { confidenceScore: number }[] }) => 
 mock.module('../src/lib/db.js', () => ({
   default: {
     phone: { upsert: async () => ({ id: 'phone' }) },
-    phoneDeviceHistory: { upsert: async () => ({}) },
+    phoneDeviceHistory: { upsert: async () => ({}), updateMany: async () => ({ count: 0 }) },
     callRecord: { createMany },
     transaction: { createMany },
     outboxEvent: { create: async () => ({}), createMany: async () => ({}) },
