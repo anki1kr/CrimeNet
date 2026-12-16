@@ -8,7 +8,6 @@ import {
   MapPin,
   Layers,
   Activity,
-  Building,
   Navigation,
   Radio,
   TrendingUp,
@@ -43,7 +42,6 @@ interface LayerManagerProps {
 export const DEFAULT_LAYER_IDS = [
   'h3-risk',
   'incidents',
-  'jurisdiction',
   'heatmap',
   'trails',
   'tower-sectors',
@@ -58,8 +56,6 @@ export function defaultIconForLayer(id: LayerId): React.ReactNode {
       return <Layers className="size-3.5" />;
     case 'incidents':
       return <MapPin className="size-3.5" />;
-    case 'jurisdiction':
-      return <Building className="size-3.5" />;
     case 'heatmap':
       return <Activity className="size-3.5" />;
     case 'trails':

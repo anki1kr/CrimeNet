@@ -30,7 +30,7 @@ import { MAP_TILES_URL, MAP_STYLE_NAME, MAP_INITIAL_VIEW, MAP_ATTRIBUTION } from
 import { registerPMTilesProtocol } from '../lib/pmtiles-protocol';
 import { getMapStyle } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
-import { useMapZones, useMapIncidents, useJurisdictionBoundaries, type LocationTrail } from '../hooks/use-map-data';
+import { useMapZones, useMapIncidents, type LocationTrail } from '../hooks/use-map-data';
 import { useMapLayers } from '../hooks/use-map-layers';
 import { cn } from '@/lib/utils';
 import type { LayerVisibility, LayerOpacity } from '../hooks/use-map-layers';
@@ -85,7 +85,6 @@ const DEFAULT_TIME_RANGE = {
 const DEFAULT_VISIBILITY: LayerVisibility = {
   'h3-risk': true,
   'incidents': true,
-  'jurisdiction': true,
   'heatmap': false,
   'trails': false,
   'tower-sectors': false,
@@ -150,11 +149,9 @@ export function MapView() {
     offenseType: offenseType || undefined,
     jurisdictionId: jurisdictionId || undefined,
   });
-  const jurisdictionQuery = useJurisdictionBoundaries();
 
   const zones = React.useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);
   const incidents = React.useMemo(() => incidentsQuery.data ?? [], [incidentsQuery.data]);
-  const jurisdictionGeoJson = jurisdictionQuery.data ?? null;
 
   // Colour ramp computed from live data
   const colorRamp = useMemo(
@@ -187,7 +184,6 @@ export function MapView() {
     zones,
     incidents,
     trails: NO_TRAILS,
-    jurisdictionGeoJson: jurisdictionGeoJson as GeoJSON.FeatureCollection | null,
     colorRamp,
     visibility,
     opacity,
@@ -317,21 +313,6 @@ export function MapView() {
     }
   }, []);
 
-  const handleFitToJurisdiction = useCallback(() => {
-    if (!mapRef.current || !jurisdictionGeoJson) return;
-    const bounds = new maplibregl.LngLatBounds();
-    (jurisdictionGeoJson as GeoJSON.FeatureCollection).features.forEach((f) => {
-      if (f.geometry.type === 'Polygon') {
-        (f.geometry.coordinates as number[][][]).forEach((ring) =>
-          ring.forEach(([lng, lat]) => bounds.extend([lng, lat])),
-        );
-      }
-    });
-    if (!bounds.isEmpty()) {
-      mapRef.current.fitBounds(bounds, { padding: 40, duration: 800 });
-    }
-  }, [jurisdictionGeoJson]);
-
   // ── WebGL fallback ─────────────────────────────────────────────────────
 
   if (!webGLAvailable) {
@@ -360,7 +341,6 @@ export function MapView() {
             layers={[
               { id: 'h3-risk', label: 'H3 Risk Cells', visible: visibility['h3-risk'], opacity: opacity['h3-risk'], icon: null },
               { id: 'incidents', label: 'Incidents', visible: visibility['incidents'], opacity: opacity['incidents'], icon: null },
-              { id: 'jurisdiction', label: 'Jurisdiction', visible: visibility['jurisdiction'], opacity: 1, icon: null },
               { id: 'heatmap', label: 'Density Heatmap', visible: visibility['heatmap'], opacity: opacity['heatmap'], icon: null },
               { id: 'tower-sectors', label: 'Tower Sectors', visible: visibility['tower-sectors'], opacity: 1, icon: null },
               { id: 'hotspots', label: 'Hotspots', visible: visibility['hotspots'], opacity: 1, icon: null },
@@ -392,7 +372,6 @@ export function MapView() {
           onDrawModeChange={setDrawMode}
           onMeasureToggle={() => setIsMeasuring((p) => !p)}
           isMeasuring={isMeasuring}
-          onFitToJurisdiction={handleFitToJurisdiction}
           onExportSnapshot={handleExportSnapshot}
           isExporting={isExporting}
           coordinate={coordinate}

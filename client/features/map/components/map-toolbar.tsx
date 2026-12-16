@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import {
-  Pentagon, Circle, Ruler, Maximize2, Download,
+  Pentagon, Circle, Ruler, Download,
   Mountain, Sun, Moon, Monitor, Loader2,
 } from 'lucide-react';
 
@@ -13,7 +13,6 @@ export interface MapToolbarProps {
   onDrawModeChange: (mode: DrawMode) => void;
   onMeasureToggle: () => void;
   isMeasuring: boolean;
-  onFitToJurisdiction: () => void;
   onExportSnapshot: () => void;
   isExporting: boolean;
   coordinate?: [number, number]; // [lng, lat]
@@ -57,7 +56,7 @@ function ThemeIcon({ theme }: { theme: 'dark' | 'light' | 'grayscale' }) {
 
 export function MapToolbar({
   drawMode, onDrawModeChange, onMeasureToggle, isMeasuring,
-  onFitToJurisdiction, onExportSnapshot, isExporting,
+  onExportSnapshot, isExporting,
   coordinate,
   theme, onThemeChange, on3DToggle, is3D,
 }: MapToolbarProps) {
@@ -87,11 +86,6 @@ export function MapToolbar({
           icon={<Ruler className="size-4" />}
           active={isMeasuring}
           onClick={onMeasureToggle}
-        />
-        <ToolButton
-          label="Fit to jurisdiction"
-          icon={<Maximize2 className="size-4" />}
-          onClick={onFitToJurisdiction}
         />
         <div className="mx-1 h-px bg-border" />
         <ToolButton

@@ -95,20 +95,3 @@ export function useMapIncidents(
     staleTime: 60_000,
   });
 }
-
-export function useJurisdictionBoundaries() {
-  return useQuery({
-    queryKey: ['map-jurisdictions'],
-    queryFn: async () => {
-      const res = await apiClient.GET('/api/map/jurisdictions' as never);
-      if (res.error) {
-        if (res.error.status === 404 || (res.response && res.response.status === 404)) {
-          return { type: 'FeatureCollection', features: [] };
-        }
-        throw res.error;
-      }
-      return res.data?.data ?? res.data ?? { type: 'FeatureCollection', features: [] };
-    },
-    staleTime: Infinity,
-  });
-}

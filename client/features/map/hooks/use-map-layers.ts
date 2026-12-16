@@ -5,7 +5,7 @@
 
 import { useMemo } from 'react';
 import { H3HexagonLayer } from '@deck.gl/geo-layers';
-import { ScatterplotLayer, GeoJsonLayer } from '@deck.gl/layers';
+import { ScatterplotLayer } from '@deck.gl/layers';
 import { HeatmapLayer } from '@deck.gl/aggregation-layers';
 import { TripsLayer } from '@deck.gl/geo-layers';
 import type { CrimeZoneScore, MapIncident, LocationTrail } from './use-map-data';
@@ -14,7 +14,6 @@ import type { ColorRamp } from '../lib/color-ramp';
 export interface LayerVisibility {
   'h3-risk': boolean;
   'incidents': boolean;
-  'jurisdiction': boolean;
   'heatmap': boolean;
   'trails': boolean;
   'tower-sectors': boolean;
@@ -32,7 +31,6 @@ interface UseMapLayersParams {
   zones: CrimeZoneScore[];
   incidents: MapIncident[];
   trails: LocationTrail[];
-  jurisdictionGeoJson: GeoJSON.FeatureCollection | null;
   colorRamp: ColorRamp;
   visibility: LayerVisibility;
   opacity: LayerOpacity;
@@ -47,7 +45,6 @@ export function useMapLayers({
   zones,
   incidents,
   trails,
-  jurisdictionGeoJson,
   colorRamp,
   visibility,
   opacity,
@@ -135,23 +132,6 @@ export function useMapLayers({
       );
     }
 
-    // Jurisdiction Boundary Layer
-    if (visibility['jurisdiction'] && jurisdictionGeoJson) {
-      layers.push(
-        new GeoJsonLayer({
-          id: 'jurisdiction',
-          data: jurisdictionGeoJson,
-          pickable: false,
-          stroked: true,
-          filled: false,
-          lineWidthMinPixels: 2,
-          getLineColor: [99, 179, 237, 200], // cyan-ish boundary
-          getDashArray: [8, 4],
-          dashJustified: true,
-        }),
-      );
-    }
-
     // Movement Trails (TripsLayer) — P21 locationTrail
     if (visibility['trails'] && trails.length > 0) {
       const tripsData = trails.map((trail) => ({
@@ -182,7 +162,6 @@ export function useMapLayers({
     zones,
     incidents,
     trails,
-    jurisdictionGeoJson,
     colorRamp,
     visibility,
     opacity,

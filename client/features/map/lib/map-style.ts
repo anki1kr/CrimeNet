@@ -11,11 +11,9 @@
  *
  * OPERATORS MUST:
  * 1. Verify boundary compliance with Indian law (IT Act 2000, Maps and Surveys Act, 1961).
- * 2. Obtain and overlay SOI/DGPS-approved boundary shapefiles as the `india-boundary-override` layer.
+ * 2. Supply SOI-approved boundaries in the basemap before official use. There is no
+ *    boundary overlay: the database holds no boundary geometry.
  * 3. Do NOT ship the OSM boundary layer as the authoritative depiction in official contexts.
- *
- * The `india-boundary-override` layer below is a placeholder for admin-supplied GeoJSON
- * loaded via /api/map/jurisdictions (sourced from your GIS team).
  */
 
 import type { StyleSpecification } from 'maplibre-gl';
@@ -148,18 +146,6 @@ export function getMapStyle(
         'source-layer': 'boundary',
         filter: ['==', 'admin_level', 4],
         paint: { 'line-color': p.boundary, 'line-width': 1, 'line-dasharray': [3, 2] },
-      },
-      // Placeholder for SOI-approved India boundary overlay.
-      // Populated by admin-supplied GeoJSON via /api/map/jurisdictions.
-      // This layer is intentionally empty by default.
-      {
-        id: 'india-boundary-override',
-        type: 'line',
-        source: 'basemap',
-        'source-layer': 'boundary',
-        filter: ['==', 'admin_level', 2],
-        paint: { 'line-color': p.boundary, 'line-width': 0.5 },
-        layout: { visibility: 'none' }, // hidden until SOI data loaded
       },
       {
         id: 'label-place',
