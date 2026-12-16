@@ -34,7 +34,9 @@ describe('watch list export', () => {
       for (const body of [{ accountIds: ['a'], caseId: 'case-with-warrant' }, { accountIds: ['a'] }]) {
         const res = await fetch(`http://127.0.0.1:${port}/api/cases/case-exported/money/watch-list`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // A new connection each time: on Linux, Bun sometimes resets a reused one before the
+          // request reaches the route, which failed this test about one run in five.
+          headers: { 'Content-Type': 'application/json', Connection: 'close' },
           body: JSON.stringify(body),
         });
         expect(res.status).toBe(200);
