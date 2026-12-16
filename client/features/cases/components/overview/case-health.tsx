@@ -44,10 +44,6 @@ export function CaseHealth({ evidence, pendingReviews }: CaseHealthProps) {
           <p className="text-xs text-foreground">{pendingReviews} pending</p>
         )}
       </div>
-
-      <div className="border-t border-border/40 pt-3">
-        <Note>Task tracking and processing service health are not available on this screen yet.</Note>
-      </div>
     </Panel>
   );
 }
