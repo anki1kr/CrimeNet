@@ -22,6 +22,9 @@ export const envSchema = z.object({
   SESSION_MAX_HOURS: z.coerce.number().default(12),
   SESSION_IDLE_MINUTES: z.coerce.number().default(30),
 
+  /** Sample sign-in accounts for local use. The server refuses to start with this in production. */
+  AUTH_DEV_LOGIN: stringbool().default(false),
+
   // ── Admin & Bootstrap ─────────────────────────────────────────────────────────
   BOOTSTRAP_ADMIN_EMAIL: z.string().email().optional(),
   INVITE_TTL_HOURS: z.coerce.number().default(72),
@@ -37,8 +40,8 @@ export const envSchema = z.object({
   OIDC_SCOPES: z.string().optional(),
 
   // ── Google OAuth ─────────────────────────────────────────────────────────────
-  GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID is required'),
-  GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET is required'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   /**
    * Restrict sign-in to this Google Workspace domain (the `hd` OAuth param).
    * Set to your agency domain in production (e.g. "police.gov.in").
@@ -46,17 +49,19 @@ export const envSchema = z.object({
    * only if the account belongs to a Workspace; personal accounts are rejected
    * unless you set hd=* (not recommended for production).
    */
-  ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().min(1, 'ALLOWED_GOOGLE_WORKSPACE_DOMAIN is required'),
+  ALLOWED_GOOGLE_WORKSPACE_DOMAIN: z.string().optional(),
   ALLOWED_EMAIL_DOMAINS: z.string().optional(),
 
   // ── Pinecone ───────────────────────────────────────────────────────────────
-  PINECONE_API_KEY: z.string().min(1, 'PINECONE_API_KEY is required'),
-  PINECONE_INDEX_NAME: z.string().min(1, 'PINECONE_INDEX_NAME is required'),
-  PINECONE_FACE_INDEX_NAME: z.string().min(1, 'PINECONE_FACE_INDEX_NAME is required').default('crimenet-face-index'),
+  PINECONE_API_KEY: z.string().optional(),
+  PINECONE_INDEX_NAME: z.string().optional(),
+  PINECONE_FACE_INDEX_NAME: z.string().default('crimenet-face-index'),
   
 
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
-  EMBEDDING_DIM: z.coerce.number().default(1536),
+  EMBEDDING_DIM: z.coerce.number().int().min(1).default(1536),
+  /** Length of a face embedding; must match FACE_MATCH_ENGINE. */
+  FACE_EMBEDDING_DIM: z.coerce.number().int().min(1).default(128),
   EMBEDDING_BASE_URL: z.string().optional(),
   FACE_MATCH_ENGINE: z.string().default('opencv_sface'),
     FACE_MODEL_LICENSE_ACK: stringbool().default(false),
@@ -76,7 +81,8 @@ export const envSchema = z.object({
   INTERNAL_SERVICE_KEY: z.string().min(1, 'INTERNAL_SERVICE_KEY is required'),
 
   // ── OpenAI ───────────────────────────────────────────────────────────────────
-  LLM_API_KEY: z.string().min(1, 'LLM_API_KEY is required'),
+  LLM_API_KEY: z.string().optional(),
+  EMBEDDING_API_KEY: z.string().optional(),
   LLM_BASE_URL: z.string().optional(),
   LLM_MODEL_FAST: z.string().default('gpt-4o-mini'),
   LLM_MODEL_STRONG: z.string().default('gpt-4o'),
@@ -86,7 +92,7 @@ export const envSchema = z.object({
   // Comma-separated extra hostnames permitted in restricted/airgapped mode (e.g. local vLLM host)
   EGRESS_ALLOWLIST: z.string().optional(),
   EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: z.string().default('ROUTINE'),
-  VECTOR_STORE: z.literal('pinecone').default('pinecone'),
+  VECTOR_STORE: z.enum(['pgvector', 'pinecone']).default('pgvector'),
   RERANKER_PROVIDER: z.enum(['pinecone', 'http', 'none']).default('none'),
   RERANKER_BASE_URL: z.string().optional(),
 
@@ -215,6 +221,9 @@ export const envSchema = z.object({
   DORMANT_DAYS_THRESHOLD: z.coerce.number().int().min(1).default(90),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
+    if (data.AUTH_DEV_LOGIN) {
+      ctx.addIssue({ code: 'custom', message: 'AUTH_DEV_LOGIN cannot be on in production', path: ['AUTH_DEV_LOGIN'] });
+    }
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {
       ctx.addIssue({
         code: 'custom',

@@ -2,6 +2,7 @@ import { logger } from '../utils/logger.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { getRerankerProvider } from '../providers/reranker.provider.js';
+import { hybridSearchEnabled, toHybridQuery } from '../providers/sparse.provider.js';
 import { env } from '../env.js';
 import prisma from '../lib/db.js';
 
@@ -24,36 +25,12 @@ export async function searchCaseNarrative(
 
   // 1. Embed query
   const [denseVector] = await embeddingProvider.embed([queries.retrievalQuery]);
-
-  let sparseVector = undefined;
-  if (env.RAG_HYBRID_SEARCH_ENABLED && env.VECTOR_STORE === 'pinecone') {
-    // Sparse embeddings only supported with Pinecone hybrid index
-    const { Pinecone } = await import('@pinecone-database/pinecone');
-    const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
-    const sparseResult = await pc.inference.embed({
-      model: 'pinecone-sparse-english-v0',
-      inputs: [queries.retrievalQuery],
-      parameters: { inputType: 'query', truncate: 'END' }
-    });
-    
-    const sparseData = sparseResult.data[0]!;
-    if (sparseData.vectorType !== 'sparse') throw new Error('Unexpected sparse vector shape');
-    
-    const alpha = env.RAG_HYBRID_ALPHA;
-    const scaledDense = denseVector!.map(v => v * alpha);
-    sparseVector = {
-      indices: sparseData.sparseIndices,
-      values: sparseData.sparseValues.map(v => v * (1 - alpha))
-    };
-    denseVector!.splice(0, denseVector!.length, ...scaledDense);
-  }
+  const search = hybridSearchEnabled()
+    ? await toHybridQuery(queries.retrievalQuery, denseVector!)
+    : { vector: denseVector! };
 
   // 2. Query vector store
-  let rawResults = await store.query(namespace, {
-    vector: denseVector!,
-    sparse: sparseVector,
-    topK: fetchCount
-  });
+  const rawResults = await store.query(namespace, { ...search, topK: fetchCount });
 
   if (rawResults.length === 0) return [];
 
@@ -87,7 +64,7 @@ export async function searchCaseNarrative(
       for (const ranked of rankedResults) {
         const original = results[ranked.index];
         if (original) {
-          rerankedResults.push({ doc: original.doc, score: ranked.score });
+          rerankedResults.push({ doc: original.doc, score: ranked.score ?? original.score });
         }
       }
       results = rerankedResults;

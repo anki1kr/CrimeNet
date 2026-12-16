@@ -2,6 +2,8 @@ import { env } from '../env.js';
 import prisma from '../lib/db.js';
 import { getRerankerProvider } from '../providers/reranker.provider.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
+import { hybridSearchEnabled, toHybridQuery } from '../providers/sparse.provider.js';
+import { featureState } from '../config/features.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { StringOutputParser } from '@langchain/core/output_parsers';
@@ -26,8 +28,8 @@ export async function generateRetrievalVariants(question: string, useHyde: boole
   const variants = [question];
   if (!useHyde) return variants;
 
-  const llm = getHarnessLlm();
-  if (llm) {
+  if (featureState(env, 'llm').configured) {
+    const llm = getHarnessLlm();
     try {
       const [hydeRes, mqRes] = await Promise.all([
         HYDE_PROMPT.pipe(llm).pipe(new StringOutputParser()).invoke({ question }),
@@ -110,27 +112,9 @@ export async function retrieveNarrative(caseId: string, question: string, intent
 
   const fetchVariant = async (v: string): Promise<RetrievedChunk[]> => {
     const [dense] = await embeddingProvider.embed([v]);
-    let sparse = undefined;
+    const search = hybridSearchEnabled() ? await toHybridQuery(v, dense!) : { vector: dense! };
 
-    // Sparse embeddings only supported with Pinecone hybrid index
-    if (env.RAG_HYBRID_SEARCH_ENABLED && env.VECTOR_STORE === 'pinecone') {
-      const { Pinecone } = await import('@pinecone-database/pinecone');
-      const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
-      const sparseResult = await pc.inference.embed({
-        model: 'pinecone-sparse-english-v0',
-        inputs: [v],
-        parameters: { inputType: 'query', truncate: 'END' }
-      });
-      const sparseData = sparseResult.data[0] as any;
-      const alpha = env.RAG_HYBRID_ALPHA;
-      sparse = {
-        indices: sparseData.sparseIndices,
-        values: sparseData.sparseValues.map((val: number) => val * (1 - alpha))
-      };
-      dense!.splice(0, dense!.length, ...dense!.map(val => val * alpha));
-    }
-
-    const res = await store.query(namespace, { vector: dense!, sparse, topK: 40 });
+    const res = await store.query(namespace, { ...search, topK: 40 });
     return res.map(r => ({
       text: '',
       chunkId: r.metadata?.chunkId as string,
@@ -167,7 +151,7 @@ export async function retrieveNarrative(caseId: string, question: string, intent
       const reranked: RetrievedChunk[] = [];
       for (const ranked of rankedResults) {
         if (fused[ranked.index]) {
-          reranked.push({ ...fused[ranked.index]!, score: ranked.score });
+          reranked.push({ ...fused[ranked.index]!, score: ranked.score ?? fused[ranked.index]!.score });
         }
       }
       fused = reranked;

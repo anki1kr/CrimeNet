@@ -1,18 +1,27 @@
-FROM oven/bun:1.3.14 AS builder
+# Targets: `tools` (migrations and one-off scripts), `runtime` (default).
+FROM oven/bun:1.3.14 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --ignore-scripts
+
+FROM deps AS tools
 COPY . .
 RUN bun run db:generate
-RUN bun build ./src/index.ts --target=bun --outfile=dist/index.js
 
-FROM oven/bun:1.3.14-distroless AS runner
+FROM oven/bun:1.3.14 AS prod-deps
 WORKDIR /app
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/src/generated ./src/generated
-COPY --from=builder /app/prisma ./prisma
-USER 1001:1001
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile --ignore-scripts --production
+
+FROM oven/bun:1.3.14-distroless AS runtime
+WORKDIR /app
 ENV NODE_ENV=production
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["bun", "run", "dist/index.js", "--healthcheck"]
-CMD ["bun", "run", "dist/index.js"]
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=tools /app/package.json /app/tsconfig.json ./
+COPY --from=tools /app/src ./src
+COPY --from=tools /app/data ./data
+USER 1001:1001
+EXPOSE 4000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=12 \
+  CMD ["/usr/local/bin/bun", "-e", "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+CMD ["src/app.ts"]

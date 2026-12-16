@@ -14,6 +14,7 @@ import type { BasePromptTemplate } from '@langchain/core/prompts';
 import { StringOutputParser } from '@langchain/core/output_parsers';
 import { z } from 'zod';
 import { env } from '../env.js';
+import { featureState } from '../config/features.js';
 
 /**
  * Returns a centrally configured ChatOpenAI instance.
@@ -38,6 +39,7 @@ const COOLDOWN_MS = 60 * 1000; // 1 minute
  * If failures exceed the threshold, returns false until the cooldown expires.
  */
 export function isLlmAvailable(): boolean {
+  if (!featureState(env, 'llm').configured) return false;
   if (consecutiveFailures < FAILURE_THRESHOLD) return true;
   if (Date.now() - lastFailureTime > COOLDOWN_MS) {
     return true; // Allow a test request after cooldown

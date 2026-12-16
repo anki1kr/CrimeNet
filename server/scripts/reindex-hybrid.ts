@@ -1,5 +1,5 @@
 import prisma from '../src/lib/db.js';
-import { Pinecone } from '@pinecone-database/pinecone';
+import { getPineconeClient } from '../src/providers/pinecone.client.js';
 import { env } from '../src/env.js';
 
 /**
@@ -7,13 +7,13 @@ import { env } from '../src/env.js';
  * Requires PINECONE_HYBRID_INDEX_NAME to be set.
  */
 async function main() {
-  if (!env.PINECONE_HYBRID_INDEX_NAME) {
-    console.error('\nFatal: PINECONE_HYBRID_INDEX_NAME is not set in env.');
+  if (!env.PINECONE_HYBRID_INDEX_NAME || !env.PINECONE_INDEX_NAME) {
+    console.error('\nFatal: PINECONE_INDEX_NAME and PINECONE_HYBRID_INDEX_NAME must both be set.');
     process.exit(1);
   }
 
   console.log(`Starting hybrid reindex into ${env.PINECONE_HYBRID_INDEX_NAME}...`);
-  const pc = new Pinecone({ apiKey: env.PINECONE_API_KEY });
+  const pc = getPineconeClient();
   const hybridIndex = pc.index(env.PINECONE_HYBRID_INDEX_NAME);
   const oldIndex = pc.index(env.PINECONE_INDEX_NAME);
 

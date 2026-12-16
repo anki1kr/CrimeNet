@@ -49,19 +49,19 @@ describe('server settings: fail fast', () => {
   });
 
   it('exits 1 naming the missing variable, without printing any value', () => {
-    const { LLM_API_KEY: _drop, ...rest } = VALID;
+    const { INTERNAL_SERVICE_KEY: _drop, ...rest } = VALID;
     const r = runEnvImport({ ...rest, DATABASE_URL: `not-a-url-${SECRET}` });
     expect(r.code).toBe(1);
-    expect(r.out).toContain('LLM_API_KEY');
+    expect(r.out).toContain('INTERNAL_SERVICE_KEY');
     expect(r.out).toContain('DATABASE_URL');
     expect(r.out).not.toContain(SECRET);
     expect(r.out).not.toContain('ENV_OK');
   });
 
   it('treats REPLACE_ME placeholders as missing', () => {
-    const r = runEnvImport({ ...VALID, PINECONE_API_KEY: PLACEHOLDER });
+    const r = runEnvImport({ ...VALID, S3_SECRET_ACCESS_KEY: PLACEHOLDER });
     expect(r.code).toBe(1);
-    expect(r.out).toContain('PINECONE_API_KEY');
+    expect(r.out).toContain('S3_SECRET_ACCESS_KEY');
   });
 
   it('rejects dev-only placeholder secrets in production', () => {

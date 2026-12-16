@@ -1,5 +1,5 @@
 import prisma from '../lib/db.js';
-import { getVectorStore } from '../providers/vector-store.factory.js';
+import { getFaceStore, getVectorStore } from '../providers/vector-store.factory.js';
 import { env } from '../env.js';
 
 export async function deleteEvidenceVectors(evidenceFileId: string) {
@@ -23,7 +23,7 @@ export async function deleteEvidenceVectors(evidenceFileId: string) {
     }
   }
 
-  // 2. Get all face embeddings – face store is always Pinecone (biometric index)
+  // 2. Get all face embeddings (their own index)
   const faces = await prisma.faceEmbedding.findMany({
     where: { evidenceFileId },
     select: { id: true }
@@ -31,10 +31,7 @@ export async function deleteEvidenceVectors(evidenceFileId: string) {
 
   if (faces.length > 0) {
     const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
-    // Face vectors always go to the dedicated face store (Pinecone)
-    const { PineconeStore } = await import('../providers/pinecone.store.js');
-    const faceStore = new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
-    await faceStore.delete(FACE_NAMESPACE, faces.map(f => f.id));
+    await getFaceStore().delete(FACE_NAMESPACE, faces.map(f => f.id));
   }
 }
 
@@ -64,9 +61,7 @@ export async function deleteCaseVectors(caseId: string) {
     });
     if (faces.length > 0) {
       const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
-      const { PineconeStore } = await import('../providers/pinecone.store.js');
-      const faceStore = new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
-      await faceStore.delete(FACE_NAMESPACE, faces.map(f => f.id));
+      await getFaceStore().delete(FACE_NAMESPACE, faces.map(f => f.id));
     }
   }
 }

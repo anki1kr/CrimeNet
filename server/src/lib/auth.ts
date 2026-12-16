@@ -25,7 +25,9 @@ import { passkey } from '@better-auth/passkey';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import prisma from './db.js';
 import { env } from '../env.js';
+import { featureState } from '../config/features.js';
 import { inviteOnlyCreateBefore, syncUserOnSessionCreate } from '../auth/invite-only.hook.js';
+import { devLogin } from '../auth/dev-login.plugin.js';
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -41,10 +43,10 @@ export const auth = betterAuth({
   }),
 
   // ── Google OAuth — the only sign-in method (§6.2) ───────────────────────
-  socialProviders: {
+  socialProviders: featureState(env, 'googleSignIn').configured ? {
     google: {
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      clientId: env.GOOGLE_CLIENT_ID!,
+      clientSecret: env.GOOGLE_CLIENT_SECRET!,
       // Restrict to the agency's Google Workspace domain.
       // Better Auth 1.7+ enforces this against the `hd` claim in the
       // verified id_token — not just as a UI hint to Google's consent screen.
@@ -52,7 +54,7 @@ export const auth = betterAuth({
       // personal accounts; in production set to the agency Workspace domain.
       hd: env.ALLOWED_GOOGLE_WORKSPACE_DOMAIN === 'gmail.com' ? undefined : env.ALLOWED_GOOGLE_WORKSPACE_DOMAIN,
     },
-  },
+  } : {},
 
   // ── Plugins ────────────────────────────────────────────────────────────────
   plugins: [
@@ -65,19 +67,21 @@ export const auth = betterAuth({
     twoFactor({
       issuer: "CrimeNet",
     }),
+    // Sample accounts for local use; the settings schema forbids this in production.
+    ...(env.AUTH_DEV_LOGIN && env.NODE_ENV !== 'production' ? [devLogin()] : []),
     // passkey: WebAuthn support
     passkey(),
     // genericOAuth: configurable OIDC provider
     genericOAuth({
-      config: [
+      config: featureState(env, 'oidcSignIn').configured ? [
         {
           providerId: "oidc",
-          discoveryUrl: env.OIDC_ISSUER ?? "",
-          clientId: env.OIDC_CLIENT_ID ?? "",
-          clientSecret: env.OIDC_CLIENT_SECRET ?? "",
+          discoveryUrl: env.OIDC_ISSUER!,
+          clientId: env.OIDC_CLIENT_ID!,
+          clientSecret: env.OIDC_CLIENT_SECRET!,
           scopes: env.OIDC_SCOPES ? env.OIDC_SCOPES.split(",") : [],
         }
-      ]
+      ] : []
     }),
   ],
 

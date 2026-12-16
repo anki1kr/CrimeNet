@@ -62,6 +62,15 @@ export class AppError extends Error {
     return new AppError(statusCode, message);
   }
 
+  /** A feature whose settings are missing. Names the variables, never a value. */
+  static notConfigured(feature: string, missing: string[]): AppError {
+    return new AppError(503, `${feature} is not configured. Set ${missing.join(', ')}.`, {
+      code: 'NOT_CONFIGURED',
+      feature,
+      missing,
+    });
+  }
+
   static serviceUnavailable(
     statusCode = 503,
     message = 'Service unavailable',

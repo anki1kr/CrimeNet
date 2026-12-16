@@ -1,7 +1,6 @@
-import { Pinecone } from '@pinecone-database/pinecone';
+import type { Pinecone } from '@pinecone-database/pinecone';
+import { getPineconeClient } from './pinecone.client.js';
 import type { VectorStore, VectorRecord, VectorQuery } from './vector.store.js';
-import { env } from '../env.js';
-import { safeFetch } from '../utils/fetch.js';
 import crypto from 'node:crypto';
 import { logger } from '../utils/logger.js';
 
@@ -49,10 +48,9 @@ export class PineconeStore implements VectorStore {
   private pc: Pinecone;
   private indexName: string;
 
-  constructor(indexName?: string) {
-    this.pc = new Pinecone({ apiKey: env.PINECONE_API_KEY, fetchApi: safeFetch as any });
-    // Default to the hybrid index if not provided (for narrative)
-    this.indexName = indexName ?? env.PINECONE_HYBRID_INDEX_NAME ?? env.PINECONE_INDEX_NAME;
+  constructor(indexName: string, client: Pinecone = getPineconeClient()) {
+    this.pc = client;
+    this.indexName = indexName;
   }
 
   async upsert(namespace: string, records: VectorRecord[]): Promise<void> {

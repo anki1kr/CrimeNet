@@ -1,15 +1,8 @@
-import { PineconeStore } from '../providers/pinecone.store.js';
+import { getFaceStore } from '../providers/vector-store.factory.js';
 import type { Role } from '../auth/rbac.policy.js';
 import { env } from '../env.js';
 
-/**
- * Face vectors always use the dedicated Pinecone face index regardless of VECTOR_STORE setting.
- * Biometric embeddings are stored in Pinecone, while Postgres stores metadata.
- */
-function getFaceStore() {
-  return new PineconeStore(env.PINECONE_FACE_INDEX_NAME);
-}
-
+/** Face vectors live in their own index of the configured store; Postgres keeps the metadata. */
 const FACE_NAMESPACE = `faces:${env.FACE_MATCH_ENGINE}:${env.FACE_MATCH_ENGINE_VERSION}`;
 
 export async function upsertFaceVector(

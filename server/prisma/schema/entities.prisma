@@ -50,6 +50,7 @@ model Person {
   mentions          PersonEvidenceMention[] @relation("MentionPerson")
 
   @@index([status])
+  @@index([nameNormalized(ops: raw("gin_trgm_ops"))], type: Gin, map: "person_name_normalized_trgm_idx")
   @@map("person")
 }
 

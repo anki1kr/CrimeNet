@@ -1,5 +1,23 @@
 import type { VectorStore, VectorRecord, VectorQuery } from '../providers/vector.store.js';
 
+function cosine(a: number[], b: number[]): number {
+  const dot = a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0);
+  const norm = Math.hypot(...a) * Math.hypot(...b);
+  return norm === 0 ? 0 : dot / norm;
+}
+
+function matches(metadata: Record<string, unknown>, filter: Record<string, unknown> = {}): boolean {
+  return Object.entries(filter).every(([key, condition]) => {
+    if (condition === null || typeof condition !== 'object') return metadata[key] === condition;
+    return Object.entries(condition).every(([op, value]) => {
+      if (op === '$eq') return metadata[key] === value;
+      if (op === '$ne') return metadata[key] !== value;
+      if (op === '$in' && Array.isArray(value)) return value.includes(metadata[key]);
+      throw new Error(`Unsupported vector filter operator ${op} on "${key}"`);
+    });
+  });
+}
+
 /**
  * In-memory VectorStore implementation for tests.
  * Implements the VectorStore interface for isolated tests.
@@ -20,10 +38,11 @@ export class FakeVectorStore implements VectorStore {
   }
 
   async query(namespace: string, req: VectorQuery): Promise<VectorRecord[]> {
-    const ns = this.ns(namespace);
-    const all = Object.values(ns);
-    // Simple cosine-ish mock: return all records sorted by first value
-    return all.slice(0, req.topK).map(r => ({ ...r, score: 0.9 }));
+    return Object.values(this.ns(namespace))
+      .filter((r) => matches(r.metadata ?? {}, req.filter))
+      .map((r) => ({ ...r, score: cosine(req.vector, r.values) }))
+      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      .slice(0, req.topK);
   }
 
   async fetch(namespace: string, ids: string[]): Promise<VectorRecord[]> {

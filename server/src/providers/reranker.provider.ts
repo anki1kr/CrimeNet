@@ -1,16 +1,17 @@
 import { env } from '../env.js';
-import { Pinecone } from '@pinecone-database/pinecone';
+import type { Pinecone } from '@pinecone-database/pinecone';
+import { getPineconeClient } from './pinecone.client.js';
 import { safeFetch } from '../utils/fetch.js';
 
 export interface RerankerProvider {
-  rerank(query: string, documents: string[], topN: number): Promise<{ index: number, score: number }[]>;
+  rerank(query: string, documents: string[], topN: number): Promise<{ index: number, score?: number }[]>;
 }
 
 export class PineconeRerankerProvider implements RerankerProvider {
   private pc: Pinecone;
 
   constructor() {
-    this.pc = new Pinecone({ apiKey: env.PINECONE_API_KEY, fetchApi: safeFetch as any });
+    this.pc = getPineconeClient();
   }
 
   async rerank(query: string, documents: string[], topN: number) {
@@ -42,8 +43,8 @@ export class HttpRerankerProvider implements RerankerProvider {
 
 export class NoopRerankerProvider implements RerankerProvider {
   async rerank(query: string, documents: string[], topN: number) {
-    // Return original order with mock scores
-    return documents.slice(0, topN).map((_, idx) => ({ index: idx, score: 1.0 - (idx * 0.01) }));
+    // No reranker configured: keep the retrieval order and invent no score.
+    return documents.slice(0, topN).map((_, idx) => ({ index: idx }));
   }
 }
 

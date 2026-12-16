@@ -1,5 +1,7 @@
 import { env } from '../env.js';
 import { safeFetch } from '../utils/fetch.js';
+import { featureState } from '../config/features.js';
+import { AppError } from '../types/app-error.js';
 import crypto from 'node:crypto';
 
 export interface EmbeddingProvider {
@@ -11,18 +13,20 @@ export interface EmbeddingProvider {
 export class OpenAIEmbeddingProvider implements EmbeddingProvider {
   public model: string;
   public dim: number;
-  private apiKey: string;
+  private apiKey: string | undefined;
   private baseUrl: string;
 
   constructor() {
     this.model = env.EMBEDDING_MODEL || 'text-embedding-3-small';
     this.dim = env.EMBEDDING_DIM || 1536;
-    this.apiKey = env.LLM_API_KEY;
+    this.apiKey = env.EMBEDDING_API_KEY ?? env.LLM_API_KEY;
     this.baseUrl = env.EMBEDDING_BASE_URL || 'https://api.openai.com/v1';
   }
 
   async embed(texts: string[]): Promise<number[][]> {
     if (!texts || texts.length === 0) return [];
+    const state = featureState(env, 'embeddings');
+    if (!state.configured) throw AppError.notConfigured('Embeddings', state.missing);
 
     // Simple batching strategy to avoid going over OpenAI limits
     const BATCH_SIZE = 100;
@@ -35,7 +39,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`
+          ...(this.apiKey ? { 'Authorization': `Bearer ${this.apiKey}` } : {})
         },
         body: JSON.stringify({
           input: batch,

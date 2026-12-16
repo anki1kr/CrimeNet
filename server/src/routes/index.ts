@@ -55,6 +55,7 @@ import dashboardRouter from './dashboard.routes.js';
 export function registerRoutes(app: Express): void {
   app.use('/healthz', healthRouter);
   app.use('/readyz', readyRouter);
+  app.use('/api/health/ready', readyRouter);
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/evidence', evidenceRouter);
   app.use('/api/invited-users', invitedUserRouter);

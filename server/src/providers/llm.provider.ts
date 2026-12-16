@@ -1,6 +1,8 @@
 import { env } from '../env.js';
 import { ChatOpenAI } from '@langchain/openai';
 import { safeFetch } from '../utils/fetch.js';
+import { featureState } from '../config/features.js';
+import { AppError } from '../types/app-error.js';
 
 export interface LLMProvider {
   getHarnessLlm(overrides?: { temperature?: number, useStrongModel?: boolean }): ChatOpenAI;
@@ -8,8 +10,11 @@ export interface LLMProvider {
 
 export class DefaultLLMProvider implements LLMProvider {
   getHarnessLlm(overrides?: { temperature?: number, useStrongModel?: boolean }): ChatOpenAI {
+    const state = featureState(env, 'llm');
+    if (!state.configured) throw AppError.notConfigured('The language model', state.missing);
     return new ChatOpenAI({
-      openAIApiKey: env.LLM_API_KEY,
+      // A self-hosted endpoint needs no key, but the client insists on a value.
+      openAIApiKey: env.LLM_API_KEY ?? 'local-endpoint',
       configuration: {
         baseURL: env.LLM_BASE_URL,
         fetch: safeFetch
