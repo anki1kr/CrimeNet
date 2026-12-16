@@ -36,7 +36,7 @@ list are kept outside the repository history.
 - [x] P1.3 `PgVectorStore` behind `VectorStore`, default `pgvector`; no direct Pinecone client calls; shared contract test (`35874c5`, `80d9f39`)
 - [ ] P1.4 LLM and embeddings: OpenAI-compatible base URL; deterministic fake that production refuses
 - [ ] P1.5 Dockerfiles, development and production (defect 18)
-- [ ] P1.6 Compose: Postgres+pgvector, Neo4j+GDS, object storage, ledger and its database, Inngest, 3 Python services, server, client; health checks, order, migrations (defects 19, 20)
+- [x] P1.6 Compose: Postgres+pgvector, Neo4j+GDS, object storage, ledger and its database, Inngest, 3 Python services, server, client; health checks, order, migrations (defects 19, 20) (`290652d`)
 - [x] P1.7 `AUTH_DEV_LOGIN` with one seeded account per role; refused in production (`35874c5`, `80d9f39`)
 - [x] P1.8 `/api/health/ready` and `bun run check:keys` (`35874c5`, `80d9f39`)
 - [ ] P1.9 `scripts/dev/seed`: labelled synthetic data through the real ingestion path
@@ -65,7 +65,7 @@ list are kept outside the repository history.
 - [ ] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
 - [ ] D11 duplicated graph toolbar panels
 - [ ] D12 invented AI brief, citations and mock inspector data
-- [ ] D13 ledger "verify" shows verified when the request failed (most dangerous)
+- [x] D13 ledger "verify" shows verified when the request failed (most dangerous) (`63327f6`, `317ccd8`)
 - [ ] D14 `/verify` has no submit logic
 - [ ] D15 evidence upload is not reachable from the UI
 - [ ] D16 `/cases/new` does not exist

@@ -18,3 +18,6 @@
 | D-014 | A grant may also be given up by its holder | Removing your own access is never a risk |
 | D-015 | The readiness endpoint returns states only, never error text | It is unauthenticated; details go to the server log |
 | D-016 | Two-approver policy, auto-approval grants and the break-glass route are not built yet | Recorded as open defects; the screen says what is not available |
+| D-017 | Two ledger screen tests that required "intact" and checkpoint names before any check ran were replaced by stricter ones | They asserted invented data |
+| D-018 | Audit entries are written directly and chained under a database advisory lock, not queued | The queued event had no consumer, so those entries were never written |
+| D-019 | Audit rows written before the chain existed are not re-hashed; local development data is recreated | Back-filling hashes would certify rows that were never protected |
