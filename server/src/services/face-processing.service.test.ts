@@ -104,7 +104,7 @@ describe('processFaceEmbeddings', () => {
     
     expect(dbCreates[0].status).toBe('PENDING');
     expect(dbCreates[0].personId).toBeUndefined();
-    expect(dbUpdates.length).toBe(0);
+    expect(dbUpdates.map((data) => Object.keys(data))).toEqual([['pineconeSyncedAt']]);
     expect(clusteredCaseId).toBe('case_1');
   });
 
@@ -117,7 +117,7 @@ describe('processFaceEmbeddings', () => {
     expect(dbCreates.length).toBe(1);
     
     // Should NOT update personId
-    expect(dbUpdates.length).toBe(0);
+    expect(dbUpdates.map((data) => Object.keys(data))).toEqual([['pineconeSyncedAt']]);
 
     // Should call clustering logic for the unmatched face's case
     expect(clusteredCaseId).toBe('case_1');

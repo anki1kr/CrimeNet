@@ -36,7 +36,8 @@ export async function processFaceEmbeddings(
         quality: f.quality,
         restored: f.restored,
         sourceKind: 'PHOTO', // Default to PHOTO, can be dynamic later
-        pineconeSyncedAt: new Date(), // Set as synced since we do it inline
+        // Stamped below, once the vector is really stored; until then the face is not searchable.
+        pineconeSyncedAt: null,
       }
     });
 
@@ -45,6 +46,7 @@ export async function processFaceEmbeddings(
       policeStationId,
       qualityScore: f.quality_score,
     });
+    await prisma.faceEmbedding.update({ where: { id: row.id }, data: { pineconeSyncedAt: new Date() } });
   }
 
   // Nobody is named here. A resemblance is worked out when an officer looks at the face, against
