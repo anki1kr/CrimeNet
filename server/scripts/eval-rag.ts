@@ -1,116 +1,84 @@
-// Run with `bun run eval:rag` (bun test sets NODE_ENV=test).
-import '../test/setup.ts';
+/**
+ * Scores retrieval and answers against questions whose right passages a person has marked.
+ *
+ *   bun run eval:rag -- golden.json
+ *
+ * golden.json: [{ "caseId": "...", "question": "...", "expected": ["<chunk id>", ...] }]
+ * The ids must be real rows of the database in .env. Nothing is written unless it was measured.
+ */
 import fs from 'fs';
 import path from 'path';
+import { z } from 'zod';
 import { analyzeQuery } from '../src/rag/analyzer.js';
 import { retrieveNarrative } from '../src/rag/retriever.js';
 import { evaluateRetrieval } from '../src/rag/crag.js';
 import { synthesizeAnswer } from '../src/rag/synthesizer.js';
 import { checkGroundedness } from '../src/rag/grounding.js';
 import { isLlmAvailable } from '../src/lib/llm-harness.js';
-import { env } from '../src/env.js';
 
-// Define a small golden dataset
-const GOLDEN_SET = [
-  { caseId: 'CASE-123', question: 'Who owns the black SUV?', expected: ['cuid-1', 'cuid-2'] },
-  { caseId: 'CASE-123', question: 'Who called John on Monday?', expected: ['cuid-3'] },
-  { caseId: 'CASE-123', question: 'Which FIR mentions the stolen laptop?', expected: ['cuid-4'] },
-  { caseId: 'CASE-123', question: 'kisne mujhe call kiya?', expected: ['cuid-5'] },
-];
+const goldenSchema = z
+  .array(z.object({ caseId: z.string().min(1), question: z.string().min(1), expected: z.array(z.string().min(1)).min(1) }))
+  .min(1);
+
+function stop(reason: string): never {
+  console.error(`Not evaluated: ${reason}`);
+  process.exit(1);
+}
+
+const mean = (values: number[]) => (values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null);
 
 async function runEval() {
-  console.log('Starting RAG Evaluation...');
+  const file = process.argv[2];
+  if (!file) stop('give the file of marked questions, e.g. bun run eval:rag -- golden.json');
+  if (!isLlmAvailable()) stop('no language model is configured');
+  const golden = goldenSchema.parse(JSON.parse(fs.readFileSync(file, 'utf-8')));
+
   const results = [];
-  const startAll = Date.now();
-  const latencies = [];
-
-  const useFakes = !isLlmAvailable() || !env.LLM_API_KEY;
-  if (useFakes) {
-    console.log('WARNING: LLM unavailable, using fake simulated pipeline.');
-  }
-
-  for (const item of GOLDEN_SET) {
-    const t0 = Date.now();
-    let mrr = 0;
-    let recallAt10 = 0;
-    let groundedness: number | null = null;
-    
+  for (const item of golden) {
+    const started = Date.now();
     try {
-      if (useFakes) {
-        // Simulate fake results for CI
-        latencies.push(50);
-        results.push({ question: item.question, mrr: 1.0, recallAt10: 1.0, groundedness: 1.0, latency: 50 });
-        continue;
-      }
-
       const analyzed = await analyzeQuery(item.question, '', item.caseId);
       const retrieved = await retrieveNarrative(item.caseId, analyzed.standaloneQuestion, analyzed.intent || 'NARRATIVE');
-      
-      const chunkIds = retrieved.map(r => r.chunkId);
-      // Calc Recall@k
-      const hits = item.expected.filter(e => chunkIds.includes(e)).length;
-      recallAt10 = hits / item.expected.length;
-
-      // Calc MRR
-      for (let i = 0; i < retrieved.length; i++) {
-        if (item.expected.includes(retrieved[i]!.chunkId)) {
-          mrr = 1 / (i + 1);
-          break;
-        }
-      }
-
+      const ids = retrieved.map((r) => r.chunkId);
+      const first = ids.findIndex((id) => item.expected.includes(id));
       const crag = await evaluateRetrieval(analyzed.standaloneQuestion, retrieved);
       const synthesis = await synthesizeAnswer(item.question, crag.chunks, []);
-      const groundResult = await checkGroundedness(synthesis.answer, crag.chunks, []);
-      groundedness = groundResult.score;
-
-      const t1 = Date.now();
-      latencies.push(t1 - t0);
-
+      const grounded = await checkGroundedness(synthesis.answer, crag.chunks, []);
       results.push({
         question: item.question,
-        mrr,
-        recallAt10,
-        groundedness,
-        latency: t1 - t0,
+        mrr: first < 0 ? 0 : 1 / (first + 1),
+        recallAt10: item.expected.filter((id) => ids.slice(0, 10).includes(id)).length / item.expected.length,
+        groundedness: grounded.score,
+        latency: Date.now() - started,
       });
-
-    } catch (e: any) {
-      console.error(`Eval failed for ${item.question}: ${e.message}`);
+    } catch (err) {
+      console.error(`Failed: ${item.question}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  if (results.length === 0) stop(`none of the ${golden.length} questions could be run`);
 
-  latencies.sort((a, b) => a - b);
-  const p50 = latencies[Math.floor(latencies.length * 0.5)] || 0;
-  const p95 = latencies[Math.floor(latencies.length * 0.95)] || 0;
-
-  const avgMrr = results.reduce((acc, r) => acc + r.mrr, 0) / results.length;
-  const avgRecall = results.reduce((acc, r) => acc + r.recallAt10, 0) / results.length;
-  // An answer that could not be checked is left out, not counted as unsupported.
-  const checked = results.flatMap(r => (r.groundedness === null ? [] : [r.groundedness]));
-  const avgGroundedness = checked.length ? checked.reduce((acc, g) => acc + g, 0) / checked.length : null;
-
+  const latencies = results.map((r) => r.latency).sort((a, b) => a - b);
   const report = {
     timestamp: new Date().toISOString(),
+    asked: golden.length,
+    measured: results.length,
     metrics: {
-      mrr: avgMrr,
-      recallAt10: avgRecall,
-      groundedness: avgGroundedness,
-      latency: { p50, p95 }
+      mrr: mean(results.map((r) => r.mrr)),
+      recallAt10: mean(results.map((r) => r.recallAt10)),
+      // An answer that could not be checked is left out, not counted as unsupported.
+      groundedness: mean(results.flatMap((r) => (r.groundedness === null ? [] : [r.groundedness]))),
+      latency: { p50: latencies[Math.floor(latencies.length * 0.5)], p95: latencies[Math.floor(latencies.length * 0.95)] },
     },
-    details: results
+    details: results,
   };
 
   const outDir = path.join(process.cwd(), 'docs', 'rag-eval');
-  if (!fs.existsSync(outDir)) {
-    fs.mkdirSync(outDir, { recursive: true });
-  }
-
+  fs.mkdirSync(outDir, { recursive: true });
   const outFile = path.join(outDir, `eval-${Date.now()}.json`);
   fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
-
-  console.log(`Evaluation complete! Written to ${outFile}`);
+  console.log(`Measured ${results.length} of ${golden.length}. Written to ${outFile}`);
   console.log(JSON.stringify(report.metrics, null, 2));
+  process.exit(0);
 }
 
-runEval().catch(console.error);
+runEval().catch((err) => stop(err instanceof Error ? err.message : String(err)));

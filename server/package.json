@@ -91,7 +91,7 @@
     "typecheck": "tsc --noEmit",
     "check:size": "bun scripts/check-file-size.ts",
     "gen:openapi": "bun src/openapi/generate-spec.ts",
-    "eval:rag": "bun test ./scripts/eval-rag.ts",
+    "eval:rag": "bun scripts/eval-rag.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate:deploy": "prisma migrate deploy",
