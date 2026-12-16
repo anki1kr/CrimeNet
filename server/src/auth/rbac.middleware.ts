@@ -56,18 +56,20 @@ export function requirePermission(
       );
     }
 
-    // Case-level access check when a resolver is provided
+    // Case-level access check when a resolver is provided. A record whose case cannot be
+    // established is refused, not waved through.
     if (opts.caseResolver) {
       const caseId = await opts.caseResolver(req);
-      if (caseId) {
-        const sessionUser = req.session?.user as Record<string, unknown>;
-        const caseUser: CaseUser = {
-          id: userId,
-          role,
-          policeStationId: sessionUser?.['policeStationId'] as string | undefined,
-        };
-        await requireCaseAccess(caseUser, caseId, action);
+      if (!caseId) {
+        throw AppError.notFound(404, 'The case this request is about was not found.');
       }
+      const sessionUser = req.session?.user as Record<string, unknown>;
+      const caseUser: CaseUser = {
+        id: userId,
+        role,
+        policeStationId: sessionUser?.['policeStationId'] as string | undefined,
+      };
+      await requireCaseAccess(caseUser, caseId, action);
     }
 
     next();
@@ -85,10 +87,9 @@ export function requirePermission(
 export function requireWarrant(resource: string) {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
     const { userId } = extractUser(req);
-    const caseId =
-      req.params.caseId ||
-      (req.method !== 'GET' ? req.body?.caseId : undefined) ||
-      (typeof req.query.caseId === 'string' ? req.query.caseId : undefined);
+    // The case in the path, which is the case the handler acts on. A case id in the body or
+    // query would let the caller borrow another case's warrant.
+    const caseId = (req.params.caseId ?? req.params.id) as string | undefined;
     if (!caseId) {
       throw AppError.badRequest(400, `A valid caseId is required to verify warrants for ${resource}.`);
     }

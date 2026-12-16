@@ -32,10 +32,13 @@ export interface CaseAccessResult {
   reason?: string;
 }
 
+/** What a VIEWER assignment may do. Every other action on the case is refused. */
+const VIEWER_ACTIONS: ReadonlySet<string> = new Set(['read', 'readOwn', 'verify', 'search']);
+
 export async function resolveCaseAccess(
   user: CaseUser,
   caseId: string,
-  _action: string,
+  action: string,
 ): Promise<CaseAccessResult> {
   const { role } = user;
 
@@ -65,7 +68,7 @@ export async function resolveCaseAccess(
   // SUPERVISOR: station-scope, except RESTRICTED cases
   if (role === 'SUPERVISOR') {
     if (caseRecord.classification !== 'RESTRICTED') {
-      if (!user.policeStationId || caseRecord.policeStationId === user.policeStationId) {
+      if (user.policeStationId && caseRecord.policeStationId === user.policeStationId) {
         return { allowed: true, via: 'supervisor-scope' };
       }
     }
@@ -82,6 +85,9 @@ export async function resolveCaseAccess(
     },
   });
   if (assignment) {
+    if (assignment.role === 'VIEWER' && !VIEWER_ACTIONS.has(action)) {
+      return { allowed: false, via: 'denied', reason: 'Your assignment to this case is read-only' };
+    }
     return { allowed: true, via: 'assignment' };
   }
 
@@ -94,8 +100,8 @@ export async function resolveCaseAccess(
     },
   });
   if (breakGlass) {
-    // Audit every access via break-glass
-    void logAuditAction({
+    // Audit every access via break-glass; no audit record, no access.
+    await logAuditAction({
       userId: user.id,
       action: 'BREAK_GLASS',
       resourceType: 'case',

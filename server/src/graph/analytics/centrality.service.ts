@@ -1,5 +1,5 @@
-import neo4jDriver from '../neo4j.client.js';
-import neo4j from 'neo4j-driver';
+import { readRunner, type CypherRunner } from '../cypher-runner.js';
+import { streamPeople, withCaseProjection } from './case-projection.js';
 
 export type CentralityAlgorithm = 'degree' | 'betweenness' | 'eigenvector' | 'pagerank';
 
@@ -12,65 +12,26 @@ export interface CentralityResult {
   betweennessScore: number;
 }
 
-export async function getCaseCentrality(caseId: string): Promise<CentralityResult[]> {
-  const session = neo4jDriver.session({ defaultAccessMode: neo4j.session.READ });
+/** PageRank, degree and betweenness of the people of one case, highest PageRank first. */
+export async function getCaseCentrality(caseId: string, run: CypherRunner = readRunner): Promise<CentralityResult[]> {
+  return withCaseProjection(caseId, run, async (graphName) => {
+    const pageRank = await streamPeople(run, 'gds.pageRank.stream', 'score', graphName);
+    const degree = await streamPeople(run, 'gds.degree.stream', 'score', graphName);
+    const betweenness = await streamPeople(run, 'gds.betweenness.stream', 'score', graphName);
+    const byPerson = (rows: Record<string, unknown>[]) =>
+      new Map(rows.map((row) => [row.personId as string, row.value as number]));
+    const degrees = byPerson(degree);
+    const between = byPerson(betweenness);
 
-  try {
-    const res = await session.run(
-      `
-      MATCH (p1:Person)-[:OWNS]->(:Phone)-[:CALLED {caseId: $caseId}]-(:Phone)<-[:OWNS]-(p2:Person)
-      WITH p1 AS s, p2 AS t, 1.0 AS w
-      
-      UNION ALL
-      
-      MATCH (p1:Person)-[:OWNS]->(:BankAccount)-[:TRANSACTS {caseId: $caseId}]-(:BankAccount)<-[:OWNS]-(p2:Person)
-      WITH p1 AS s, p2 AS t, 1.0 AS w
-      
-      UNION ALL
-      
-      MATCH (s:Person)-[r:CO_OCCURRED_WITH|ASSOCIATED_WITH]->(t:Person)
-      WHERE r.caseId = $caseId
-      WITH s, t, 1.0 AS w
-      }
-      WITH gds.graph.project(
-        'case-centrality-' + $caseId + '-' + timestamp(),
-        s,
-        t,
-        { sourceNodeLabels: labels(s), targetNodeLabels: labels(t) }
-      ) AS g
-      
-      CALL gds.pageRank.stream(g)
-      YIELD nodeId, score AS prScore
-      WITH g, nodeId, prScore, gds.util.asNode(nodeId) AS n
-      
-      CALL gds.degree.stream(g)
-      YIELD nodeId AS dNodeId, score AS degScore
-      WITH g, nodeId, prScore, n, degScore WHERE nodeId = dNodeId
-      
-      CALL gds.betweenness.stream(g)
-      YIELD nodeId AS bNodeId, score AS betScore
-      WITH g, nodeId, prScore, n, degScore, betScore WHERE nodeId = bNodeId
-      
-      WITH g, nodeId, prScore, n, degScore, betScore
-      
-      // We must explicitly drop the graph inside the query if we projected it with an aggregation
-      CALL gds.graph.drop(g, false) YIELD graphName
-      
-      RETURN n.id AS personId, n.fullName AS fullName, prScore AS score, degScore, betScore
-      ORDER BY score DESC
-      `,
-      { caseId }
-    );
-
-    return res.records.map((rec) => ({
-      personId: rec.get('personId') as string,
-      fullName: rec.get('fullName') as string | null,
-      score: rec.get('score') as number,
-      algorithm: 'pagerank' as const,
-      degreeScore: rec.get('degScore') as number,
-      betweennessScore: rec.get('betScore') as number,
-    }));
-  } finally {
-    await session.close();
-  }
+    return pageRank
+      .map((row) => ({
+        personId: row.personId as string,
+        fullName: (row.fullName ?? null) as string | null,
+        score: row.value as number,
+        algorithm: 'pagerank' as const,
+        degreeScore: degrees.get(row.personId as string) ?? 0,
+        betweennessScore: between.get(row.personId as string) ?? 0,
+      }))
+      .sort((a, b) => b.score - a.score || a.personId.localeCompare(b.personId));
+  });
 }

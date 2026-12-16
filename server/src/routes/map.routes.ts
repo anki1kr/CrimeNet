@@ -3,11 +3,11 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
-import { getMapZones } from '../controllers/map.controller.js';
+import { getMapIncidents, getMapZones } from '../controllers/map.controller.js';
 
 export const mapRouter = Router();
 
-// Auth required; every role has map: ['all'] in RBAC policy.
+// Auth required; `map:read` is granted per role in the policy matrix.
 mapRouter.use(requireAuth);
 
 /**
@@ -21,4 +21,10 @@ mapRouter.use(requireAuth);
 mapRouter.get('/zones',
   withAudit('READ', 'map'),requirePermission('map', 'read'),
   asyncHandler(getMapZones),
+);
+
+/** GET /api/map/incidents?from&to&offenseType&jurisdictionId */
+mapRouter.get('/incidents',
+  withAudit('READ', 'map'),requirePermission('map', 'read'),
+  asyncHandler(getMapIncidents),
 );

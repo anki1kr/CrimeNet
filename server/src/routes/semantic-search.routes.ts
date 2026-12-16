@@ -1,3 +1,4 @@
+import { AppError } from '../types/app-error.js';
 import { withAudit } from '../middleware/audit.middleware.js';
 import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
@@ -12,9 +13,10 @@ semanticSearchRouter.use(requireAuth);
 // Case access resolved in controller (caseId from query param, uses buildCaseScope for access)
 semanticSearchRouter.get('/',
   withAudit('READ', 'semantic-search'),requirePermission('graph', 'read', {
-    caseResolver: (req) => Promise.resolve(
-      typeof req.query.caseId === 'string' ? req.query.caseId : undefined
-    ),
+    caseResolver: async (req) => {
+      if (typeof req.query.caseId !== 'string') throw AppError.badRequest(400, 'Valid caseId is required');
+      return req.query.caseId;
+    },
   }),
   asyncHandler(handleSemanticSearch),
 );

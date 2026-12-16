@@ -24,12 +24,13 @@ export interface BudgetLimits {
   maxMbDay: number;
 }
 
+/** Response shape: plain JSON values only (the response filter drops `Date` objects). */
 export interface BudgetStatus {
   filesUsed: number;
-  bytesUsed: bigint;
+  bytesUsed: number;
   maxFilesDay: number;
   maxMbDay: number;
-  windowStart: Date;
+  windowStart: string;
   exhausted: boolean;
 }
 
@@ -69,6 +70,14 @@ function getWindowStart(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+/** Clears the counters and the alert flag when the stored window belongs to an earlier day. */
+async function rollOver(userId: string, windowStart: Date): Promise<void> {
+  await prisma.downloadBudget.updateMany({
+    where: { userId, period: 'DAY', windowStart: { lt: windowStart } },
+    data: { windowStart, filesCount: 0, bytesCount: 0n, alertRaised: false },
+  });
+}
+
 /**
  * Check if the user has budget remaining. Throws 429 if exhausted.
  * Returns true if the budget should trigger a step-up MFA prompt (at 80% usage).
@@ -83,19 +92,15 @@ export async function checkBudget(
   const windowStart = getWindowStart();
   const maxBytes = BigInt(limits.maxMbDay) * BigInt(1024 * 1024);
 
+  await rollOver(userId, windowStart);
   const budget = await prisma.downloadBudget.upsert({
     where: { userId_period: { userId, period: 'DAY' } },
     update: {},
     create: { userId, period: 'DAY', windowStart, filesCount: 0, bytesCount: 0n },
   });
 
-  // Reset window if day has rolled over
-  const effectiveBudget = budget.windowStart < windowStart
-    ? { filesCount: 0, bytesCount: 0n }
-    : budget;
-
-  const newFiles = effectiveBudget.filesCount + 1;
-  const newBytes = effectiveBudget.bytesCount + sizeBytes;
+  const newFiles = budget.filesCount + 1;
+  const newBytes = budget.bytesCount + sizeBytes;
 
   if (newFiles > limits.maxFilesDay || newBytes > maxBytes) {
     // Raise alert once per window
@@ -139,7 +144,7 @@ export async function recordDownload(opts: {
 }): Promise<string> {
   const windowStart = getWindowStart();
 
-  // Upsert + increment budget — reset window if needed
+  await rollOver(opts.userId, windowStart);
   await prisma.downloadBudget.upsert({
     where: { userId_period: { userId: opts.userId, period: 'DAY' } },
     create: {
@@ -147,7 +152,6 @@ export async function recordDownload(opts: {
       filesCount: 1, bytesCount: opts.sizeBytes,
     },
     update: {
-      windowStart,
       filesCount: { increment: 1 },
       bytesCount: { increment: opts.sizeBytes },
     },
@@ -198,12 +202,13 @@ export async function getBudgetStatus(userId: string, role: Role): Promise<Budge
   const budget = await prisma.downloadBudget.findUnique({
     where: { userId_period: { userId, period: 'DAY' } },
   });
-  const filesUsed = (budget?.windowStart ?? windowStart) < windowStart ? 0 : (budget?.filesCount ?? 0);
-  const bytesUsed = (budget?.windowStart ?? windowStart) < windowStart ? 0n : (budget?.bytesCount ?? 0n);
+  const current = budget && budget.windowStart >= windowStart ? budget : null;
+  const filesUsed = current?.filesCount ?? 0;
+  const bytesUsed = current?.bytesCount ?? 0n;
   const maxBytes = BigInt(limits.maxMbDay) * BigInt(1024 * 1024);
 
   return {
-    filesUsed, bytesUsed, windowStart,
+    filesUsed, bytesUsed: Number(bytesUsed), windowStart: windowStart.toISOString(),
     maxFilesDay: limits.maxFilesDay, maxMbDay: limits.maxMbDay,
     exhausted: filesUsed >= limits.maxFilesDay || bytesUsed >= maxBytes,
   };

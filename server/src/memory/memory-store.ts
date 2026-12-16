@@ -1,7 +1,8 @@
 import prisma from '../lib/db.js';
 import { env } from '../env.js';
+import { AppError } from '../types/app-error.js';
 import crypto from 'node:crypto';
-import type { ChatThreadStatus, FactKind, FactSourceType, FactStatus, JournalEntryKind } from '../generated/prisma/client.js';
+import type { CaseJournalEntry as JournalEntry, ChatThreadStatus, FactKind, FactSourceType, FactStatus, JournalEntryKind } from '../generated/prisma/client.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
 import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 
@@ -28,12 +29,13 @@ export interface MemoryStore {
   
   // Facts (Semantic)
   addFact(caseId: string, userId: string, payload: FactPayload): Promise<any>;
-  updateFactStatus(factId: string, userId: string, status: FactStatus): Promise<void>;
+  updateFactStatus(factId: string, userId: string, status: FactStatus): Promise<string>;
   searchFacts(caseId: string, query: string, topK?: number): Promise<any[]>;
   
   // Journal (Episodic)
   addJournalEntry(caseId: string, userId: string, kind: JournalEntryKind, summary: string, refs: any): Promise<void>;
   searchJournal(caseId: string, query: string, topK?: number): Promise<any[]>;
+  listJournal(caseId: string, limit: number): Promise<JournalEntry[]>;
 }
 
 export class DefaultMemoryStore implements MemoryStore {
@@ -89,8 +91,7 @@ export class DefaultMemoryStore implements MemoryStore {
 
   async archiveThread(threadId: string, userId: string): Promise<void> {
     const thread = await prisma.chatThread.findUnique({ where: { id: threadId } });
-    if (!thread) throw new Error('Thread not found');
-    if (thread.userId !== userId) throw new Error('Unauthorized');
+    if (!thread || thread.userId !== userId) throw AppError.notFound(404, 'Thread not found');
 
     await prisma.chatThread.update({
       where: { id: threadId },
@@ -133,14 +134,16 @@ export class DefaultMemoryStore implements MemoryStore {
     return fact;
   }
 
-  async updateFactStatus(factId: string, userId: string, status: FactStatus): Promise<void> {
+  /** Returns the case the fact belongs to, for the audit record. */
+  async updateFactStatus(factId: string, userId: string, status: FactStatus): Promise<string> {
     const fact = await prisma.caseFact.findUnique({ where: { id: factId } });
-    if (!fact) throw new Error('Fact not found');
+    if (!fact) throw AppError.notFound(404, 'Fact not found');
 
     await prisma.caseFact.update({
       where: { id: factId },
       data: { status }
     });
+    return fact.caseId;
   }
 
   async searchFacts(caseId: string, query: string, topK: number = 5): Promise<any[]> {
@@ -176,6 +179,11 @@ export class DefaultMemoryStore implements MemoryStore {
       values: embedding,
       metadata: { type: 'journal', entryId: entry.id }
     }]);
+  }
+
+  /** Most recent entries first. No embedding call: nothing is being searched for. */
+  listJournal(caseId: string, limit: number): Promise<JournalEntry[]> {
+    return prisma.caseJournalEntry.findMany({ where: { caseId }, orderBy: { createdAt: 'desc' }, take: limit });
   }
 
   async searchJournal(caseId: string, query: string, topK: number = 5): Promise<any[]> {

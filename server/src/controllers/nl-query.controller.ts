@@ -1,123 +1,180 @@
+import { randomUUID } from 'node:crypto';
+import type { Readable } from 'node:stream';
+import busboy from 'busboy';
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { logAuditAction } from '../audit/audit.service.js';
-import { executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../rag/workflow.js';
-import busboy from 'busboy';
+import { authoriseCase } from '../auth/case-guard.js';
+import { sessionUser, type SessionUser } from '../auth/session-user.js';
+import { assertThreadOwner, findStoredThread, type ThreadOwner } from '../auth/thread-guard.js';
+import { agenticRagApp, executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../rag/workflow.js';
 import { ingest } from '../evidence/evidence-intake.service.js';
-import { randomUUID } from 'crypto';
+
+const caseIdSchema = z.string().trim().min(1).max(100);
+const questionSchema = z.string().trim().min(1).max(4000);
+const threadIdSchema = z.string().trim().min(1).max(100);
+
+const querySchema = z.object({ caseId: caseIdSchema, question: questionSchema });
+const chatSchema = querySchema.extend({ threadId: threadIdSchema.optional() });
+const resumeSchema = z.object({ decision: z.enum(['approve', 'reject']) });
 
 export async function handleNlQuery(req: Request, res: Response): Promise<void> {
-  const { caseId, question, crossCase, agentic } = req.body;
-  if (!caseId || !question) throw AppError.badRequest(400, 'caseId and question are required');
-  const sessionUser = (req as any).session?.user as Record<string, unknown> | undefined;
-  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
-  const userId = sessionUser.id as string;
+  const user = sessionUser(req);
+  const { caseId, question } = querySchema.parse(req.body ?? {});
+  await authoriseCase(user, caseId, 'read');
 
-  let result;
-  if (agentic) {
-    result = await executeAgenticNlQuery(caseId, userId || 'system', question);
-  } else {
-    result = await executeAgenticNlQuery(caseId, userId || 'system', question); // Force agentic for now
-  }
+  const result = await executeAgenticNlQuery(caseId, user.id, question);
 
-  const metadata: Record<string, any> = { question, cypher: (result as any).cypher };
-  if ('ragGrade' in result) {
-    const agenticResult = result as any;
-    metadata.ragGrade = agenticResult.ragGrade;
-    metadata.ragContextUsed = agenticResult.ragContextUsed;
-    metadata.cypherAttempts = agenticResult.cypherAttempts;
-  }
-
-  await logAuditAction({ userId, action: 'NL_QUERY', resourceType: 'case', resourceId: caseId, metadata, ipAddress: req.ip });
+  await logAuditAction({
+    userId: user.id,
+    action: 'NL_QUERY',
+    caseId,
+    resourceType: 'case',
+    resourceId: caseId,
+    metadata: { question, ragGrade: result.ragGrade, ragContextUsed: result.ragContextUsed },
+    ipAddress: req.ip,
+  });
   AppResponse.ok(res, 'Natural language query executed.', result);
 }
 
-export async function handleChatQuery(req: Request, res: Response): Promise<void> {
-  const sessionUser = (req as any).session?.user;
-  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
-  
-  const bb = busboy({ headers: req.headers });
-  const fields: Record<string, string> = {};
-  let evidenceFileId: string | undefined;
-  
-  bb.on('field', (name, val) => { fields[name] = val; });
+/** The graph state saved under a thread id, if any. */
+async function pausedState(threadId: string) {
+  const snapshot = await agenticRagApp.getState({ configurable: { thread_id: threadId } });
+  const values: ThreadOwner = snapshot.values ?? {};
+  return { owner: values, waiting: (snapshot.next?.length ?? 0) > 0 };
+}
 
-  const uploadPromise = new Promise<void>((resolve, reject) => {
-    bb.on('file', (name, fileStream, info) => {
-      if (!fields.caseId) {
-        fileStream.resume();
-        return reject(AppError.badRequest(400, 'caseId field must precede file'));
-      }
-      ingest({
-        user: sessionUser,
-        caseId: fields.caseId,
-        stream: fileStream,
-        fileName: info.filename,
-        declaredMime: info.mimeType,
-        origin: 'CHAT',
-      }).then(ev => { evidenceFileId = ev.id; }).catch(reject);
-    });
-    bb.on('finish', resolve);
-    bb.on('error', reject);
-  });
+async function assertUsableThread(threadId: string, userId: string, caseId: string): Promise<void> {
+  const [stored, paused] = await Promise.all([findStoredThread(threadId), pausedState(threadId)]);
+  assertThreadOwner([stored, paused.owner], userId, caseId);
+}
 
-  req.pipe(bb);
-  await uploadPromise;
+interface ChatForm {
+  fields: Record<string, string>;
+  evidenceFileId?: string;
+}
 
-  const { caseId, question, threadId } = fields;
-  if (!caseId || !question) throw AppError.badRequest(400, 'caseId and question are required');
-  const actualThreadId = threadId || randomUUID();
-
-  let initialState: any = {};
-  if (evidenceFileId) {
-    initialState = { 
-      intent: 'write', 
-      proposal: { type: 'ProcessEvidence', evidenceFileId, reasoning: 'File attached in chat' } 
-    };
+/**
+ * Reads the multipart body. `storeFile` authorises before it reads the stream; whatever it
+ * throws rejects the request with the stream drained and nothing stored.
+ */
+function readChatForm(
+  req: Request,
+  storeFile: (fields: Record<string, string>, stream: Readable, info: busboy.FileInfo) => Promise<string>,
+): Promise<ChatForm> {
+  let parser: busboy.Busboy;
+  try {
+    parser = busboy({ headers: req.headers, limits: { files: 1 } });
+  } catch {
+    throw AppError.badRequest(400, 'A multipart form is required');
   }
 
-  const result = await submitChatQuery(caseId, sessionUser.id, question, actualThreadId, initialState);
+  return new Promise((resolve, reject) => {
+    const fields: Record<string, string> = {};
+    let stored: Promise<string> | undefined;
+
+    parser.on('field', (name, value) => {
+      fields[name] = value;
+    });
+    parser.on('file', (_name, stream, info) => {
+      stored = storeFile(fields, stream, info).catch((error: unknown) => {
+        stream.resume();
+        throw error;
+      });
+      stored.catch(reject);
+    });
+    parser.on('finish', () => {
+      Promise.resolve(stored).then((evidenceFileId) => resolve({ fields, evidenceFileId }), reject);
+    });
+    parser.on('error', reject);
+    req.pipe(parser);
+  });
+}
+
+async function storeAttachment(
+  user: SessionUser,
+  fields: Record<string, string>,
+  stream: Readable,
+  info: busboy.FileInfo,
+): Promise<string> {
+  const target = caseIdSchema.safeParse(fields.caseId);
+  if (!target.success) throw AppError.badRequest(400, 'caseId field must precede file');
+  await authoriseCase(user, target.data, 'upload');
+  if (fields.threadId) await assertUsableThread(fields.threadId, user.id, target.data);
+
+  const evidence = await ingest({
+    user,
+    caseId: target.data,
+    stream,
+    fileName: info.filename,
+    declaredMime: info.mimeType,
+    origin: 'CHAT',
+  });
+  return evidence.id;
+}
+
+export async function handleChatQuery(req: Request, res: Response): Promise<void> {
+  const user = sessionUser(req);
+  const { fields, evidenceFileId } = await readChatForm(req, (form, stream, info) =>
+    storeAttachment(user, form, stream, info),
+  );
+  const { caseId, question, threadId } = chatSchema.parse(fields);
+  await authoriseCase(user, caseId, 'read');
+  if (threadId) await assertUsableThread(threadId, user.id, caseId);
+  const actualThreadId = threadId ?? randomUUID();
+
+  // An attached file goes through evidence intake; it does not propose a graph write.
+  const result = await submitChatQuery(caseId, user.id, question, actualThreadId);
   await logAuditAction({
-    userId: sessionUser.id, action: 'NL_QUERY', resourceType: 'case', resourceId: caseId,
-    metadata: { question, threadId: actualThreadId, isChat: true, fileAttached: !!evidenceFileId }, ipAddress: req.ip
+    userId: user.id,
+    action: 'NL_QUERY',
+    caseId,
+    resourceType: 'case',
+    resourceId: caseId,
+    metadata: { question, threadId: actualThreadId, isChat: true, fileAttached: !!evidenceFileId },
+    ipAddress: req.ip,
   });
 
   if ('pendingApproval' in result) {
-    return AppResponse.ok(res, 'Query requires human approval.', result);
+    AppResponse.ok(res, 'Query requires human approval.', result);
+    return;
   }
   AppResponse.ok(res, 'Chat query executed.', result);
 }
 
 export async function handleResumeQuery(req: Request, res: Response): Promise<void> {
-  const threadId = req.params.threadId as string;
-  const { decision } = req.body;
-  if (!threadId || !decision) throw AppError.badRequest(400, 'threadId and decision required');
+  const user = sessionUser(req);
+  const threadId = threadIdSchema.parse(req.params.threadId);
+  const { decision } = resumeSchema.parse(req.body ?? {});
 
-  const sessionUser = (req as any).session?.user;
-  if (!sessionUser) throw AppError.unauthorized(401, 'Not authenticated');
-
-  const { agenticRagApp } = await import('../rag/workflow.js');
-  const snapshot = await agenticRagApp.getState({ configurable: { thread_id: threadId } });
-  const threadState = snapshot.values as any;
-
-  if (!threadState || !snapshot.next || snapshot.next.length === 0) {
+  const { owner, waiting } = await pausedState(threadId);
+  if (!waiting) {
     throw AppError.badRequest(400, 'Thread is not waiting for approval or does not exist.');
   }
-
-  if (threadState.userId && threadState.userId !== sessionUser.id) {
+  // A paused write with no recorded owner or case cannot be authorised, so nobody resumes it.
+  if (!owner.userId || !owner.caseId) {
+    throw AppError.forbidden(403, 'This thread has no recorded owner and case.');
+  }
+  if (owner.userId !== user.id) {
     throw AppError.forbidden(403, 'You can only resume threads you submitted.');
   }
+  await authoriseCase(user, owner.caseId, 'approveWrite');
 
-  if (threadState.caseId) {
-    const { requireCaseAccess } = await import('../auth/case-access.service.js');
-    await requireCaseAccess({ id: sessionUser.id, role: sessionUser.role, policeStationId: sessionUser.policeStationId }, threadState.caseId, 'approveWrite');
-  }
-
-  const result = await resumeChatQuery(threadId, decision, sessionUser);
+  const result = await resumeChatQuery(threadId, decision, {
+    id: user.id,
+    role: user.role,
+    policeStationId: user.policeStationId ?? undefined,
+  });
   await logAuditAction({
-    userId: sessionUser.id, action: 'GRAPH_WRITE', resourceType: 'case', resourceId: threadState.caseId,
-    metadata: { threadId, decision, action: 'resume' }, ipAddress: req.ip
+    userId: user.id,
+    action: 'GRAPH_WRITE',
+    caseId: owner.caseId,
+    resourceType: 'case',
+    resourceId: owner.caseId,
+    metadata: { threadId, decision, action: 'resume' },
+    ipAddress: req.ip,
   });
 
   AppResponse.ok(res, 'Chat query resumed.', result);

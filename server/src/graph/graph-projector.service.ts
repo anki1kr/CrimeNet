@@ -249,7 +249,8 @@ async function unwindMerge(data: any[], cypher: string) {
 
 async function projectMentions(caseId: string) {
     const mentions = await prisma.personEvidenceMention.findMany({ 
-        where: { person: { caseLinks: { some: { caseId } } } } 
+        // Only this case's evidence: the person's mentions elsewhere belong to other cases.
+        where: { person: { caseLinks: { some: { caseId } } }, evidenceFile: { caseId } } 
     });
     const edges = mentions.map(m => ({ 
         id: m.id, caseId, personId: m.personId, evidenceId: m.evidenceFileId, 

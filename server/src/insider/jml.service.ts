@@ -22,11 +22,12 @@ export class JmlService {
   public static verifyWebhookSignature(payloadStr: string, signatureHeader: string): boolean {
     const secret = env.JML_WEBHOOK_SECRET;
     if (!secret) {
-      logger.warn('JML_WEBHOOK_SECRET not configured. Accepting unverified webhook.');
-      return true; // Or false in strict production
+      logger.warn('JML_WEBHOOK_SECRET not configured. Personnel webhooks are refused.');
+      return false;
     }
-    const expected = crypto.createHmac('sha256', secret).update(payloadStr).digest('hex');
-    return expected === signatureHeader;
+    const expected = Buffer.from(crypto.createHmac('sha256', secret).update(payloadStr).digest('hex'));
+    const received = Buffer.from(signatureHeader);
+    return received.length === expected.length && crypto.timingSafeEqual(received, expected);
   }
 
   /**

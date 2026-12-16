@@ -52,7 +52,10 @@ describe('Graph Analytics - Cypher Builders & Integration', () => {
             expect(p1InB).toBeUndefined(); // Case B should not leak Person 1
             
         } finally {
-            await session.run(`MATCH (n) DETACH DELETE n`);
+            // Only what this test created: the database may hold a projected case graph.
+            await session.run(`
+                MATCH (n) WHERE n.id IN ['p1', 'p2', 'ph1', 'caseA', 'caseB'] DETACH DELETE n
+            `);
             await session.close();
         }
     });

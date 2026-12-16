@@ -5,6 +5,9 @@ import { AppResponse } from '../types/app-response.js';
 import { getZoneScores } from '../geospatial/zone-cache.repository.js';
 import { computeZoneRiskScores } from '../geospatial/zone-risk.service.js';
 import { upsertZoneScores } from '../geospatial/zone-cache.repository.js';
+import { logAuditAction } from '../audit/audit.service.js';
+import { sessionUser } from '../auth/session-user.js';
+import { listIncidents } from '../map/incidents.service.js';
 
 const mapQuerySchema = z.object({
   offenseType: z.string().min(1).optional(),
@@ -12,6 +15,33 @@ const mapQuerySchema = z.object({
   windowDays: z.coerce.number().int().min(1).max(365).optional(),
   jurisdiction: z.string().optional(),
 });
+
+const incidentQuerySchema = z.object({
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
+  offenseType: z.string().min(1).optional(),
+  jurisdictionId: z.string().min(1).optional(),
+});
+
+/** GET /api/map/incidents: case locations inside the caller's case scope. */
+export async function getMapIncidents(req: Request, res: Response): Promise<void> {
+  const user = sessionUser(req);
+  const { from, to, offenseType, jurisdictionId } = incidentQuerySchema.parse(req.query);
+  const incidents = await listIncidents(user, {
+    from: from ? new Date(from) : undefined,
+    to: to ? new Date(to) : undefined,
+    offenseType,
+    policeStationId: jurisdictionId,
+  });
+  await logAuditAction({
+    userId: user.id,
+    action: 'READ',
+    resourceType: 'map_incidents',
+    metadata: { count: incidents.length, from, to, offenseType, jurisdictionId },
+    ipAddress: req.ip,
+  });
+  AppResponse.ok(res, 'Incidents.', incidents);
+}
 
 /**
  * GET /api/map/zones

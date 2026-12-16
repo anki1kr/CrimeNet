@@ -1,413 +1,273 @@
 /**
- * Typed Graph Tools for the CrimeNet agentic NL-query pipeline.
+ * Typed graph tools for the agentic query pipeline.
  *
- * SECURITY INVARIANTS:
- * - caseId ALWAYS comes from the SERVER context (QueryGraphState.caseId),
- *   never from LLM output or user input.
- * - Every query is parameterised — no string interpolation of user values.
- * - Every query runs in a read-only Neo4j transaction with a 5 s timeout.
- * - Results include provenance (edge ids, source evidence ids).
- * - Each tool is Zod-validated before execution.
+ * Rules:
+ * - `caseId` comes from the server context, never from model output or user input.
+ * - Every node and relationship read is checked against that case (`graph/case-scope.ts`).
+ * - Queries are fixed text with parameters; model-written Cypher is never run.
+ * - Reads only, with a 5 s timeout. A failed query is an error, not an empty result.
  */
-
+import neo4j from 'neo4j-driver';
 import { z } from 'zod';
+import { LINK_TYPES, nodeInCase, pathInCase, personInCase, relInCase, type LinkType } from '../../graph/case-scope.js';
+import { queryRows, type CypherRunner } from '../../graph/cypher-runner.js';
 import { runReadOnlyCypher } from '../../graph/neo4j.client.js';
 import { logger } from '../../utils/logger.js';
 
 const TOOL_TIMEOUT_MS = 5000;
 const DEFAULT_LIMIT = 50;
 
-// ── Shared helpers ───────────────────────────────────────────────────────────
+const toolRunner: CypherRunner = (cypher, params) => runReadOnlyCypher(cypher, params, TOOL_TIMEOUT_MS);
 
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
+const linkPattern = (types: readonly LinkType[]) => types.join('|');
+const PERSON_TIES = linkPattern(['CO_OCCURRED_WITH', 'ASSOCIATED_WITH']);
+const TRANSFERS = linkPattern(['TRANSFERRED_TO', 'TRANSACTS']);
+
+/** Neo4j rejects a float where it wants an integer, and JS numbers are floats. */
+const limitParam = (limit: number) => neo4j.int(limit);
+
+async function runTool(
+  run: CypherRunner,
+  tool: string,
+  caseId: string,
+  cypher: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>[]> {
+  if (!caseId) throw new Error('A graph tool needs the case it is reading');
+  logger.debug({ tool, caseId }, '[graph-tools] query');
+  return queryRows(run, cypher, { ...params, caseId });
 }
 
-function mapRecord(rec: any): Record<string, unknown> {
-  const row: Record<string, unknown> = {};
-  rec.keys.forEach((key: string) => {
-    let val = rec.get(key);
-    if (val && typeof val === 'object' && typeof val.toNumber === 'function') {
-      val = val.toNumber();
-    } else if (val && val.properties) {
-      val = val.properties;
-    }
-    row[key] = val;
-  });
-  return row;
+/** Time bounds on a relationship. Ownership has no date of its own and is not filtered. */
+function timeFilter(rel: string, from?: string, to?: string): string {
+  const bounds = [
+    from ? `datetime(${rel}.occurredAt) >= datetime($from)` : null,
+    to ? `datetime(${rel}.occurredAt) <= datetime($to)` : null,
+  ].filter(Boolean);
+  return bounds.length === 0 ? 'true' : `(type(${rel}) = 'OWNS' OR (${bounds.join(' AND ')}))`;
 }
 
-async function runTool(cypher: string, params: Record<string, unknown>): Promise<Record<string, unknown>[]> {
-  const res = await runReadOnlyCypher(cypher, params, TOOL_TIMEOUT_MS);
-  return res.records.map(mapRecord);
-}
+// ── Input schemas ────────────────────────────────────────────────────────────
 
-// ── Tool input schemas ───────────────────────────────────────────────────────
+const id = z.string().cuid();
+const when = z.string().datetime().optional();
 
 export const FindPersonSchema = z.object({
   name: z.string().min(1).max(200).describe('Name or partial name to search for'),
 });
-
-export const GetProfileSchema = z.object({
-  personId: z.string().cuid().describe('Person node id'),
-});
-
+export const GetProfileSchema = z.object({ personId: id.describe('Person node id') });
 export const NeighborsSchema = z.object({
-  personId: z.string().cuid(),
+  personId: id,
   depth: z.number().int().min(1).max(3).default(1),
-  edgeTypes: z.array(z.enum(['CALLED', 'TRANSFERRED_TO', 'CO_OCCURRED_WITH', 'ASSOCIATED_WITH', 'OWNS'])).optional(),
-  from: z.string().datetime().optional().describe('ISO datetime lower bound'),
-  to: z.string().datetime().optional().describe('ISO datetime upper bound'),
+  edgeTypes: z.array(z.enum(LINK_TYPES)).optional(),
+  from: when.describe('ISO datetime lower bound'),
+  to: when.describe('ISO datetime upper bound'),
 });
-
-export const PathBetweenSchema = z.object({
-  personAId: z.string().cuid(),
-  personBId: z.string().cuid(),
-  maxHops: z.number().int().min(1).max(6).default(4),
-});
-
+export const PathBetweenSchema = z
+  .object({ personAId: id, personBId: id, maxHops: z.number().int().min(1).max(6).default(4) })
+  .refine((v) => v.personAId !== v.personBId, { message: 'Choose two different people' });
 export const CallsBetweenSchema = z.object({
-  phoneAId: z.string().cuid(),
-  phoneBId: z.string().cuid(),
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
+  phoneAId: id,
+  phoneBId: id,
+  from: when,
+  to: when,
   limit: z.number().int().min(1).max(100).default(DEFAULT_LIMIT),
 });
-
-export const TopContactsSchema = z.object({
-  personId: z.string().cuid(),
-  limit: z.number().int().min(1).max(20).default(10),
-});
-
-export const CommonContactsSchema = z.object({
-  personAId: z.string().cuid(),
-  personBId: z.string().cuid(),
-});
-
+export const TopContactsSchema = z.object({ personId: id, limit: z.number().int().min(1).max(20).default(10) });
+export const CommonContactsSchema = z.object({ personAId: id, personBId: id });
 export const MoneyFlowSchema = z.object({
-  accountId: z.string().cuid(),
+  accountId: id,
   direction: z.enum(['IN', 'OUT', 'BOTH']).default('BOTH'),
   depth: z.number().int().min(1).max(3).default(1),
-  minAmount: z.number().optional(),
+  minAmount: z.number().nonnegative().optional(),
   limit: z.number().int().min(1).max(100).default(DEFAULT_LIMIT),
 });
-
 export const TimelineSchema = z.object({
-  entityId: z.string().cuid(),
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
+  entityId: id,
+  from: when,
+  to: when,
   limit: z.number().int().min(1).max(100).default(DEFAULT_LIMIT),
 });
+export const CommunityOfSchema = z.object({ personId: id });
+export const CentralityTopSchema = z.object({ limit: z.number().int().min(1).max(20).default(10) });
 
-export const EvidenceForSchema = z.object({
-  entityId: z.string().cuid(),
-  limit: z.number().int().min(1).max(50).default(20),
-});
+// ── Tools ────────────────────────────────────────────────────────────────────
 
-export const CommunityOfSchema = z.object({
-  personId: z.string().cuid(),
-});
-
-export const CentralityTopSchema = z.object({
-  limit: z.number().int().min(1).max(20).default(10),
-});
-
-// ── Tool implementations ─────────────────────────────────────────────────────
-
-/**
- * Searches for persons in a case by name (case-insensitive, partial match).
- * Returns id + fullName + aliases so the LLM can choose the right person.
- */
-export async function findPerson(
-  input: z.infer<typeof FindPersonSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** People of the case whose name or alias contains the text. */
+export async function findPerson(input: z.input<typeof FindPersonSchema>, caseId: string, run = toolRunner) {
   const { name } = FindPersonSchema.parse(input);
-  const cypher = `
-    MATCH (p:Person)-[:LINKED_TO_CASE {caseId: $caseId}]->(dummy)
-    WHERE toLower(p.fullName) CONTAINS toLower($name)
-       OR any(alias IN p.aliases WHERE toLower(alias) CONTAINS toLower($name))
-    RETURN p.id AS personId, p.fullName AS fullName, p.aliases AS aliases
-    LIMIT $limit
-  `;
-  // The LINKED_TO_CASE edge doesn't exist — we scope via personCase table at the
-  // application layer. Use the Postgres-backed lookup for grounding.
-  // For the Neo4j graph (which only has ASSOCIATED_WITH etc.), we search by id.
-  // This tool is primarily for grounding before graph traversal.
-  const fallbackCypher = `
-    MATCH (p:Person)
-    WHERE toLower(p.fullName) CONTAINS toLower($name)
-       OR any(alias IN p.aliases WHERE toLower(alias) CONTAINS toLower($name))
-    RETURN p.id AS personId, p.fullName AS fullName, p.aliases AS aliases
-    LIMIT $limit
-  `;
-  logger.debug({ name, caseId }, '[graph-tools] findPerson');
-  try {
-    return await runTool(fallbackCypher, { name, caseId, limit: DEFAULT_LIMIT });
-  } catch (err) {
-    logger.warn(err, '[graph-tools] findPerson failed');
-    return [];
-  }
+  return runTool(run, 'findPerson', caseId, `
+    MATCH (p:Person)-[:INVOLVED_IN]->(:Case {id: $caseId})
+    WHERE toLower(coalesce(p.fullName, '')) CONTAINS toLower($name)
+       OR any(alias IN coalesce(p.aliases, []) WHERE toLower(alias) CONTAINS toLower($name))
+    RETURN DISTINCT p.id AS personId, p.fullName AS fullName, p.aliases AS aliases
+    ORDER BY fullName LIMIT $limit
+  `, { name, limit: limitParam(DEFAULT_LIMIT) });
 }
 
-/**
- * Returns full profile for a person node, including owned assets.
- */
-export async function getProfile(
-  input: z.infer<typeof GetProfileSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** A person of the case with the assets recorded as theirs. Empty for anyone else. */
+export async function getProfile(input: z.input<typeof GetProfileSchema>, caseId: string, run = toolRunner) {
   const { personId } = GetProfileSchema.parse(input);
-  const cypher = `
+  return runTool(run, 'getProfile', caseId, `
     MATCH (p:Person {id: $personId})
+    WHERE ${personInCase('p')}
     OPTIONAL MATCH (p)-[o:OWNS]->(asset)
-    WHERE o.caseId = $caseId OR o.caseId IS NULL
-    RETURN p AS person,
-           collect({assetType: o.assetType, asset: asset}) AS assets
+    WHERE ${relInCase('o')}
+    RETURN p {.id, .fullName, .aliases} AS person,
+           [a IN collect(DISTINCT asset) | {
+             assetId: a.id, assetType: labels(a)[0],
+             label: coalesce(a.number, a.accountNumber, a.plateNumber)
+           }] AS assets
     LIMIT 1
-  `;
-  logger.debug({ personId, caseId }, '[graph-tools] getProfile');
-  return runTool(cypher, { personId, caseId });
+  `, { personId });
 }
 
-/**
- * Returns N-hop neighbours of a person within this case.
- * depth ≤ 3, with optional edge-type and time-range filters.
- */
-export async function neighbors(
-  input: z.infer<typeof NeighborsSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** Everything within `depth` hops of a person, along links of this case only. */
+export async function neighbors(input: z.input<typeof NeighborsSchema>, caseId: string, run = toolRunner) {
   const { personId, depth, edgeTypes, from, to } = NeighborsSchema.parse(input);
-  const d = clamp(depth, 1, 3);
-  const edgeFilter = edgeTypes && edgeTypes.length > 0
-    ? `:${edgeTypes.join('|')}`
-    : '';
-  let timeFilter = '';
-  if (from) timeFilter += ' AND r.occurredAt >= datetime($from)';
-  if (to) timeFilter += ' AND r.occurredAt <= datetime($to)';
-  const cypher = `
-    MATCH (p:Person {id: $personId})-[r${edgeFilter}*1..${d}]-(neighbor)
-    WHERE r[0].caseId = $caseId${timeFilter}
-    RETURN DISTINCT neighbor.id AS neighborId,
-           neighbor.fullName AS fullName,
-           type(r[0]) AS relType,
-           r[0].id AS edgeId
-    LIMIT $limit
-  `;
-  logger.debug({ personId, caseId, depth: d }, '[graph-tools] neighbors');
-  return runTool(cypher, { personId, caseId, from: from ?? null, to: to ?? null, limit: DEFAULT_LIMIT });
+  const types = linkPattern(edgeTypes?.length ? edgeTypes : LINK_TYPES);
+  return runTool(run, 'neighbors', caseId, `
+    MATCH path = (p:Person {id: $personId})-[:${types}*1..${depth}]-(neighbor)
+    WHERE neighbor <> p AND ${pathInCase('path')}
+      AND all(rel IN relationships(path) WHERE ${timeFilter('rel', from, to)})
+    WITH neighbor, path ORDER BY length(path)
+    WITH neighbor, head(collect(path)) AS shortest
+    WITH neighbor, shortest, last(relationships(shortest)) AS via
+    RETURN neighbor.id AS neighborId,
+           coalesce(neighbor.fullName, neighbor.number, neighbor.accountNumber, neighbor.plateNumber) AS fullName,
+           type(via) AS relType, via.id AS edgeId, via.sourceEvidenceId AS sourceEvidenceId,
+           length(shortest) AS hops
+    ORDER BY hops, neighborId LIMIT $limit
+  `, { personId, from, to, limit: limitParam(DEFAULT_LIMIT) });
 }
 
-/**
- * Finds the shortest path(s) between two persons.
- * maxHops ≤ 6.
- */
-export async function pathBetween(
-  input: z.infer<typeof PathBetweenSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** The shortest chain of case links between two people of the case. */
+export async function pathBetween(input: z.input<typeof PathBetweenSchema>, caseId: string, run = toolRunner) {
   const { personAId, personBId, maxHops } = PathBetweenSchema.parse(input);
-  const hops = clamp(maxHops, 1, 6);
-  const cypher = `
-    MATCH path = shortestPath(
-      (a:Person {id: $personAId})-[r*1..${hops}]-(b:Person {id: $personBId})
-    )
-    WHERE all(rel IN relationships(path) WHERE rel.caseId = $caseId)
+  return runTool(run, 'pathBetween', caseId, `
+    MATCH (a:Person {id: $personAId}), (b:Person {id: $personBId})
+    WHERE ${personInCase('a')} AND ${personInCase('b')}
+    MATCH path = shortestPath((a)-[:${linkPattern(LINK_TYPES)}*1..${maxHops}]-(b))
+    WHERE ${pathInCase('path')}
     RETURN [n IN nodes(path) | n.id] AS nodeIds,
-           [n IN nodes(path) | n.fullName] AS names,
+           [n IN nodes(path) | coalesce(n.fullName, n.number, n.accountNumber)] AS names,
            [rel IN relationships(path) | type(rel)] AS relTypes,
+           [rel IN relationships(path) | rel.id] AS edgeIds,
            length(path) AS hops
     LIMIT 5
-  `;
-  logger.debug({ personAId, personBId, caseId, maxHops: hops }, '[graph-tools] pathBetween');
-  return runTool(cypher, { personAId, personBId, caseId });
+  `, { personAId, personBId });
 }
 
-/**
- * Returns CDR records (CALLED edges) between two phones in this case.
- */
-export async function callsBetween(
-  input: z.infer<typeof CallsBetweenSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** Call records of this case between two phones. */
+export async function callsBetween(input: z.input<typeof CallsBetweenSchema>, caseId: string, run = toolRunner) {
   const { phoneAId, phoneBId, from, to, limit } = CallsBetweenSchema.parse(input);
-  let timeFilter = '';
-  if (from) timeFilter += ' AND r.occurredAt >= datetime($from)';
-  if (to) timeFilter += ' AND r.occurredAt <= datetime($to)';
-  const cypher = `
-    MATCH (a:Phone {id: $phoneAId})-[r:CALLED]->(b:Phone {id: $phoneBId})
-    WHERE r.caseId = $caseId${timeFilter}
-    RETURN r.id AS edgeId, r.occurredAt AS occurredAt,
-           r.durationSeconds AS durationSeconds,
-           r.confidenceScore AS confidence
-    ORDER BY r.occurredAt DESC
-    LIMIT $limit
-  `;
-  logger.debug({ phoneAId, phoneBId, caseId }, '[graph-tools] callsBetween');
-  return runTool(cypher, { phoneAId, phoneBId, caseId, from: from ?? null, to: to ?? null, limit: clamp(limit, 1, 100) });
+  return runTool(run, 'callsBetween', caseId, `
+    MATCH (:Phone {id: $phoneAId})-[r:CALLED]-(:Phone {id: $phoneBId})
+    WHERE ${relInCase('r')} AND ${timeFilter('r', from, to)}
+    RETURN r.id AS edgeId, r.occurredAt AS occurredAt, r.durationSeconds AS durationSeconds,
+           r.confidenceScore AS confidence, r.sourceEvidenceId AS sourceEvidenceId
+    ORDER BY occurredAt DESC LIMIT $limit
+  `, { phoneAId, phoneBId, from, to, limit: limitParam(limit) });
 }
 
-/**
- * Returns the top N contacts for a person by call/transaction frequency.
- */
-export async function topContacts(
-  input: z.infer<typeof TopContactsSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** The people most often tied to a person by co-occurrence or association. */
+export async function topContacts(input: z.input<typeof TopContactsSchema>, caseId: string, run = toolRunner) {
   const { personId, limit } = TopContactsSchema.parse(input);
-  const cypher = `
-    MATCH (p:Person {id: $personId})-[r:CO_OCCURRED_WITH|ASSOCIATED_WITH]-(other:Person)
-    WHERE r.caseId = $caseId
-    RETURN other.id AS contactId, other.fullName AS fullName,
-           count(r) AS interactions
-    ORDER BY interactions DESC
-    LIMIT $limit
-  `;
-  logger.debug({ personId, caseId }, '[graph-tools] topContacts');
-  return runTool(cypher, { personId, caseId, limit: clamp(limit, 1, 20) });
+  return runTool(run, 'topContacts', caseId, `
+    MATCH (p:Person {id: $personId})-[r:${PERSON_TIES}]-(other:Person)
+    WHERE ${personInCase('p')} AND ${personInCase('other')} AND ${relInCase('r')}
+    RETURN other.id AS contactId, other.fullName AS fullName, count(DISTINCT r) AS interactions
+    ORDER BY interactions DESC, contactId LIMIT $limit
+  `, { personId, limit: limitParam(limit) });
 }
 
-/**
- * Returns persons who are connected to BOTH personA and personB in this case.
- */
-export async function commonContacts(
-  input: z.infer<typeof CommonContactsSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** People of the case tied to both of two people. */
+export async function commonContacts(input: z.input<typeof CommonContactsSchema>, caseId: string, run = toolRunner) {
   const { personAId, personBId } = CommonContactsSchema.parse(input);
-  const cypher = `
-    MATCH (a:Person {id: $personAId})-[r1]-(common:Person)-[r2]-(b:Person {id: $personBId})
-    WHERE r1.caseId = $caseId AND r2.caseId = $caseId
+  return runTool(run, 'commonContacts', caseId, `
+    MATCH (a:Person {id: $personAId})-[r1:${PERSON_TIES}]-(common:Person)-[r2:${PERSON_TIES}]-(b:Person {id: $personBId})
+    WHERE ${personInCase('a')} AND ${personInCase('b')} AND ${personInCase('common')}
+      AND ${relInCase('r1')} AND ${relInCase('r2')}
       AND common.id <> $personAId AND common.id <> $personBId
     RETURN DISTINCT common.id AS personId, common.fullName AS fullName,
            type(r1) AS relToA, type(r2) AS relToB
-    LIMIT $limit
-  `;
-  logger.debug({ personAId, personBId, caseId }, '[graph-tools] commonContacts');
-  return runTool(cypher, { personAId, personBId, caseId, limit: DEFAULT_LIMIT });
+    ORDER BY personId LIMIT $limit
+  `, { personAId, personBId, limit: limitParam(DEFAULT_LIMIT) });
 }
 
-/**
- * Traces money flow from/to a bank account (TRANSFERRED_TO edges) up to depth hops.
- */
-export async function moneyFlow(
-  input: z.infer<typeof MoneyFlowSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** Transfers of this case out of, into, or either way from an account. */
+export async function moneyFlow(input: z.input<typeof MoneyFlowSchema>, caseId: string, run = toolRunner) {
   const { accountId, direction, depth, minAmount, limit } = MoneyFlowSchema.parse(input);
-  const d = clamp(depth, 1, 3);
-  const dirArrow = direction === 'IN' ? '<-' : (direction === 'OUT' ? '->' : '-');
-  const amountFilter = minAmount != null ? ' AND r.amount >= $minAmount' : '';
-  const cypher = direction === 'BOTH'
-    ? `MATCH (a:BankAccount {id: $accountId})-[r:TRANSFERRED_TO*1..${d}]-(other:BankAccount)
-       WHERE all(rel IN r WHERE rel.caseId = $caseId${amountFilter ? ' AND rel.amount >= $minAmount' : ''})
-       RETURN other.id AS accountId, other.accountNumber AS accountNumber,
-              r[0].amount AS amount, r[0].occurredAt AS occurredAt
-       LIMIT $limit`
-    : `MATCH (a:BankAccount {id: $accountId})${dirArrow === '->' ? '' : '<'}[r:TRANSFERRED_TO*1..${d}]${dirArrow === '->' ? '' : '>'}(other:BankAccount)
-       WHERE all(rel IN r WHERE rel.caseId = $caseId${amountFilter})
-       RETURN other.id AS accountId, other.accountNumber AS accountNumber,
-              r[0].amount AS amount, r[0].occurredAt AS occurredAt
-       LIMIT $limit`;
-  const safeCypher = `
-    MATCH (a:BankAccount {id: $accountId})-[r:TRANSFERRED_TO*1..${d}]-(other:BankAccount)
-    WHERE all(rel IN r WHERE rel.caseId = $caseId)
-    RETURN other.id AS accountId, r[0].amount AS amount, r[0].occurredAt AS occurredAt
-    LIMIT $limit
-  `;
-  logger.debug({ accountId, caseId, direction, depth: d }, '[graph-tools] moneyFlow');
-  return runTool(safeCypher, { accountId, caseId, minAmount: minAmount ?? 0, limit: clamp(limit, 1, 100) });
+  const hop = `-[r:${TRANSFERS}*1..${depth}]-`;
+  const arrow = direction === 'OUT' ? `${hop}>` : direction === 'IN' ? `<${hop}` : hop;
+  return runTool(run, 'moneyFlow', caseId, `
+    MATCH (a:BankAccount {id: $accountId})${arrow}(other:BankAccount)
+    WHERE other <> a
+      AND all(rel IN r WHERE ${relInCase('rel')} AND ($minAmount IS NULL OR rel.amount >= $minAmount))
+    WITH other, r ORDER BY size(r)
+    WITH other, head(collect(r)) AS chain
+    WITH other, chain, last(chain) AS via
+    RETURN other.id AS accountId, coalesce(other.accountNumber, other.number) AS accountNumber,
+           via.amount AS amount, via.occurredAt AS occurredAt, via.id AS edgeId,
+           size(chain) AS hops
+    ORDER BY hops, accountId LIMIT $limit
+  `, { accountId, minAmount: minAmount ?? null, limit: limitParam(limit) });
 }
 
-/**
- * Returns a chronological timeline of all events involving an entity.
- */
-export async function timeline(
-  input: z.infer<typeof TimelineSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** Dated and undated links of one entity, oldest first. */
+export async function timeline(input: z.input<typeof TimelineSchema>, caseId: string, run = toolRunner) {
   const { entityId, from, to, limit } = TimelineSchema.parse(input);
-  let timeFilter = '';
-  if (from) timeFilter += ' AND r.occurredAt >= datetime($from)';
-  if (to) timeFilter += ' AND r.occurredAt <= datetime($to)';
-  const cypher = `
-    MATCH (e)-[r]-(other)
-    WHERE (e.id = $entityId) AND r.caseId = $caseId${timeFilter}
-    RETURN type(r) AS eventType, r.occurredAt AS occurredAt,
-           r.id AS edgeId, other.id AS otherId
-    ORDER BY r.occurredAt ASC
-    LIMIT $limit
-  `;
-  logger.debug({ entityId, caseId }, '[graph-tools] timeline');
-  return runTool(cypher, { entityId, caseId, from: from ?? null, to: to ?? null, limit: clamp(limit, 1, 100) });
+  return runTool(run, 'timeline', caseId, `
+    MATCH (e)-[r:${linkPattern(LINK_TYPES)}]-(other)
+    WHERE e.id = $entityId AND ${nodeInCase('e')} AND ${nodeInCase('other')}
+      AND ${relInCase('r')} AND ${timeFilter('r', from, to)}
+    RETURN type(r) AS eventType, r.occurredAt AS occurredAt, r.id AS edgeId, other.id AS otherId
+    ORDER BY occurredAt ASC LIMIT $limit
+  `, { entityId, from, to, limit: limitParam(limit) });
 }
 
-/**
- * Returns the community label for a person from the latest analytics snapshot.
- * Falls back to graph traversal if no snapshot is available.
- */
-export async function communityOf(
-  input: z.infer<typeof CommunityOfSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+// ── Analytics ────────────────────────────────────────────────────────────────
+
+/** The stored analytics result of a case. Snapshots hold a plain list of rows. */
+async function snapshotRows<T>(caseId: string, kind: string, row: z.ZodType<T>): Promise<T[] | null> {
+  const prisma = (await import('../../lib/db.js')).default;
+  const snapshot = await prisma.analyticsSnapshot.findUnique({
+    where: { caseId_kind: { caseId, kind } },
+    select: { payload: true },
+  });
+  const parsed = z.array(row).safeParse(snapshot?.payload);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The person's community in the latest analysis, otherwise their direct ties. */
+export async function communityOf(input: z.input<typeof CommunityOfSchema>, caseId: string, run = toolRunner) {
   const { personId } = CommunityOfSchema.parse(input);
-  // Import prisma lazily to avoid circular deps
-  const prisma = (await import('../../lib/db.js')).default;
-  const snapshot = await prisma.analyticsSnapshot.findUnique({
-    where: { caseId_kind: { caseId, kind: 'community' } },
-    select: { payload: true },
-  });
-  if (snapshot?.payload) {
-    const payload = snapshot.payload as any;
-    const community = Array.isArray(payload.communities)
-      ? payload.communities.find((c: any) => c.personId === personId)
-      : null;
-    if (community) return [{ personId, communityId: community.communityId }];
-  }
-  // Fallback: 1-hop connected component approximation
-  const cypher = `
-    MATCH (p:Person {id: $personId})-[r]-(neighbor:Person)
-    WHERE r.caseId = $caseId
-    RETURN neighbor.id AS neighborId, neighbor.fullName AS fullName,
-           type(r) AS relType
-    LIMIT 20
-  `;
-  logger.debug({ personId, caseId }, '[graph-tools] communityOf');
-  return runTool(cypher, { personId, caseId });
+  const members = await snapshotRows(caseId, 'community', z.object({ personId: z.string(), communityId: z.number() }));
+  const member = members?.find((m) => m.personId === personId);
+  if (member) return [{ personId, communityId: member.communityId }];
+
+  return runTool(run, 'communityOf', caseId, `
+    MATCH (p:Person {id: $personId})-[r:${PERSON_TIES}]-(neighbor:Person)
+    WHERE ${personInCase('p')} AND ${personInCase('neighbor')} AND ${relInCase('r')}
+    RETURN neighbor.id AS neighborId, neighbor.fullName AS fullName, type(r) AS relType
+    ORDER BY neighborId LIMIT $limit
+  `, { personId, limit: limitParam(20) });
 }
 
-/**
- * Returns the top N most central persons in a case.
- * Uses the latest analytics snapshot if available.
- */
-export async function centralityTop(
-  input: z.infer<typeof CentralityTopSchema>,
-  caseId: string,
-): Promise<Record<string, unknown>[]> {
+/** The most central people of the case: from the latest analysis, otherwise by link count. */
+export async function centralityTop(input: z.input<typeof CentralityTopSchema>, caseId: string, run = toolRunner) {
   const { limit } = CentralityTopSchema.parse(input);
-  const prisma = (await import('../../lib/db.js')).default;
-  const snapshot = await prisma.analyticsSnapshot.findUnique({
-    where: { caseId_kind: { caseId, kind: 'centrality' } },
-    select: { payload: true },
-  });
-  if (snapshot?.payload) {
-    const payload = snapshot.payload as any;
-    const nodes = Array.isArray(payload.nodes) ? payload.nodes : [];
-    return nodes.slice(0, clamp(limit, 1, 20)).map((n: any) => ({
-      personId: n.personId,
-      fullName: n.fullName,
-      score: n.score,
-    }));
-  }
-  // Fallback: degree centrality approximation from graph
-  const cypher = `
-    MATCH (p:Person)-[r]-(other)
-    WHERE r.caseId = $caseId
+  const ranked = await snapshotRows(
+    caseId,
+    'centrality',
+    z.object({ personId: z.string(), fullName: z.string().nullable(), score: z.number() }),
+  );
+  if (ranked) return ranked.slice(0, limit);
+
+  return runTool(run, 'centralityTop', caseId, `
+    MATCH (p:Person)-[r:${linkPattern(LINK_TYPES)}]-()
+    WHERE ${personInCase('p')} AND ${relInCase('r')}
     RETURN p.id AS personId, p.fullName AS fullName, count(r) AS degree
-    ORDER BY degree DESC
-    LIMIT $limit
-  `;
-  logger.debug({ caseId }, '[graph-tools] centralityTop');
-  return runTool(cypher, { caseId, limit: clamp(limit, 1, 20) });
+    ORDER BY degree DESC, personId LIMIT $limit
+  `, { limit: limitParam(limit) });
 }

@@ -1,5 +1,6 @@
 import { StateGraph, END, START, Command } from '@langchain/langgraph';
 import { RagGraphAnnotation, type RagGraphState } from './state.js';
+import { AppError } from '../types/app-error.js';
 import { analyzeQuery } from './analyzer.js';
 import { retrieveNarrative, type RetrievedChunk } from './retriever.js';
 import { evaluateRetrieval, type CragEvaluation } from './crag.js';
@@ -220,20 +221,20 @@ export async function resumeChatQuery(
   const snapshot = await agenticRagApp.getState(config);
 
   if (!snapshot.next || snapshot.next.length === 0) {
-    throw new Error('Thread is not waiting for approval');
+    throw AppError.conflict(409, 'Thread is not waiting for approval');
   }
 
   const currentState = snapshot.values as RagGraphState;
 
   if (currentState.userId && currentState.userId !== user.id) {
-    throw new Error('Forbidden: You can only resume threads you submitted.');
+    throw AppError.forbidden(403, 'You can only resume threads you submitted.');
   }
 
   if (user.role === 'INSPECTOR') {
     const prisma = (await import('../lib/db.js')).default;
     const caseRec = await prisma.case.findUnique({ where: { id: currentState.caseId } });
     if (!caseRec || caseRec.policeStationId !== user.policeStationId) {
-      throw new Error('Forbidden: You can only approve proposals for cases in your own police station.');
+      throw AppError.forbidden(403, 'You can only approve proposals for cases in your own police station.');
     }
   }
 
@@ -262,7 +263,7 @@ export async function executeAgenticNlQuery(
   const threadId = randomUUID();
   const res = await submitChatQuery(caseId, userId, question, threadId);
   if ('pendingApproval' in res) {
-    throw new Error('Graph suspended for approval, which is not supported in the legacy endpoint.');
+    throw AppError.conflict(409, 'This request needs approval. Use the case chat.');
   }
   return res;
 }

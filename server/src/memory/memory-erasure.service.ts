@@ -2,6 +2,7 @@ import prisma from '../lib/db.js';
 import { env } from '../env.js';
 import crypto from 'node:crypto';
 import { logAuditAction } from '../audit/audit.service.js';
+import { AppError } from '../types/app-error.js';
 
 export async function eraseThread(threadId: string, userId: string): Promise<void> {
   const thread = await prisma.chatThread.findUnique({
@@ -9,14 +10,13 @@ export async function eraseThread(threadId: string, userId: string): Promise<voi
     include: { messages: true }
   });
 
-  if (!thread) throw new Error('Thread not found');
-  if (thread.userId !== userId) throw new Error('Unauthorized');
+  if (!thread || thread.userId !== userId) throw AppError.notFound(404, 'Thread not found');
 
-  // Check legal hold (assuming we have a flag on case or similar, skipping full implementation if missing from schema, but we'll mock it for now)
+  // Legal hold is not modelled yet; a closed case freezes its memory.
   const caseObj = await prisma.case.findUnique({ where: { id: thread.caseId } });
   // If case is closed, memory is frozen
   if (caseObj?.status === 'CLOSED') {
-    throw new Error('Cannot erase memory on a closed case.');
+    throw AppError.conflict(409, 'Cannot erase memory on a closed case.');
   }
 
   // Hash what was erased for audit
@@ -26,19 +26,20 @@ export async function eraseThread(threadId: string, userId: string): Promise<voi
   }
   const erasedHash = hash.digest('hex');
 
+  // Recorded before anything is destroyed: if the audit write fails, nothing is erased.
+  await logAuditAction({
+    userId,
+    action: 'ERASE',
+    caseId: thread.caseId,
+    resourceType: 'chat_thread',
+    resourceId: threadId,
+    metadata: { erasedHash },
+  });
+
   // Redact messages
   await prisma.chatMessage.updateMany({
     where: { threadId },
     data: { redactedAt: new Date(), content: '[REDACTED]' }
-  });
-
-  await logAuditAction({
-    action: 'DELETE',
-    caseId: thread.caseId,
-    actorId: userId,
-    targetId: threadId,
-    targetType: 'THREAD',
-    metadata: { erasedHash }
   });
 }
 
@@ -57,17 +58,16 @@ export async function cleanupExpiredThreads(): Promise<void> {
   });
 }
 
-export async function exportCaseMemory(caseId: string, userId: string): Promise<any> {
+export async function exportCaseMemory(caseId: string, userId: string) {
   const facts = await prisma.caseFact.findMany({ where: { caseId } });
   const journal = await prisma.caseJournalEntry.findMany({ where: { caseId } });
   
   await logAuditAction({
+    userId,
     action: 'EXPORT',
     caseId,
-    actorId: userId,
-    targetId: caseId,
-    targetType: 'CASE_MEMORY',
-    metadata: {}
+    resourceType: 'case_memory',
+    resourceId: caseId
   });
 
   return { facts, journal };

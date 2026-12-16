@@ -1,7 +1,5 @@
 import prisma from '../lib/db.js';
-// @ts-ignore
-import * as archiverPkg from 'archiver';
-const archiver = (archiverPkg as any).default || archiverPkg;
+import { ZipArchive } from 'archiver';
 import * as crypto from 'crypto';
 import { PassThrough } from 'stream';
 import { env } from '../env.js';
@@ -10,6 +8,7 @@ import { generatePdfReport } from './export-pdf.service.js';
 import { uploadStream, downloadStream } from '../storage/object-store.js';
 import { anchorOnLedger } from '../ledger/ledger-client.service.js';
 import { audit } from '../audit/audit.service.js';
+import { logger } from '../utils/logger.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export async function createCaseExport(
@@ -29,7 +28,7 @@ export async function createCaseExport(
 
   try {
     // 2. Fetch Evidence Files
-    let whereClause: any = { caseId };
+    const whereClause: Prisma.EvidenceFileWhereInput = { caseId };
     if (filters?.evidenceIds && filters.evidenceIds.length > 0) {
       whereClause.id = { in: filters.evidenceIds };
     }
@@ -39,7 +38,7 @@ export async function createCaseExport(
     const auditLogs = await prisma.auditLog.findMany({
       where: {
         caseId,
-        resourceType: 'EvidenceFile',
+        resourceType: { in: ['evidence', 'EvidenceFile'] },
         resourceId: { in: files.map(f => f.id) }
       },
       orderBy: { createdAt: 'asc' }
@@ -70,7 +69,7 @@ export async function createCaseExport(
         const spki = pubKey.export({ type: 'spki', format: 'der' }) as Buffer;
         fingerprint = crypto.createHash('sha256').update(spki).digest('hex');
       } catch (err) {
-        console.error('Failed to sign export manifest', err);
+        logger.error(err, '[case-export] failed to sign the manifest');
       }
     }
 
@@ -78,7 +77,7 @@ export async function createCaseExport(
     const pdfBuffer = await generatePdfReport(manifest);
 
     // 7. Create ZIP archive stream
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     const passThrough = new PassThrough();
     
     const zipKey = `exports/${caseId}/${record.id}.zip`;
@@ -99,9 +98,9 @@ export async function createCaseExport(
     for (const file of files) {
       try {
         const fileStream = await downloadStream(file.storageKey);
-        archive.append(fileStream as NodeJS.ReadableStream, { name: `evidence/${file.originalFileName}` });
+        archive.append(fileStream, { name: `evidence/${file.originalFileName}` });
       } catch (err) {
-        console.error(`Failed to stream file ${file.id} to export`, err);
+        logger.error(err, `[case-export] failed to add file ${file.id}`);
       }
     }
 
@@ -119,7 +118,7 @@ export async function createCaseExport(
       });
       ledgerAnchorId = anchorResp?.id;
     } catch (err) {
-      console.warn('Failed to anchor export on ledger immediately', err);
+      logger.warn(err, '[case-export] ledger anchor failed');
     }
 
     // 9. Update Record

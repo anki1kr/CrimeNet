@@ -14,17 +14,12 @@ import { z } from 'zod';
 import prisma from '../../lib/db.js';
 
 
-import { GRAPH_SCHEMA, executeNeo4jCypher, resolveMentionsInCase, CYPHER_PROMPT } from '../cypher-generator.service.js';
+
 import { runTextLlm, runStructuredLlm } from '../../lib/llm-harness.js';
 import { executeGraphWriteProposal } from '../graph-write-executor.service.js';
 import { WriteProposalSchema, type RagGraphState as QueryGraphState } from '../../rag/state.js';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { env } from '../../env.js';
-import {
-  findPerson, getProfile, neighbors, pathBetween,
-  callsBetween, topContacts, commonContacts, moneyFlow,
-  timeline, communityOf, centralityTop,
-} from '../../agent/tools/graph-tools.js';
 import { validateProposeLinkInput } from '../../agent/tools/propose-link.tool.js';
 
 // ── Intent analysis prompt (ChatPromptTemplate — user text is a variable) ───

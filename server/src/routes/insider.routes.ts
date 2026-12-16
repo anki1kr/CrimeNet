@@ -5,12 +5,21 @@ import { requirePermission } from '../auth/rbac.middleware.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
+import { sessionUser } from '../auth/session-user.js';
+import { Role } from '../auth/policy/types.js';
 import { JmlService } from '../insider/jml.service.js';
-import type { PersonnelEventPayload } from '../insider/jml.service.js';
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 
 export const insiderRouter = Router();
+
+const personnelEventSchema = z.object({
+  userId: z.string().min(1),
+  eventType: z.enum(['transfer', 'promotion', 'suspension', 'clearance_lost', 'retirement']),
+  effectiveDate: z.string().min(1),
+  newStationId: z.string().min(1).optional(),
+  newRole: z.enum(Role).optional(),
+});
 
 // Webhook from HR/Admin system
 insiderRouter.post(
@@ -26,8 +35,14 @@ insiderRouter.post(
       throw AppError.unauthorized(401, 'Invalid signature');
     }
 
-    const payload = req.body as PersonnelEventPayload;
+    const payload = personnelEventSchema.parse(req.body);
     await JmlService.processPersonnelEvent(payload);
+    await logAuditAction({
+      action: 'USER_UPDATE',
+      resourceType: 'user',
+      resourceId: payload.userId,
+      metadata: { source: 'hr-webhook', eventType: payload.eventType },
+    });
 
     return AppResponse.ok(res, 'OK', { success: true });
   })
@@ -38,11 +53,12 @@ insiderRouter.post(
   '/acknowledge-notice',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const userId = (req as any).user!.id;
+    const userId = sessionUser(req).id;
     await prisma.user.update({
       where: { id: userId },
       data: { monitoringNoticeAckAt: new Date() },
     });
+    await logAuditAction({ userId, action: 'USER_UPDATE', resourceType: 'user', resourceId: userId, metadata: { field: 'monitoringNoticeAckAt' } });
     return AppResponse.ok(res, 'OK', { success: true });
   })
 );
@@ -59,11 +75,10 @@ insiderRouter.get(
     });
 
     await logAuditAction({
-      userId: (req as any).user!.id,
-      action: 'SYSTEM_CONFIG_CHANGE' as any,
-      resourceType: 'insider' as any,
-      resourceId: 'heatmap',
-      metadata: { details: 'Viewed insider risk heatmap' },
+      userId: sessionUser(req).id,
+      action: 'READ',
+      resourceType: 'insider_heatmap',
+      metadata: { rows: scores.length },
     });
 
     return AppResponse.ok(res, 'OK', { data: scores });
@@ -75,10 +90,11 @@ insiderRouter.get(
   requireAuth,
   requirePermission('insider', 'manage'),
   asyncHandler(async (req, res) => {
-    // For now returning mock alerts or active insider cases
+    // Open insider cases stand in for alerts.
     const cases = await prisma.insiderCase.findMany({
       where: { status: 'OPEN' },
     });
+    await logAuditAction({ userId: sessionUser(req).id, action: 'READ', resourceType: 'insider_case', metadata: { rows: cases.length } });
     return AppResponse.ok(res, 'OK', { data: cases });
   })
 );

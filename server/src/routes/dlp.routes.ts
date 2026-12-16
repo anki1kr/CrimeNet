@@ -21,7 +21,7 @@ import { createTripwire, deactivateTripwire, getTripwireStats } from '../dlp/tri
 import { getBudgetStatus } from '../dlp/download-budget.service.js';
 import { registerDevice, listDevices, removeDevice } from '../dlp/network-fence.service.js';
 import { traceWatermark } from '../dlp/watermark.service.js';
-import type { Role } from '../auth/policy/types.js';
+import { sessionUser } from '../auth/session-user.js';
 
 export const dlpRouter = Router();
 export const watermarkRouter = Router();
@@ -42,7 +42,7 @@ const createTripwireSchema = z.object({
 dlpRouter.post('/tripwires',
   requirePermission('tripwire', 'write'),
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
+    const user = sessionUser(req);
     const body = createTripwireSchema.safeParse(req.body);
     if (!body.success) throw AppError.badRequest(400, body.error.message);
     const { data } = body;
@@ -51,7 +51,7 @@ dlpRouter.post('/tripwires',
       resourceId: data.resourceId,
       templateName: data.templateName,
       stationId: data.stationId,
-      createdById: user.id as string,
+      createdById: user.id,
       rotateAfterDays: data.rotateAfterDays,
     });
     AppResponse.created(res, 'Tripwire created', { id });
@@ -71,8 +71,8 @@ dlpRouter.get('/tripwires',
 dlpRouter.delete('/tripwires/:id',
   requirePermission('tripwire', 'manage'),
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
-    await deactivateTripwire(req.params.id as string, user.id as string);
+    const user = sessionUser(req);
+    await deactivateTripwire(req.params.id as string, user.id);
     AppResponse.noContent(res, 'Tripwire deactivated');
   }),
 );
@@ -81,8 +81,8 @@ dlpRouter.delete('/tripwires/:id',
 
 dlpRouter.get('/budget',
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
-    const status = await getBudgetStatus(user.id as string, user.role as Role);
+    const user = sessionUser(req);
+    const status = await getBudgetStatus(user.id, user.role);
     AppResponse.ok(res, 'Download budget status', status);
   }),
 );
@@ -96,19 +96,19 @@ const registerDeviceSchema = z.object({
 
 dlpRouter.get('/devices',
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
-    const devices = await listDevices(user.id as string);
+    const user = sessionUser(req);
+    const devices = await listDevices(user.id);
     AppResponse.ok(res, 'Registered devices', { devices });
   }),
 );
 
 dlpRouter.post('/devices',
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
+    const user = sessionUser(req);
     const body = registerDeviceSchema.safeParse(req.body);
     if (!body.success) throw AppError.badRequest(400, body.error.message);
     const id = await registerDevice({
-      userId: user.id as string,
+      userId: user.id,
       credentialId: body.data.credentialId,
       deviceName: body.data.deviceName,
     });
@@ -118,8 +118,8 @@ dlpRouter.post('/devices',
 
 dlpRouter.delete('/devices/:id',
   asyncHandler(async (req, res) => {
-    const user = (req.session as any).user;
-    await removeDevice(req.params.id as string, user.id as string);
+    const user = sessionUser(req);
+    await removeDevice(req.params.id as string, user.id);
     AppResponse.noContent(res, 'Device removed');
   }),
 );

@@ -1,4 +1,6 @@
 import type { Response } from 'express';
+// BigInt columns must serialise on every response path.
+import '../utils/bigint-json.js';
 
 
 export interface ApiResponse<T = null> {
