@@ -11,6 +11,7 @@ import {
   archiveCase,
 } from '../controllers/case.controller.js';
 import { getOverview, addJournalEntry } from '../cases/case-overview.controller.js';
+import { handleAddMember, handleListCandidates, handleRemoveMember } from '../cases/case-team.controller.js';
 
 export const caseRouter = Router();
 
@@ -55,6 +56,15 @@ caseRouter.get('/:caseId/overview',
   }),
   asyncHandler(getOverview),
 );
+
+// ── Case team ────────────────────────────────────────────────────────────────
+const mayAssign = requirePermission('case', 'assign', {
+  caseResolver: (req) => Promise.resolve(req.params.caseId as string),
+});
+
+caseRouter.get('/:caseId/team/candidates', mayAssign, asyncHandler(handleListCandidates));
+caseRouter.post('/:caseId/team', mayAssign, asyncHandler(handleAddMember));
+caseRouter.delete('/:caseId/team/:userId', mayAssign, asyncHandler(handleRemoveMember));
 
 caseRouter.post('/:caseId/journal',
   withAudit('CASE_UPDATE', 'case-journal'),

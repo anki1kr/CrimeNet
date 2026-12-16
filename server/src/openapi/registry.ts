@@ -9,6 +9,7 @@ import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.
 import { journalEntryBodySchema } from '../cases/case-overview.schemas.js';
 import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
 import { listPeopleQuerySchema } from '../people/people.schemas.js';
+import { addTeamMemberSchema } from '../cases/case-team.controller.js';
 
 export const registry = new OpenAPIRegistry();
 
@@ -1018,5 +1019,32 @@ registry.registerPath({
   request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: journalEntryBodySchema } } } },
   responses: {
     201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{caseId}/team/candidates',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: {
+    200: { description: 'Officers who can be added to the case', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/team',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: addTeamMemberSchema } } } },
+  responses: {
+    201: { description: 'Officer added', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/cases/{caseId}/team/{userId}',
+  request: { params: z.object({ caseId: z.string(), userId: z.string() }) },
+  responses: {
+    200: { description: 'Officer removed', content: { 'application/json': { schema: z.any() } } }
   }
 });

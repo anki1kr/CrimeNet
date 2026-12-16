@@ -6,6 +6,7 @@ import { useCan } from '@/lib/hooks/use-can';
 import { useCaseOverview } from '../../api/case-overview';
 import { ErrorState, LoadingState } from '../states';
 import { CaseHeader } from './case-header';
+import { CaseTeam } from './case-team';
 import { EntitiesStrip } from './entities-strip';
 import { CaseHealth } from './case-health';
 import { LinkedCases } from './linked-cases';
@@ -49,6 +50,7 @@ export function CaseOverview({ caseId, className = '' }: CaseOverviewProps) {
         </div>
         <div className="lg:col-span-5 space-y-6">
           <CaseHealth evidence={data.evidence} pendingReviews={data.pendingReviews} />
+          <CaseTeam caseId={caseId} officers={data.officers} />
           <LinkedCases linked={data.linkedCases} />
         </div>
       </div>

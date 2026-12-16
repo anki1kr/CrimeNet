@@ -15,6 +15,11 @@
  */
 import prisma from '../lib/db.js';
 import { env } from '../env.js';
+import { hasPermission } from '../auth/policy/index.js';
+import { Role } from '../auth/policy/types.js';
+
+/** Being on the case is not enough: the person's role has to allow deciding a request. */
+const DECIDING_ROLES = Object.values(Role).filter((role) => hasPermission(role, 'accessRequest', 'write'));
 
 export interface ApproverRule {
   approverIds: string[];
@@ -61,7 +66,7 @@ async function caseInvestigators(caseId: string): Promise<string[]> {
       revokedAt: null,
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       role: { in: ['OWNER', 'CO_INVESTIGATOR'] },
-      user: { banned: false },
+      user: { banned: false, role: { in: DECIDING_ROLES } },
     },
     select: { userId: true },
   });
