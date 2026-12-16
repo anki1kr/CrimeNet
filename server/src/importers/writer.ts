@@ -6,8 +6,13 @@ import type { NormalisedCdrRow, NormalisedTxRow, RowError } from './types.js';
 import { validateIfsc } from './normalise-misc.js';
 import { SourceReliabilityTier } from '../generated/prisma/client.js';
 import Decimal from 'decimal.js';
+import { calculateSourceReliability } from '../security/source-reliability.service.js';
 
 const BATCH_SIZE = 5000;
+
+// What a freshly imported record is worth: by the kind of source, before anything corroborates it.
+const weightOf = (sourceType: 'CDR' | 'BANK') =>
+  calculateSourceReliability({ sourceType, corroborationCount: 0, historicalAccuracy: 0 });
 
 export interface WriteResult {
   inserted: number;
@@ -123,7 +128,7 @@ export async function writeCdrBatch(
       durationSeconds: row.durationSeconds ?? undefined,
       sourceEvidenceId: evidenceFileId,
       reliability: SourceReliabilityTier.HIGH,
-      confidenceScore: 0.95,
+      confidenceScore: weightOf('CDR'),
     }));
 
     const { count } = await prisma.callRecord.createMany({ data, skipDuplicates: true });
@@ -189,7 +194,7 @@ export async function writeTxBatch(
       occurredAt: row.occurredAtUtc,
       sourceEvidenceId: evidenceFileId,
       reliability: SourceReliabilityTier.HIGH,
-      confidenceScore: 0.95,
+      confidenceScore: weightOf('BANK'),
     }));
 
     const { count } = await prisma.transaction.createMany({ data, skipDuplicates: true });
