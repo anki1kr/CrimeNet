@@ -329,9 +329,7 @@ export interface paths {
                         query: string;
                         /** @enum {string} */
                         purposeCode: "ACTIVE_INVESTIGATION" | "INTELLIGENCE_GATHERING" | "COURT_PROCEEDINGS" | "INTER_AGENCY_SHARING" | "SUPERVISORY_REVIEW" | "AUDIT";
-                        /** Format: cuid */
                         linkedCaseId: string;
-                        /** Format: cuid */
                         inquiryId?: string;
                     };
                 };
@@ -870,7 +868,6 @@ export interface paths {
                     "application/json": {
                         firNumber?: string;
                         firYear?: number;
-                        /** Format: cuid */
                         policeStationId?: string;
                         offenseType?: string;
                         narrative?: string;

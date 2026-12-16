@@ -1,15 +1,16 @@
 import { z } from 'zod';
+import { entityId } from '../validations/id.js';
 import { env } from '../env.js';
 
 export const TrailSearchRequestSchema = z.object({
-  fromAccountId: z.string().cuid(),
+  fromAccountId: entityId,
   maxDepth: z.number().int().min(1).max(8).default(8),
   minAmount: z.number().min(0).optional(),
 });
 export type TrailSearchRequest = z.infer<typeof TrailSearchRequestSchema>;
 
 export const MuleScoreRequestSchema = z.object({
-  accountId: z.string().cuid(),
+  accountId: entityId,
   config: z.object({
     thresholdPassThrough: z.number().min(0).max(1).default(env.MULE_THRESHOLD_PASS_THROUGH),
     thresholdRoundAmount: z.number().min(0).max(1).default(env.MULE_THRESHOLD_ROUND_AMOUNT),
@@ -28,7 +29,7 @@ export const MuleScoreRequestSchema = z.object({
 export type MuleScoreRequest = z.infer<typeof MuleScoreRequestSchema>;
 
 export const WatchListRequestSchema = z.object({
-  accountIds: z.array(z.string().cuid()).min(1),
+  accountIds: z.array(entityId).min(1),
 });
 export type WatchListRequest = z.infer<typeof WatchListRequestSchema>;
 

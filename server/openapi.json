@@ -1282,11 +1282,13 @@
                   },
                   "linkedCaseId": {
                     "type": "string",
-                    "format": "cuid"
+                    "minLength": 1,
+                    "maxLength": 64
                   },
                   "inquiryId": {
                     "type": "string",
-                    "format": "cuid"
+                    "minLength": 1,
+                    "maxLength": 64
                   }
                 },
                 "required": [
@@ -1844,7 +1846,8 @@
           {
             "schema": {
               "type": "string",
-              "format": "cuid"
+              "minLength": 1,
+              "maxLength": 64
             },
             "required": false,
             "name": "policeStationId",
@@ -1973,7 +1976,8 @@
           {
             "schema": {
               "type": "string",
-              "format": "cuid"
+              "minLength": 1,
+              "maxLength": 64
             },
             "required": false,
             "name": "policeStationId",
@@ -2096,7 +2100,8 @@
                   },
                   "policeStationId": {
                     "type": "string",
-                    "format": "cuid"
+                    "minLength": 1,
+                    "maxLength": 64
                   },
                   "offenseType": {
                     "type": "string",

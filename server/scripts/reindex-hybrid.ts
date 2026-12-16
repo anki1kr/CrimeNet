@@ -83,10 +83,12 @@ async function main() {
           },
           // DO NOT copy old metadata directly as it might contain PII text!
           // Build strict new metadata.
+          // Only the fields citations need are carried over; neither holds text from the file.
           metadata: {
              chunkId: item.id,
              caseId: item.caseId,
-             // Note: other fields should be populated but this is just a reindexer
+             ...(originalRecord?.metadata?.['evidenceFileId'] !== undefined && { evidenceFileId: originalRecord.metadata['evidenceFileId'] }),
+             ...(originalRecord?.metadata?.['page'] !== undefined && { page: originalRecord.metadata['page'] }),
           }
         };
       });

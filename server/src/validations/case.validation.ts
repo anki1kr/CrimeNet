@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { entityId } from './id.js';
 
 // Mirroring the Prisma CaseStatus enum
 export const caseStatusSchema = z.enum([
@@ -11,9 +12,9 @@ export type CaseStatus = z.infer<typeof caseStatusSchema>;
 
 // Mirroring the full Prisma Case model
 export const caseSchema = z.object({
-  id: z.string().cuid(),
+  id: entityId,
   firNumber: z.string(),
-  policeStationId: z.string().cuid(),
+  policeStationId: entityId,
   offenseType: z.string(),
   narrative: z.string(),
   status: caseStatusSchema,
@@ -28,7 +29,7 @@ export type Case = z.infer<typeof caseSchema>;
 export const baseCaseBodySchema = z.object({
   firNumber: z.string().trim().min(1, 'FIR number is required'),
   firYear: z.number().int().min(1900).max(2100),
-  policeStationId: z.string().cuid('Valid policeStationId is required'),
+  policeStationId: entityId,
   offenseType: z.string().trim().min(1, 'Offense type is required'),
   narrative: z.string().trim().min(1, 'Narrative is required').max(200000, 'Narrative too long'),
   status: caseStatusSchema,

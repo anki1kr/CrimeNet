@@ -12,6 +12,7 @@
 import { parse } from 'csv-parse/sync';
 import prisma from '../lib/db.js';
 import { logger } from '../utils/logger.js';
+import { AppError } from '../types/app-error.js';
 import { requestTowerResolve } from '../graph/request-projection.js';
 
 export interface CellTowerRow {
@@ -27,14 +28,14 @@ export interface CellTowerRow {
   operator?: string;
 }
 
-function parseCsv(csvText: string): CellTowerRow[] {
+export function parseCsv(csvText: string): { rows: CellTowerRow[]; dropped: number } {
   const records: Record<string, string>[] = parse(csvText, {
     columns: true,
     skip_empty_lines: true,
     trim: true,
   });
 
-  return records.map(r => ({
+  const rows = records.map(r => ({
     cellId:   r['cellId'] ?? r['cell_id'] ?? r['CellID'] ?? '',
     lac:      r['lac'] ?? r['LAC'] ?? '',
     mcc:      r['mcc'] ?? r['MCC'] ?? '404',
@@ -46,13 +47,17 @@ function parseCsv(csvText: string): CellTowerRow[] {
     address:  r['address'] ?? undefined,
     operator: r['operator'] ?? undefined,
   })).filter(r => r.cellId && r.lac);
+  return { rows, dropped: records.length - rows.length };
 }
 
 /** Upsert cell towers from CSV text. Returns count of upserted rows. */
 export async function importCellTowersFromCsv(csvText: string): Promise<{ upserted: number; invalid: number }> {
-  const rows = parseCsv(csvText);
+  const { rows, dropped } = parseCsv(csvText);
+  if (rows.length === 0 && dropped > 0) {
+    throw AppError.badRequest(400, 'No row has both a cell id and a LAC. Name the columns cellId (or cell_id) and lac.');
+  }
   let upserted = 0;
-  let invalid = 0;
+  let invalid = dropped;
 
   // Batch in chunks of 500 to avoid large transactions
   const CHUNK = 500;

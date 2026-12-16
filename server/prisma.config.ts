@@ -3,7 +3,8 @@
 import { defineConfig } from "@prisma/config";
 import { readEnvVar } from "./src/config/raw-env.js";
 
-const databaseUrl = readEnvVar("DATABASE_URL");
+// Migrations need a direct connection; where the app goes through a pooler, set DIRECT_URL.
+const migrationUrl = readEnvVar("DIRECT_URL") ?? readEnvVar("DATABASE_URL");
 
 export default defineConfig({
   schema: "prisma/schema",
@@ -11,8 +12,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: databaseUrl,
-    // @ts-expect-error - Prisma config types may lack directUrl in this version
-    directUrl: readEnvVar("DIRECT_URL") ?? databaseUrl,
+    url: migrationUrl,
   },
 });

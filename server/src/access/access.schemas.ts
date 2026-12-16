@@ -3,6 +3,7 @@
  * All request/response body shapes live here.
  */
 import { z } from 'zod';
+import { entityId } from '../validations/id.js';
 
 // Evidence ids are UUIDs and account ids come from Better Auth, so neither is a cuid.
 const recordId = z.string().trim().min(1).max(64);
@@ -30,8 +31,8 @@ export const crossScopeSearchSchema = z.object({
   // Shorter words would match almost every file and turn the search into a listing.
   query: z.string().trim().min(4).max(500),
   purposeCode: PurposeCodeEnum,
-  linkedCaseId: z.string().cuid(),  // requester's own assigned case
-  inquiryId: z.string().cuid().optional(), // optional PI session
+  linkedCaseId: entityId,  // requester's own assigned case
+  inquiryId: entityId.optional(), // optional PI session
 });
 
 export const requestItemSchema = z.object({
@@ -40,7 +41,7 @@ export const requestItemSchema = z.object({
 });
 
 export const createAccessRequestSchema = z.object({
-  linkedCaseId: z.string().cuid(),
+  linkedCaseId: entityId,
   purposeCode: PurposeCodeEnum,
   justification: z.string().min(20).max(2000),
   urgency: UrgencyEnum.default('ROUTINE'),

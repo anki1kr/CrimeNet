@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { entityId } from './id.js';
 
 // Mirroring the full Prisma PoliceStation model
 export const policeStationSchema = z.object({
-  id: z.string().cuid(),
+  id: entityId,
   name: z.string(),
   code: z.string(),
   district: z.string(),
