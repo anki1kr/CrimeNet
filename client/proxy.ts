@@ -57,8 +57,9 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Already logged in → don't show the login page; send to dashboard.
-  if (isUnauthenticatedRoute(pathname) && isLoggedIn) {
+  // Already logged in → don't show the login page; send to dashboard. Not when the API has just
+  // said the session is over: the cookie alone cannot tell.
+  if (isUnauthenticatedRoute(pathname) && isLoggedIn && !request.nextUrl.searchParams.has('expired')) {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = authRoutes.dashboard;
     dashboardUrl.searchParams.delete('callbackUrl');

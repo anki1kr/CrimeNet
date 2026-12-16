@@ -69,7 +69,9 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
 
     // Only a path on this site: the value comes from the address bar.
     const asked = searchParams.get("callbackUrl") ?? "";
-    const callbackUrl = asked.startsWith("/") && !asked.startsWith("//") ? asked : authRoutes.dashboard;
+    // "//host" and "/\\host" leave the site, also with a tab or newline in between.
+    const callbackUrl = /^\/(?![\/\\\t\n\r])/.test(asked) ? asked : authRoutes.dashboard;
+    const sessionEnded = searchParams.has("expired");
 
     async function handleGoogleSignIn() {
         setIsLoading(true);
@@ -103,6 +105,11 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
                 </p>
             </header>
 
+            {sessionEnded && (
+                <p role="status" className="border-l-2 border-attention pl-3 text-sm">
+                    Your session ended. Sign in again to carry on.
+                </p>
+            )}
             {google === "checking" && (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Spinner /> Checking how you can sign in…

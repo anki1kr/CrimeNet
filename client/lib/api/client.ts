@@ -9,7 +9,10 @@ _apiClient.use({
     if (!response.ok) {
       if (response.status === 401) {
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-          window.location.href = '/login';
+          // The cookie may still be there after the session has ended. `expired` lets the sign-in
+          // page open with it; without that the proxy sends the user straight back, over and over.
+          const from = encodeURIComponent(window.location.pathname);
+          window.location.href = `/login?expired=1&callbackUrl=${from}`;
         }
       } else if (response.status === 403) {
         const inline = request.headers.has(INLINE_ERRORS_HEADER);
