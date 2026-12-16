@@ -73,8 +73,14 @@ async function fetchWithRetry(url: string, opts: RequestInit): Promise<Response>
   throw lastErr;
 }
 
+/** The ledger refuses any other type, and a refused anchor is silently lost. */
+export const ANCHOR_TYPES = [
+  'EVIDENCE_HASH', 'AUDIT_BATCH', 'GRAPH_SNAPSHOT', 'WARRANT_GRANT', 'WARRANT_REVOKE', 'ARTIFACT_HASH',
+  'ER_DECISION', 'EXPORT_MANIFEST', 'ACCESS_DECISION', 'DOWNLOAD_RECEIPT', 'COURT_ERASURE',
+] as const;
+
 export interface AnchorPayload {
-  type: string;
+  type: (typeof ANCHOR_TYPES)[number];
   resourceType: string;
   resourceId?: string | null;
   version?: number;

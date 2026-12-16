@@ -112,7 +112,7 @@ export async function createCaseExport(
     let ledgerAnchorId: string | undefined;
     try {
       const anchorResp = await anchorOnLedger({
-        type: 'export',
+        type: 'EXPORT_MANIFEST',
         resourceType: 'CaseExport',
         resourceId: record.id,
         payloadHash: manifestHash

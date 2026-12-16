@@ -6,7 +6,8 @@ import type { AnchorInput } from '../chain.js';
 const VALID_TYPES = new Set([
   'EVIDENCE_HASH', 'AUDIT_BATCH', 'GRAPH_SNAPSHOT',
   'WARRANT_GRANT', 'WARRANT_REVOKE', 'ARTIFACT_HASH',
-  'ER_DECISION', 'EXPORT_MANIFEST',
+  'ER_DECISION', 'EXPORT_MANIFEST', 'ACCESS_DECISION',
+  'DOWNLOAD_RECEIPT', 'COURT_ERASURE',
 ]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

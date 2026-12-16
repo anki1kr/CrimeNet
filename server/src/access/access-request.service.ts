@@ -222,7 +222,7 @@ export async function decideItem(
     .digest('hex');
 
   void anchorOnLedger({
-    type: 'AccessDecision',
+    type: 'ACCESS_DECISION',
     resourceType: 'access_request_item',
     resourceId: itemId,
     payloadHash: decisionHash,
