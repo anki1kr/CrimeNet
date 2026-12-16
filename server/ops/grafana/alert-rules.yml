@@ -1,14 +1,8 @@
+# Only rules on metrics the server really sets. Queue depth, second-factor bypass and
+# reconciler failures are declared in src/ops/telemetry.ts but nothing records them yet.
 groups:
   - name: crimenet-alerts
     rules:
-      - alert: PipelineStuck
-        expr: inngest_queue_depth > 1000
-        for: 5m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Inngest queue depth is too high, pipeline might be stuck."
-      
       - alert: ChainVerifyFailed
         expr: audit_chain_verification_status == 0
         for: 1m
@@ -16,19 +10,3 @@ groups:
           severity: critical
         annotations:
           summary: "Audit chain verification failed! Ledger integrity compromised."
-          
-      - alert: MFABypassAttempt
-        expr: rate(mfa_bypass_attempts_total[5m]) > 0
-        for: 1m
-        labels:
-          severity: critical
-        annotations:
-          summary: "MFA bypass attempt detected."
-          
-      - alert: ReconcilerFailures
-        expr: rate(reconciler_failures_total[5m]) > 5
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Vector reconciler is failing."

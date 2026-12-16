@@ -59,7 +59,7 @@ export const metrics = {
   }),
   auditChainVerificationStatus: new promClient.Gauge({
     name: 'audit_chain_verification_status',
-    help: '1 if audit chain is valid, 0 otherwise'
+    help: '1 if the last check found the audit log sound, 0 if it did not, -1 if it has not been checked'
   }),
   reconcilerFailures: new promClient.Counter({
     name: 'reconciler_failures_total',
@@ -70,6 +70,9 @@ export const metrics = {
     help: 'Number of detected MFA bypass attempts'
   })
 };
+
+// A gauge starts at 0, which would read as a failed check.
+metrics.auditChainVerificationStatus.set(-1);
 
 Object.values(metrics).forEach(metric => register.registerMetric(metric));
 

@@ -2,6 +2,7 @@
 import prisma from '../lib/db.js';
 import { checkRows, GENESIS, type ChainFailure, type ChainRow } from './audit-chain.js';
 import { verifyAnchoredBatches, type AnchoredCheck } from './audit-anchor.service.js';
+import { metrics } from '../ops/telemetry.js';
 
 const BATCH = 1000;
 const MAX_REPORTED = 50;
@@ -74,5 +75,6 @@ export async function verifyAuditLog(): Promise<ChainCheck> {
     failures,
     checkedAt: new Date().toISOString(),
   };
+  metrics.auditChainVerificationStatus.set(sound ? 1 : 0);
   return last;
 }
