@@ -1,6 +1,5 @@
 import React from 'react';
 import { CircleDashed, GitCommit, Loader2, RefreshCw, ShieldAlert, ShieldCheck, WifiOff } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { formatIST } from './ledger-utils';
 import type { ChainCheck } from './types';
@@ -25,31 +24,29 @@ function headline(chain: ChainStatusProps['chain']) {
 export function ChainStatus({ chain, newestSeq, onVerify, onRefresh, refreshing }: ChainStatusProps) {
   const { icon: Icon, tone, text } = headline(chain);
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <CardTitle className="text-xl font-bold tracking-tight">Ledger Chain Status</CardTitle>
-            <CardDescription className="text-xs mt-0.5">
-              Each entry is hashed, linked to the one before it and signed. Checking recomputes all three.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="gap-1.5 text-xs">
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button size="sm" onClick={onVerify} disabled={chain === 'checking'} className="gap-1.5 text-xs">
-              <GitCommit className="w-3.5 h-3.5" /> Verify Full Chain
-            </Button>
-          </div>
+    <section className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-base font-semibold">Ledger chain</h2>
+          <p className="text-xs text-muted-foreground">
+            Each entry is hashed, linked to the one before it and signed. Checking recomputes all three.
+          </p>
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="gap-1.5">
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+          </Button>
+          <Button size="sm" onClick={onVerify} disabled={chain === 'checking'} className="gap-1.5">
+            <GitCommit className="h-3.5 w-3.5" /> Check the whole chain
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-sm">
         <p role="status" className={`flex items-center gap-2 font-medium ${tone}`}>
-          <Icon className={`w-4 h-4 ${chain === 'checking' ? 'animate-spin' : ''}`} /> {text}
+          <Icon className={`h-4 w-4 ${chain === 'checking' ? 'animate-spin' : ''}`} /> {text}
         </p>
         <p className="font-mono text-xs text-muted-foreground">{newestSeq === null ? 'No entries' : `Newest entry #${newestSeq}`}</p>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

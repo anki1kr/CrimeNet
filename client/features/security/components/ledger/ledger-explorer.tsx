@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Search, ShieldCheck } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,11 +9,11 @@ import { useChainVerification, useEntryVerification, useLedgerHistory } from '..
 import { ChainStatus } from './chain-status';
 import { MerkleProofDialog } from './merkle-proof-dialog';
 import { VerificationBadge } from './verification-badge';
-import { CategoryBadge, formatIST, truncateHash } from './ledger-utils';
+import { CategoryBadge, formatIST, recordName, truncateHash } from './ledger-utils';
 import type { LedgerRow, ObjectCategory } from './types';
 
 const FILTERS: { key: ObjectCategory; label: string }[] = [
-  { key: 'all', label: 'All Objects' },
+  { key: 'all', label: 'All' },
   { key: 'evidence', label: 'Evidence' },
   { key: 'checkpoint', label: 'Checkpoints' },
   { key: 'export', label: 'Exports' },
@@ -44,7 +43,7 @@ export function LedgerExplorer() {
     : history.isError
       ? 'The ledger could not be read. Nothing is shown because nothing was received.'
       : rows.length === 0
-        ? 'Nothing has been anchored yet. Entries appear when evidence is uploaded or a warrant is recorded.'
+        ? 'The ledger is empty. Entries appear when evidence is uploaded or a warrant is recorded.'
         : shown.length === 0
           ? 'No entries match the current filters.'
           : null;
@@ -59,12 +58,12 @@ export function LedgerExplorer() {
         refreshing={history.isFetching}
       />
 
-      <Card>
-        <CardHeader className="pb-4">
+      <section className="space-y-3">
+        <div>
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-lg font-semibold">Anchored Ledger Objects</CardTitle>
-              <CardDescription className="text-xs">The newest 50 entries.</CardDescription>
+              <h2 className="text-base font-semibold">Entries</h2>
+              <p className="text-xs text-muted-foreground">The newest 50.</p>
             </div>
             <div className="relative w-full lg:w-72">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -90,72 +89,70 @@ export function LedgerExplorer() {
               </Button>
             ))}
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="p-0">
-          <div className="border-t overflow-x-auto">
-            <Table>
-              <TableHeader>
+        <div className="overflow-x-auto border-y border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">Seq</TableHead>
+                <TableHead className="w-32">Category</TableHead>
+                <TableHead>Record</TableHead>
+                <TableHead>Entry / payload hash</TableHead>
+                <TableHead>Added</TableHead>
+                <TableHead className="w-32">Check</TableHead>
+                <TableHead className="w-44 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {message ? (
                 <TableRow>
-                  <TableHead className="w-16">Seq</TableHead>
-                  <TableHead className="w-32">Category</TableHead>
-                  <TableHead>Anchored object</TableHead>
-                  <TableHead>Entry / payload hash</TableHead>
-                  <TableHead>Anchored at</TableHead>
-                  <TableHead className="w-32">Check</TableHead>
-                  <TableHead className="w-44 text-right">Actions</TableHead>
+                  <TableCell colSpan={7} role={history.isError ? 'alert' : undefined} className="py-10 text-center text-muted-foreground">
+                    {message}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {message ? (
-                  <TableRow>
-                    <TableCell colSpan={7} role={history.isError ? 'alert' : undefined} className="py-10 text-center text-muted-foreground">
-                      {message}
+              ) : (
+                shown.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-mono text-xs font-bold">#{row.seq}</TableCell>
+                    <TableCell>
+                      <CategoryBadge category={row.category} />
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <span className="font-medium">{recordName(row.resourceType)}</span>
+                      <span className="block font-mono text-[11px] text-muted-foreground">{row.resourceId ?? '—'}</span>
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px]">
+                      <span title={row.entryHash}>{truncateHash(row.entryHash)}</span>
+                      <span className="block text-muted-foreground" title={row.payloadHash}>{truncateHash(row.payloadHash)}</span>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatIST(row.createdAt)}</TableCell>
+                    <TableCell>
+                      <VerificationBadge check={checks[row.id]} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <Button variant="outline" size="sm" onClick={() => setProofRow(row)} className="h-7 gap-1 text-xs">
+                          <ExternalLink className="w-3 h-3" /> Proof
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={checks[row.id] === 'checking'}
+                          onClick={() => void verify(row.id)}
+                          className="h-7 gap-1 text-xs"
+                        >
+                          <ShieldCheck className="w-3 h-3" /> Verify
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  shown.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="font-mono text-xs font-bold">#{row.seq}</TableCell>
-                      <TableCell>
-                        <CategoryBadge category={row.category} />
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <span className="font-medium">{row.resourceType}</span>
-                        <span className="block font-mono text-[11px] text-muted-foreground">{row.resourceId ?? '—'}</span>
-                      </TableCell>
-                      <TableCell className="font-mono text-[11px]">
-                        <span title={row.entryHash}>{truncateHash(row.entryHash)}</span>
-                        <span className="block text-muted-foreground" title={row.payloadHash}>{truncateHash(row.payloadHash)}</span>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatIST(row.createdAt)}</TableCell>
-                      <TableCell>
-                        <VerificationBadge check={checks[row.id]} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1.5">
-                          <Button variant="outline" size="sm" onClick={() => setProofRow(row)} className="h-7 gap-1 text-xs">
-                            <ExternalLink className="w-3 h-3" /> Proof
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={checks[row.id] === 'checking'}
-                            onClick={() => void verify(row.id)}
-                            className="h-7 gap-1 text-xs"
-                          >
-                            <ShieldCheck className="w-3 h-3" /> Verify
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
 
       <MerkleProofDialog row={proofRow} check={proofRow ? checks[proofRow.id] : undefined} onClose={() => setProofRow(null)} onVerify={(id) => void verify(id)} />
     </div>

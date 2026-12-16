@@ -3,7 +3,6 @@
 import React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleDashed, RefreshCw, ShieldAlert, ShieldCheck, WifiOff } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuditStats } from '@/features/security/api/use-audit-stats';
 import { apiClient } from '@/lib/api/client';
@@ -53,41 +52,34 @@ export function ChainIntegrityCard() {
   const failures = verify.data?.failures ?? [];
 
   return (
-    <Card className="h-full flex flex-col justify-between">
-      <div>
-        <CardHeader className="pb-3 border-b">
-          <CardTitle className="text-base font-semibold">Audit log integrity</CardTitle>
-          <CardDescription className="text-xs">Each audit entry carries a SHA-256 hash of itself and of the one before it.</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-4 space-y-4">
-          <div role="status" className="flex items-start gap-3">
-            <Icon className={`w-6 h-6 shrink-0 ${tone}`} />
-            <div>
-              <p className={`text-lg font-semibold ${tone}`}>{title}</p>
-              <p className="text-xs text-muted-foreground">{detail}</p>
-            </div>
+    <section className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="status" className="flex items-start gap-3">
+          <Icon className={`h-6 w-6 shrink-0 ${tone}`} />
+          <div>
+            <p className={`text-lg font-semibold ${tone}`}>{title}</p>
+            <p className="text-xs text-muted-foreground">{detail}</p>
           </div>
-          {failures.length > 0 ? (
-            <ul className="text-xs text-destructive font-mono space-y-0.5">
-              {failures.slice(0, 5).map((f) => (
-                <li key={`${f.seq}-${f.type}`}>
-                  Entry #{f.seq}: {f.type === 'link' ? 'does not follow the entry before it' : 'content does not match its hash'}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <p className="text-xs text-muted-foreground border-t pt-3">
-            {stats.isError ? 'The newest sequence number could not be read.' : `Newest entry: ${integrity ? `#${integrity.latestSeq}` : '—'}`}
-          </p>
-        </CardContent>
-      </div>
-      <CardFooter className="pt-3 border-t">
-        <Button onClick={() => verify.mutate()} disabled={verify.isPending} className="w-full gap-2">
-          <RefreshCw className={`w-4 h-4 ${verify.isPending ? 'animate-spin' : ''}`} />
+        </div>
+        <Button onClick={() => verify.mutate()} disabled={verify.isPending} className="gap-2">
+          <RefreshCw className={`h-4 w-4 ${verify.isPending ? 'animate-spin' : ''}`} />
           {verify.isPending ? 'Checking...' : 'Check the audit log now'}
         </Button>
-      </CardFooter>
-    </Card>
+      </div>
+      {failures.length > 0 ? (
+        <ul className="space-y-0.5 font-mono text-xs text-destructive">
+          {failures.slice(0, 5).map((f) => (
+            <li key={`${f.seq}-${f.type}`}>
+              Entry #{f.seq}: {f.type === 'link' ? 'does not follow the entry before it' : 'content does not match its hash'}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+        <p>Each entry carries a SHA-256 hash of itself and of the one before it.</p>
+        <p>{stats.isError ? 'The newest sequence number could not be read.' : `Newest entry: ${integrity ? `#${integrity.latestSeq}` : '—'}`}</p>
+      </div>
+    </section>
   );
 }
 

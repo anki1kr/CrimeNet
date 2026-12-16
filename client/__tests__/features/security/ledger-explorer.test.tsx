@@ -56,8 +56,9 @@ describe('LedgerExplorer Component', () => {
 
   it('claims nothing about integrity before a check has run', async () => {
     renderExplorer();
-    expect(screen.getByText(/Ledger Chain Status/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ledger chain' })).toBeInTheDocument();
     expect(await screen.findByText('EVID-1')).toBeInTheDocument();
+    expect(screen.getByText('Evidence file')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Not checked yet');
     expect(screen.getByText('Not checked')).toBeInTheDocument();
     expect(screen.queryByText('Verified')).not.toBeInTheDocument();
@@ -66,7 +67,7 @@ describe('LedgerExplorer Component', () => {
   it('counts and filters by category and search', async () => {
     renderExplorer();
     await screen.findByText('EVID-1');
-    expect(screen.getByRole('button', { name: 'All Objects (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Warrants (0)' }));
     expect(screen.getByText('No entries match the current filters.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Evidence (1)' }));
@@ -96,7 +97,7 @@ describe('LedgerExplorer Component', () => {
     renderExplorer();
     fireEvent.click(await screen.findByRole('button', { name: 'Verify' }));
     expect(await screen.findByText('Could not check')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Verify Full Chain/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check the whole chain/i }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Could not check'));
     expect(screen.queryByText('Verified')).not.toBeInTheDocument();
   });
@@ -109,7 +110,7 @@ describe('LedgerExplorer Component', () => {
     renderExplorer();
     fireEvent.click(await screen.findByRole('button', { name: 'Verify' }));
     expect(await screen.findByText('Failed')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Verify Full Chain/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Check the whole chain/i }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Chain broken'));
   });
 

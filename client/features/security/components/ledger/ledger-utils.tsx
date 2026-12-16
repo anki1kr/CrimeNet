@@ -25,6 +25,12 @@ export function truncateHash(hash?: string, chars = 6): string {
   return `${hash.slice(0, chars)}...${hash.slice(-chars)}`;
 }
 
+/** 'EvidenceFile' and 'access_request_item' are table names; say them as words. */
+export function recordName(type: string): string {
+  const words = type.replace(/([a-z])([A-Z])/g, '$1 $2').replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 const CATEGORIES: Record<LedgerCategory, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   evidence: { label: 'Evidence', icon: FileCheck2 },
   checkpoint: { label: 'Checkpoint', icon: Layers },
