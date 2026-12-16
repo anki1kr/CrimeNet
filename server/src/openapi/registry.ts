@@ -7,6 +7,7 @@ import { registerAccessPaths } from './access-paths.js';
 import { FollowUpCallsRequestSchema, TowerDumpRequestSchema, FirstLastContactRequestSchema, ConferenceCallsRequestSchema, TopContactsRequestSchema, ImeiImsiMapRequestSchema, BurstDetectionRequestSchema, RoamingPeriodsRequestSchema, CommonNumbersRequestSchema, LocationTrailRequestSchema, ActivityHeatmapRequestSchema } from '../cdr/cdr.schemas.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
 import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
+import { listPeopleQuerySchema } from '../people/people.schemas.js';
 
 export const registry = new OpenAPIRegistry();
 
@@ -370,7 +371,11 @@ registry.registerPath({
 registry.registerPath({
   method: 'post',
   path: '/api/evidence/cases/{caseId}',
-  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
+  request: {
+    params: z.object({ caseId: z.string() }),
+    query: z.object({ sourceType: z.string().optional() }),
+    body: { content: { 'multipart/form-data': { schema: z.object({ file: z.string().openapi({ format: 'binary' }) }) } } },
+  },
   responses: {
     201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
   }
@@ -924,5 +929,14 @@ registry.registerPath({
   request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
   responses: {
     201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/people',
+  request: { query: listPeopleQuerySchema },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
   }
 });

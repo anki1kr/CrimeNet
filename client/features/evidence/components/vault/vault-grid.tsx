@@ -1,25 +1,21 @@
 "use client";
 
-import Image from 'next/image';
-
-
 import React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { ClassificationBadge, ClassificationType } from "@/components/sentinel/core/classification-badge";
 import { StatusPill, StatusVariant } from "@/components/sentinel/core/status-pill";
-import { Copy, ShieldAlert, FileText, Image as ImageIcon, Video, Music } from "lucide-react";
+import { ShieldAlert, FileText, Image as ImageIcon, Video, Music } from "lucide-react";
 import { motion } from "motion/react";
 
 export interface EvidenceItem {
   id: string;
   title: string;
   sourceType: "DOCUMENT" | "IMAGE" | "VIDEO" | "AUDIO";
-  classification: ClassificationType;
+  classification: ClassificationType | null;
   status: StatusVariant;
-  duplicates: number;
+  statusLabel: string;
   quarantine: boolean;
-  occurredAt: string;
   uploadedAt: string;
 }
 
@@ -30,7 +26,7 @@ export interface VaultGridProps {
   onItemClick?: (item: EvidenceItem) => void;
 }
 
-const SourceIcon = ({ type, className }: { type: EvidenceItem["sourceType"]; className?: string }) => {
+export const SourceIcon = ({ type, className }: { type: EvidenceItem["sourceType"]; className?: string }) => {
   switch (type) {
     case "DOCUMENT":
       return <FileText className={className} />;
@@ -83,31 +79,13 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
               )}
 
               <CardContent className="p-0 relative aspect-square bg-muted/20 flex items-center justify-center overflow-hidden">
-                {/* secure tile proxy */}
-                <Image unoptimized fill 
-                  src={`/api/evidence/${item.id}/tile/1`} 
-                  alt={item.title}
-                  className={`w-full h-full object-cover transition-transform duration-300 ${item.quarantine ? "grayscale blur-[2px]" : "hover:scale-105"}`}
-                  onError={(e) => {
-                    // Fallback if image fails to load
-                    e.currentTarget.style.display = 'none';
-                    e.currentTarget.parentElement?.classList.add('bg-muted');
-                  }}
-                />
-                
+                <SourceIcon type={item.sourceType} className="w-10 h-10 text-muted-foreground" />
+
                 {/* Source Type Chip */}
                 <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 bg-background/90 backdrop-blur text-foreground px-2 py-1 rounded-md text-xs font-medium shadow-sm border border-border/50">
                   <SourceIcon type={item.sourceType} className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>{item.sourceType}</span>
                 </div>
-
-                {/* Duplicates indicator */}
-                {item.duplicates > 0 && (
-                  <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 bg-background/90 backdrop-blur text-foreground px-2 py-1 rounded-md text-xs font-medium shadow-sm border border-border/50" title={`${item.duplicates} Duplicates`}>
-                    <Copy className="w-3 h-3 text-muted-foreground" />
-                    <span>+{item.duplicates}</span>
-                  </div>
-                )}
               </CardContent>
 
               <div className="p-3 bg-card border-t flex flex-col gap-2">
@@ -115,8 +93,8 @@ export const VaultGrid: React.FC<VaultGridProps> = ({ data, selectedIds, onToggl
                   {item.title}
                 </h3>
                 <div className="flex items-center justify-between mt-1">
-                  <ClassificationBadge level={item.classification} />
-                  <StatusPill status={item.status} label={item.status} />
+                  {item.classification ? <ClassificationBadge level={item.classification} /> : <span />}
+                  <StatusPill status={item.status} label={item.statusLabel} />
                 </div>
               </div>
             </Card>

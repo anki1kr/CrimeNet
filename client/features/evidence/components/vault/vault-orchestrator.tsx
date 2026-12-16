@@ -6,7 +6,7 @@ import { VaultList } from "./vault-list";
 import { VaultTimeline } from "./vault-timeline";
 import { FilterBar, FilterChip } from "@/components/sentinel/core/filter-bar";
 import { EmptyState } from "@/components/sentinel/core/empty-state";
-import { LayoutGrid, List, Clock, FolderOpen, Download, Plus } from "lucide-react";
+import { LayoutGrid, List, Clock, FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface VaultOrchestratorProps {
@@ -24,7 +24,6 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
   // Derived filtered data
   const filteredData = useMemo(() => {
     return data.filter((item) => {
-      // Very basic mock filter matching (real app would match field values)
       if (filters.length === 0) return true;
       return filters.every(f => 
         item.title.toLowerCase().includes(f.value.toLowerCase()) || 
@@ -77,19 +76,9 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
           {/* View Toggles & Actions */}
           <div className="flex items-center gap-3">
             {selectedIds.size > 0 && (
-              <div className="flex items-center gap-2 mr-2">
-                <span className="text-sm font-medium text-muted-foreground mr-2">
-                  {selectedIds.size} Selected
-                </span>
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Download className="w-4 h-4" /> Export
-                </Button>
-                <Button size="sm" className="gap-2">
-                  <Plus className="w-4 h-4" /> Add to Cart
-                </Button>
-              </div>
+              <span className="text-sm font-medium text-muted-foreground mr-2">{selectedIds.size} Selected</span>
             )}
-            
+
             <div className="flex items-center bg-muted/50 p-1 rounded-md border">
               <Button 
                 variant={viewMode === "GRID" ? "secondary" : "ghost"} 
@@ -141,7 +130,7 @@ export const VaultOrchestrator: React.FC<VaultOrchestratorProps> = ({ data, isLo
           <div className="absolute inset-0 flex items-center justify-center p-4">
             <EmptyState 
               title="No Evidence Found" 
-              description="There are no items matching your current filters or this case has no evidence yet."
+              description={data.length === 0 ? "This case has no evidence yet." : "No items match the current filters."}
               actionLabel={filters.length > 0 ? "Clear Filters" : undefined}
               onAction={clearAllFilters}
             />

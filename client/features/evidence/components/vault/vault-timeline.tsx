@@ -7,32 +7,30 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export interface VaultTimelineProps {
   data: EvidenceItem[];
-  dateField?: "uploadedAt" | "occurredAt";
-}
+  }
 
 export const VaultTimeline: React.FC<VaultTimelineProps> = ({ 
-  data, 
-  dateField = "uploadedAt" 
+  data
 }) => {
   const events = useMemo<TimelineEvent[]>(() => {
     // Sort items by chosen date field descending
     const sorted = [...data].sort(
-      (a, b) => new Date(b[dateField]).getTime() - new Date(a[dateField]).getTime()
+      (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
     );
 
     return sorted.map((item) => {
-      const dateStr = new Date(item[dateField]).toLocaleString();
-      const action = dateField === "uploadedAt" ? "Evidence Uploaded" : "Event Occurred";
+      const dateStr = new Date(item.uploadedAt).toLocaleString();
+      const action = "Evidence Uploaded";
       
       return {
         id: item.id,
         timestamp: dateStr,
         action: action,
         actor: "System / User", // Placeholder, since EvidenceItem doesn't have an uploader field yet
-        details: `Evidence: ${item.title} [${item.classification}] - ${item.sourceType}`,
+        details: `Evidence: ${item.title} ${item.classification ? `[${item.classification}] ` : ''}- ${item.sourceType}`,
       };
     });
-  }, [data, dateField]);
+  }, [data]);
 
   if (data.length === 0) {
     return (
