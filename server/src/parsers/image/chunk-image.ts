@@ -72,17 +72,6 @@ const imageParser: FileParser = {
       });
     }
 
-    if (chunks.length === 0) {
-      chunks.push({
-        text: 'Image with no extractable text.',
-        metadata: {
-          page: 1, totalPages: 1, chunkIndex: 0,
-          fileName: opts.fileName, mimeType,
-          ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
-        },
-      });
-    }
-
     return chunks;
   },
 };

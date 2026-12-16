@@ -39,6 +39,12 @@ async def verify_internal_key(x_internal_service_key: str = Header(...)):
 def healthz():
     return {"status": "ok"}
 
+def mean_score(ocr_result):
+    """How sure the reader was, 0 to 1; None when it found nothing."""
+    if not ocr_result:
+        return None
+    return sum(float(r[2]) for r in ocr_result) / len(ocr_result)
+
 @app.post("/analyze")
 def analyze(file: UploadFile = File(...), password: str = Form(None), key: str = Depends(verify_internal_key)):
     contents = file.file.read()
@@ -64,6 +70,8 @@ def analyze(file: UploadFile = File(...), password: str = Form(None), key: str =
                     
                     page_class = "text" if len(text.strip()) > 50 else "scan"
                     
+                    confidence = None
+
                     # Page-level OCR if needed
                     if page_class == "scan":
                         pil_img = page.to_image(resolution=200).original
@@ -71,12 +79,14 @@ def analyze(file: UploadFile = File(...), password: str = Form(None), key: str =
                         ocr_result, _ = ocr(img_arr)
                         if ocr_result:
                             text = "\n".join([r[1] for r in ocr_result])
-                            
+                            confidence = mean_score(ocr_result)
+
                     pages_data.append({
                         "pageNumber": i + 1,
                         "text": text,
                         "tables": tables,
                         "pageClass": page_class,
+                        "confidence": confidence,
                         "quality": {"dpi": 200}
                     })
                     
@@ -97,6 +107,7 @@ def analyze(file: UploadFile = File(...), password: str = Form(None), key: str =
                 "text": text,
                 "tables": [],
                 "pageClass": "scan",
+                "confidence": mean_score(ocr_result),
                 "quality": {}
             }], "totalPages": 1})
         except Exception as e:

@@ -75,14 +75,14 @@ export const processEvidence = inngest.createFunction(
 
     await step.run('mark-completed', async () => {
       // A table holds no case data until an officer has imported its rows.
-      let processingStatus: 'COMPLETED' | 'NEEDS_REVIEW' = 'COMPLETED';
-      if (isTabular) {
-        const file = await prisma.evidenceFile.findUnique({
-          where: { id: evidenceFileId },
-          select: { importSummary: true }
-        });
-        if (!file?.importSummary) processingStatus = 'NEEDS_REVIEW';
-      }
+      // A reader that was unsure of the text has already asked for a review; that stands.
+      const file = await prisma.evidenceFile.findUnique({
+        where: { id: evidenceFileId },
+        select: { importSummary: true, processingStatus: true }
+      });
+      const unimported = isTabular && !file?.importSummary;
+      const processingStatus: 'COMPLETED' | 'NEEDS_REVIEW' =
+        unimported || file?.processingStatus === 'NEEDS_REVIEW' ? 'NEEDS_REVIEW' : 'COMPLETED';
       await prisma.evidenceFile.update({
         where: { id: evidenceFileId },
         data: { processingStatus }

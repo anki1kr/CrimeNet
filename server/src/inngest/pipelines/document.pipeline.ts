@@ -8,12 +8,19 @@ import { embedAndIndexStep } from '../steps/embed-index.step.js';
 import { linkEntitiesStep } from '../steps/link-entities.step.js';
 
 export async function documentPipeline({ event, step }: any) {
-  const { evidenceFileId, caseId, storageKey, mimeType, fileName } = event.data;
+  const { evidenceFileId } = event.data;
 
   // 1. Anchor Original in Ledger
   await runStage(step, 'ANCHOR_ORIGINAL', evidenceFileId, async () => {
     await anchorOriginalStep({ evidenceFileId });
   });
+
+  await textStages({ event, step });
+}
+
+/** Reading the text of a file and using it: shared by documents and images. */
+export async function textStages({ event, step }: any) {
+  const { evidenceFileId, caseId, storageKey, mimeType, fileName } = event.data;
 
   // 2. Chunk and Persist to Postgres
   await runStage(step, 'PERSIST_CHUNKS', evidenceFileId, async () => {

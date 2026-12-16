@@ -31,12 +31,15 @@ mock.module('../services/entity-resolution.service.js', () => ({
     return names;
   },
 }));
+const read = mock(async () => {});
 mock.module('./steps/anchor-original.step.js', () => ({ anchorOriginalStep: async () => {} }));
-mock.module('./steps/chunk-and-persist.step.js', () => ({ chunkAndPersistStep: async () => {} }));
+mock.module('./steps/extract-faces.step.js', () => ({ extractFacesStep: async () => {} }));
+mock.module('./steps/chunk-and-persist.step.js', () => ({ chunkAndPersistStep: read }));
 mock.module('./steps/extract-entities.step.js', () => ({ extractEntitiesStep: async () => {} }));
 mock.module('./steps/embed-index.step.js', () => ({ embedAndIndexStep: embed }));
 
 const { documentPipeline } = await import('./pipelines/document.pipeline.js');
+const { imagePipeline } = await import('./pipelines/image.pipeline.js');
 
 const step = { run: async (_name: string, run: () => Promise<unknown>) => run() };
 const event = { data: { evidenceFileId: 'ev-1', caseId: 'c-1', storageKey: 'k', mimeType: 'application/pdf', fileName: 'f.pdf' } };
@@ -62,5 +65,23 @@ describe('document pipeline without an embedding provider', () => {
     expect(resolved!.roles.get('Ramesh Kumar')).toBe('SUSPECT');
     expect(resolved!.roles.get('Vijay Singh')).toBe('WITNESS');
     expect(events).toEqual([{ topic: 'graph.project', payload: { caseId: 'c-1' } }]);
+  });
+});
+
+describe('image pipeline', () => {
+  const image = (mimeType: string) => ({ data: { ...event.data, mimeType, fileName: 'scan' } });
+
+  it('reads the text of a photographed page', async () => {
+    read.mockClear();
+    await imagePipeline({ event: image('image/png'), step });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('records why text was not read from a format the reader cannot open', async () => {
+    read.mockClear();
+    logs.length = 0;
+    await imagePipeline({ event: image('image/tiff'), step });
+    expect(read).not.toHaveBeenCalled();
+    expect(logs.find((l) => l.stage === 'PERSIST_CHUNKS')?.status).toBe('SKIPPED');
   });
 });
