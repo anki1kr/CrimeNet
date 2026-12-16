@@ -148,8 +148,8 @@ export function AuditTableRow({ entry, height, onSelect }: AuditTableRowProps) {
       {/* Integrity Chain */}
       <td style={{ width: '110px' }} className="px-4 py-2.5 whitespace-nowrap align-middle">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-          <Link2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          <span className="truncate">{entry.entryHash ? `${entry.entryHash.slice(0, 6)}...` : 'valid'}</span>
+          <Link2 aria-hidden className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{entry.entryHash ? `${entry.entryHash.slice(0, 6)}...` : 'None'}</span>
         </div>
       </td>
 

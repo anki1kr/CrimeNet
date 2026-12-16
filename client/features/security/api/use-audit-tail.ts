@@ -31,11 +31,8 @@ export function useAuditTail(enabled = false) {
       }
     };
 
-    source.onerror = () => {
-      setIsConnected(false);
-      source.close();
-      // Basic reconnect logic could go here, but for this task EventSource auto-reconnects by default in browsers.
-    };
+    // Left open: the browser reconnects by itself, and `onopen` says when it has.
+    source.onerror = () => setIsConnected(false);
 
     return () => {
       source.close();

@@ -9,7 +9,6 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { 
   Radio, 
   RefreshCw, 
-  Download, 
   Search, 
   Activity, 
   Pause, 
@@ -22,6 +21,9 @@ import type { AuditLogEntry, AuditFilterState } from './types';
 import { AuditFilterBar } from './audit-filter-bar';
 import { AuditDetailDrawer } from './audit-detail-drawer';
 import { AuditTableRow } from './audit-table-row';
+import { INLINE_ERRORS } from '@/lib/api/inline-errors';
+import { unwrap, type ApiResult } from '@/lib/api/unwrap';
+import { ErrorState, LoadingState } from '@/features/cases/components/states';
 
 interface ColumnConfig {
   id: string;
@@ -37,7 +39,7 @@ const TABLE_COLUMNS: ColumnConfig[] = [
   { id: 'resource', header: 'Resource Target', width: '190px' },
   { id: 'caseId', header: 'Case Scope', width: '160px' },
   { id: 'ipAddress', header: 'Client IP', width: '120px' },
-  { id: 'chain', header: 'Integrity', width: '110px' },
+  { id: 'chain', header: 'Entry hash', width: '110px' },
   { id: 'actions', header: '', width: '80px' },
 ];
 
@@ -61,31 +63,23 @@ export function AuditExplorer() {
   // Live Tail SSE Hook
   const { logs: liveTailLogs, isConnected: isTailConnected } = useAuditTail(isLiveTail);
 
-  // Fetch initial/stored audit logs via TanStack React Query
-  const { data: serverData, refetch, isFetching } = useQuery({
-    queryKey: ['audit-explorer-logs', filters.action, filters.actor, filters.outcome],
+  // Actor type is filtered here: the server's `userId` takes an account id, not a kind of actor.
+  const { data: serverData, error, isPending, refetch, isFetching } = useQuery({
+    queryKey: ['audit-explorer-logs', filters.action],
     queryFn: async () => {
-      try {
-        const params = new URLSearchParams();
-        if (filters.action) params.append('action', filters.action);
-        if (filters.actor) params.append('userId', filters.actor);
-        
-        const res = await apiClient.GET('/api/audit', { params: { query: Object.fromEntries(params.entries()) as any } }); if (!res.error) { const json = res.data;
-          if (json?.data?.data && Array.isArray(json.data.data) && json.data.data.length > 0) {
-            return json.data.data as AuditLogEntry[];
-          }
-        }
-      } catch (err) {
-        console.warn('API /api/audit unavailable, falling back to verified offline logs', err);
-      }
-      return [];
+      const result = (await apiClient.GET('/api/audit', {
+        params: { query: filters.action ? { action: filters.action } : {} },
+        headers: INLINE_ERRORS,
+      })) as ApiResult;
+      return unwrap<{ data: AuditLogEntry[]; total?: number }>(result, (page) => Array.isArray(page.data));
     },
     staleTime: 15000,
+    retry: false,
   });
 
   // Combine server logs + live tail streaming logs
   const combinedLogs = useMemo(() => {
-    const base = serverData && serverData.length > 0 ? serverData : [];
+    const base = serverData?.data ?? [];
     if (!liveTailLogs || liveTailLogs.length === 0) return base;
 
     const seen = new Set<string>();
@@ -188,16 +182,6 @@ export function AuditExplorer() {
     });
   };
 
-  const exportAsJSON = () => {
-    const blob = new Blob([JSON.stringify(filteredLogs, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `crimenet-audit-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const openDetail = (entry: AuditLogEntry) => {
     setSelectedEntry(entry);
     setDrawerOpen(true);
@@ -238,7 +222,10 @@ export function AuditExplorer() {
           <div>
             <h3 className="text-base font-bold text-foreground">Audit entries</h3>
             <p className="text-xs text-muted-foreground">
-              Each entry is hash-linked to the one before it. Showing {filteredLogs.length} of {combinedLogs.length}.
+              Each entry is hash-linked to the one before it.
+              {!isPending && !error && ` Showing ${filteredLogs.length} of ${combinedLogs.length} loaded.`}
+              {!!serverData?.total && serverData.total > serverData.data.length &&
+                ` Filters search only these; the log holds ${serverData.total} entries.`}
             </p>
           </div>
         </div>
@@ -282,17 +269,6 @@ export function AuditExplorer() {
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </Button>
-
-          {/* Export JSON Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportAsJSON}
-            className="h-9 text-xs gap-1.5"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export</span>
-          </Button>
         </div>
       </div>
 
@@ -330,7 +306,15 @@ export function AuditExplorer() {
           ref={tableContainerRef}
           className="overflow-auto relative min-h-[460px] max-h-[640px]"
         >
-          {filteredLogs.length === 0 ? (
+          {error && combinedLogs.length === 0 ? (
+            <div className="p-6">
+              <ErrorState title="The audit log could not be loaded" message={error.message} onRetry={() => void refetch()} />
+            </div>
+          ) : isPending && combinedLogs.length === 0 ? (
+            <LoadingState label="Loading audit entries..." />
+          ) : combinedLogs.length === 0 ? (
+            <p className="p-12 text-center text-sm text-muted-foreground">No audit entry has been recorded yet.</p>
+          ) : filteredLogs.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">
               <Search className="w-8 h-8 mb-2 opacity-30" />
               <p className="font-semibold text-foreground">No matching audit logs found</p>
@@ -374,14 +358,13 @@ export function AuditExplorer() {
           )}
         </div>
 
-        {/* Table Footer with Summary Status */}
-        <div className="p-3 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-between text-xs text-muted-foreground gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Ledger Integrity Status: Append-Only Chain Verified</span>
-          </div>
+        <div className="p-3 border-t border-border bg-muted/20 flex flex-col sm:flex-row items-center justify-end text-xs text-muted-foreground gap-2">
+          {error && combinedLogs.length > 0 && (
+            <p role="alert" className="text-destructive sm:mr-auto">The list could not be refreshed: {error.message}</p>
+          )}
           <div className="font-mono text-[11px]">
-            {filteredLogs.length} events loaded • {isLiveTail ? (isTailConnected ? 'SSE Tail Connected' : 'Reconnecting SSE...') : 'Polling mode'}
+            {filteredLogs.length} entries shown
+            {isLiveTail ? ` • ${isTailConnected ? 'Live tail connected' : 'Live tail not connected'}` : ''}
           </div>
         </div>
       </div>
