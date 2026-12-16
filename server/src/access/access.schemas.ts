@@ -4,6 +4,9 @@
  */
 import { z } from 'zod';
 
+// Evidence ids are UUIDs and account ids come from Better Auth, so neither is a cuid.
+const recordId = z.string().trim().min(1).max(64);
+
 export const PurposeCodeEnum = z.enum([
   'ACTIVE_INVESTIGATION',
   'INTELLIGENCE_GATHERING',
@@ -19,7 +22,7 @@ export const AccessItemDecisionEnum = z.enum(['APPROVED', 'APPROVED_AS_VIEW', 'D
 
 export const createInquirySchema = z.object({
   reason: z.string().min(10).max(500),
-  supervisorId: z.string().cuid().optional(),
+  supervisorId: recordId.optional(),
   daysValid: z.number().int().min(1).max(7).default(3),
 });
 
@@ -31,7 +34,7 @@ export const crossScopeSearchSchema = z.object({
 });
 
 export const requestItemSchema = z.object({
-  evidenceFileId: z.string().cuid(),
+  evidenceFileId: recordId,
   requestedLevel: AccessLevelEnum,
 });
 

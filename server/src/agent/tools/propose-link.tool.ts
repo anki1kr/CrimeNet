@@ -28,7 +28,7 @@ export const ProposeLinkSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('LinkPersonToEvidence'),
     personId: z.string().cuid(),
-    evidenceFileId: z.string().cuid(),
+    evidenceFileId: z.string().min(1).max(64),
     relationshipType: z.enum(ALLOWED_PERSON_EVIDENCE_RELS),
     reasoning: z.string().min(10),
   }),
