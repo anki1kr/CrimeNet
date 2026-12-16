@@ -58,6 +58,17 @@ describe('ChainIntegrityCard', () => {
   });
 
   it.each([
+    [{ available: true, checked: 3, mismatched: [] }, 'Matches all 3 daily records on the ledger.'],
+    [{ available: false, checked: 0, mismatched: [] }, 'were not compared'],
+    [{ available: true, checked: 3, mismatched: ['1-40'] }, 'Entries 1-40 no longer match'],
+  ])('says how the log compares with the ledger (%o)', async (anchored, note) => {
+    answer(() => ({ data: { data: { status: 'valid', checkedCount: 12, failures: [], anchored, checkedAt: '2026-12-16T04:00:00Z' } } }));
+    renderCard();
+    check();
+    expect(await screen.findByText(new RegExp(note))).toBeInTheDocument();
+  });
+
+  it.each([
     ['an error response', () => ({ error: { message: 'down' } })],
     ['a network failure', () => Promise.reject(new Error('offline'))],
     ['an answer without a status', () => ({ data: { data: {} } })],

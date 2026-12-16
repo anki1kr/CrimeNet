@@ -13,6 +13,16 @@ interface AuditCheck {
   invalidCount?: number;
   failures?: { seq: number; type: string }[];
   checkedAt: string;
+  /** The daily records on the ledger, compared with what the database holds now. */
+  anchored?: { available: boolean; checked: number; mismatched: string[] };
+}
+
+function anchoredNote(anchored: AuditCheck['anchored']): string | null {
+  if (!anchored) return null;
+  if (!anchored.available) return 'The ledger did not answer, so the daily records on it were not compared.';
+  if (anchored.checked === 0) return 'No daily record has been put on the ledger yet.';
+  if (anchored.mismatched.length === 0) return `Matches all ${anchored.checked} daily records on the ledger.`;
+  return `Entries ${anchored.mismatched.join(', ')} no longer match what was put on the ledger.`;
 }
 
 function formatIST(iso: string): string {
@@ -50,6 +60,8 @@ export function ChainIntegrityCard() {
   const check = verify.data ?? integrity?.lastCheck ?? null;
   const { icon: Icon, tone, title, detail } = describe(check, verify.isError);
   const failures = verify.data?.failures ?? [];
+  const ledger = verify.isError ? null : anchoredNote(verify.data?.anchored);
+  const ledgerDiffers = (verify.data?.anchored?.mismatched.length ?? 0) > 0;
 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4">
@@ -75,6 +87,7 @@ export function ChainIntegrityCard() {
           ))}
         </ul>
       ) : null}
+      {ledger ? <p className={`text-xs ${ledgerDiffers ? 'text-destructive' : 'text-muted-foreground'}`}>{ledger}</p> : null}
       <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
         <p>Each entry carries a SHA-256 hash of itself and of the one before it.</p>
         <p>{stats.isError ? 'The newest sequence number could not be read.' : `Newest entry: ${integrity ? `#${integrity.latestSeq}` : '—'}`}</p>
