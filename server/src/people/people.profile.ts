@@ -131,7 +131,7 @@ export async function getProfile(id: string, scope: CaseScope, unmaskedIds: stri
   const others = otherIds.length
     ? await prisma.person.findMany({
         where: { id: { in: otherIds }, caseLinks: { some: { case: scope } } },
-        select: { id: true, fullName: true, isMinor: true },
+        select: { id: true, fullName: true, isMinor: true, identitySource: true },
       })
     : [];
 
@@ -175,6 +175,7 @@ export async function getProfile(id: string, scope: CaseScope, unmaskedIds: stri
       id: other.id,
       fullName: redacted(other.id, other.isMinor) ? null : other.fullName,
       isRedacted: redacted(other.id, other.isMinor),
+      identitySource: redacted(other.id, other.isMinor) ? null : (other.identitySource ?? null),
     };
   };
 

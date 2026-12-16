@@ -137,7 +137,9 @@ export async function recordDownload(opts: {
   evidenceFileId: string;
   grantId: string | null;
   deliveredSha256: string;
-  watermarkId: string;
+  /** Null when the delivered copy carries no watermark. */
+  watermarkId: string | null;
+  caseId?: string;
   sizeBytes: bigint;
   role: Role;
   classification?: CaseClassification;
@@ -189,7 +191,15 @@ export async function recordDownload(opts: {
     action: 'DOWNLOAD_RECEIPT',
     resourceType: 'download_receipt',
     resourceId: receipt.id,
-    metadata: { evidenceFileId: opts.evidenceFileId, watermarkId: opts.watermarkId, sizeBytes: opts.sizeBytes.toString() },
+    caseId: opts.caseId,
+    metadata: {
+      evidenceFileId: opts.evidenceFileId,
+      watermarked: opts.watermarkId !== null,
+      ...(opts.watermarkId === null
+        ? { note: 'This copy carries no watermark: the file type cannot hold one.' }
+        : { watermarkId: opts.watermarkId }),
+      sizeBytes: opts.sizeBytes.toString(),
+    },
   });
 
   return receipt.id;

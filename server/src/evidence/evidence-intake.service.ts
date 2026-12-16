@@ -231,9 +231,10 @@ export async function ingest({
     if (existing) {
       // Return existing and omit creating outbox event. A type declared now fills an empty one.
       if (sourceType && !existing.sourceType) {
-        return tx.evidenceFile.update({ where: { id: existing.id }, data: { sourceType } });
+        const typed = await tx.evidenceFile.update({ where: { id: existing.id }, data: { sourceType } });
+        return { ...typed, duplicate: true };
       }
-      return existing;
+      return { ...existing, duplicate: true };
     }
 
     const isQuarantined = scanResult.isInfected;
@@ -278,6 +279,6 @@ export async function ingest({
       });
     }
 
-    return evidence;
+    return { ...evidence, duplicate: false };
   });
 }

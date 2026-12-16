@@ -11,12 +11,12 @@ import type { EvidenceSourceType } from '../generated/prisma/enums.js';
 import type { ImportProfileDef } from '../importers/types.js';
 import { evidenceSourceTypeSchema } from '../validations/evidence.validation.js';
 import { importCommitBodySchema, importPreviewBodySchema } from '../validations/import.validation.js';
-import { downloadAsBuffer } from '../storage/object-store.js';
+import { buildWorkingCopy } from '../dlp/working-copy.service.js';
 import prisma from '../lib/db.js';
 import { resolveEvidenceAccess } from '../access/access-grant.service.js';
 import type { Role } from '../auth/policy/types.js';
 import { issueViewerToken, consumeViewerToken } from '../dlp/viewer-token.service.js';
-import { buildWatermarkText, deriveWatermarkId, renderTile, embedInvisibleWatermark } from '../dlp/watermark.service.js';
+import { buildWatermarkText, renderTile } from '../dlp/watermark.service.js';
 import { checkBudget, recordDownload } from '../dlp/download-budget.service.js';
 import { checkTripwire } from '../dlp/tripwire.service.js';
 import { checkNetworkFence } from '../dlp/network-fence.service.js';
@@ -82,6 +82,8 @@ export async function uploadEvidenceCases(req: Request, res: Response): Promise<
         evidenceFileId: evidence.id,
         status: evidence.processingStatus,
         sourceType: evidence.sourceType,
+        duplicate: evidence.duplicate,
+        suggestedSourceType: evidence.suggestedSourceType,
       });
     }).catch((err) => {
       errors.push({
@@ -176,7 +178,15 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
     take: 200
   });
 
-  AppResponse.ok(res, 'Evidence retrieved', { evidence, entities });
+  // The ledger's own id of the fingerprint entry, which its proof is asked for by.
+  const anchor = evidence.ledgerTxId
+    ? await prisma.ledgerAnchor.findUnique({ where: { id: evidence.ledgerTxId }, select: { ledgerEntryId: true } })
+    : null;
+
+  AppResponse.ok(res, 'Evidence retrieved', {
+    evidence: { ...evidence, ledgerEntryId: anchor?.ledgerEntryId ?? null },
+    entities,
+  });
 }
 
 /**
@@ -334,30 +344,27 @@ export async function downloadWorkingCopy(req: Request, res: Response): Promise<
   const { stepUpRequired } = await checkBudget(userId, role, evidence.sizeBytes as bigint, classification);
 
   const sessionId = (req.session as any)?.session?.id ?? 'unknown';
-  const watermarkId = deriveWatermarkId({ userId, sessionId, evidenceFileId: id });
+  const { bytes, fileName, mimeType, watermarkId } = await buildWorkingCopy(evidence, userId, sessionId);
 
-  // Fetch original buffer, embed invisible mark
-  const originalBuffer = await downloadAsBuffer(evidence.storageKey);
-  const markedBuffer = await embedInvisibleWatermark(originalBuffer, watermarkId);
-
-  const deliveredSha256 = createHash('sha256').update(markedBuffer).digest('hex');
+  const deliveredSha256 = createHash('sha256').update(bytes).digest('hex');
 
   await recordDownload({
-    userId, evidenceFileId: id,
+    userId, evidenceFileId: id, caseId: evidence.caseId,
     grantId: accessResult.grantId ?? null,
     deliveredSha256, watermarkId,
-    sizeBytes: BigInt(markedBuffer.length), role, classification,
+    sizeBytes: BigInt(bytes.length), role, classification,
   });
 
   // Encodes names a header cannot carry as written (Hindi, quotes); sets a type that is replaced below.
-  res.attachment(evidence.originalFileName);
+  res.attachment(fileName);
   res.set({
-    'Content-Type': evidence.detectedMimeType ?? 'application/octet-stream',
+    'Content-Type': mimeType,
     'Cache-Control': 'no-store',
-    'X-Watermark-Id': watermarkId.slice(0, 8),
+    'X-Watermark': watermarkId ? 'invisible' : 'none',
+    ...(watermarkId ? { 'X-Watermark-Id': watermarkId.slice(0, 8) } : {}),
     ...(stepUpRequired ? { 'X-Step-Up-Required': '1' } : {}),
   });
-  res.send(markedBuffer);
+  res.send(bytes);
 }
 
 export async function verifyEvidence(req: Request, res: Response): Promise<void> {

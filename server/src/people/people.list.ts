@@ -12,6 +12,7 @@ export interface PersonSummaryDto {
   isProtected: boolean;
   isRedacted: boolean;
   caseCount: number;
+  identitySource: string | null;
 }
 
 export interface PeoplePageDto {
@@ -54,6 +55,7 @@ export async function listPeople(
         gender: true,
         status: true,
         isMinor: true,
+        identitySource: true,
         caseLinks: { where: { case: scope }, select: { caseId: true } },
       },
       // Not by name: the position of a withheld name would give it away.
@@ -78,6 +80,7 @@ export async function listPeople(
       isProtected,
       isRedacted,
       caseCount: new Set(row.caseLinks.map((link) => link.caseId)).size,
+      identitySource: isRedacted ? null : (row.identitySource ?? null),
     };
   });
 

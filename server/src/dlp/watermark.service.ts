@@ -19,6 +19,7 @@
  */
 import { createHmac } from 'crypto';
 import { env } from '../env.js';
+import { AppError } from '../types/app-error.js';
 import { serviceHeaders } from '../utils/service-headers.js';
 
 export interface WatermarkProfile {
@@ -40,7 +41,8 @@ export function deriveWatermarkId(opts: {
   /** Unix time truncated to the minute — default: now */
   minuteEpoch?: number;
 }): string {
-  const secret = env.WATERMARK_HMAC_SECRET ?? 'dev-only-watermark-secret-min16';
+  const secret = env.WATERMARK_HMAC_SECRET;
+  if (!secret) throw AppError.notConfigured('Watermarking', ['WATERMARK_HMAC_SECRET']);
   const minute = opts.minuteEpoch ?? Math.floor(Date.now() / 60000);
   const payload = `${opts.userId}:${opts.sessionId}:${opts.evidenceFileId}:${minute}`;
   return createHmac('sha256', secret).update(payload).digest('hex');
@@ -106,38 +108,46 @@ export async function renderTile(opts: {
   return Buffer.from(arrayBuf);
 }
 
+/** The statuses with which the document service says the file itself is the problem. */
+const FILE_REFUSED = [400, 413, 422];
+
+/** Sends a picture to the document service. 503 when the service cannot do its work. */
+async function askWatermarkService(path: 'embed' | 'trace', formData: FormData, unavailable: string) {
+  const res = await fetch(`${DOC_SERVICE}/watermark/${path}`, {
+    method: 'POST',
+    headers: serviceHeaders(),
+    body: formData,
+  }).catch(() => null);
+  if (!res || (!res.ok && !FILE_REFUSED.includes(res.status))) {
+    throw AppError.serviceUnavailable(503, unavailable);
+  }
+  return res;
+}
+
 /**
- * Embed an invisible forensic watermark into a buffer via the document service.
- * Returns the watermarked buffer (PNG).
- * If the service is unavailable, returns the original buffer (degraded mode).
+ * Embed an invisible forensic watermark into a picture via the document service.
+ * Returns the marked picture (PNG). Throws when it could not be marked: an unmarked
+ * picture is never handed back in its place.
  */
 export async function embedInvisibleWatermark(
   imageBuffer: Buffer,
   watermarkId: string,
 ): Promise<Buffer> {
-  try {
-    const formData = new FormData();
-    formData.append('file', new Blob([imageBuffer], { type: 'image/png' }), 'image.png');
-    formData.append('payload', watermarkId.slice(0, 32)); // 32-hex chars = 128 bits
+  const formData = new FormData();
+  formData.append('file', new Blob([imageBuffer], { type: 'image/png' }), 'image.png');
+  formData.append('payload', watermarkId.slice(0, 32)); // 32-hex chars = 128 bits
 
-    const res = await fetch(`${DOC_SERVICE}/watermark/embed`, {
-      method: 'POST',
-      headers: serviceHeaders(),
-      body: formData,
-    });
-
-    if (!res.ok) return imageBuffer; // Degraded: serve without invisible mark
-
-    const arrayBuf = await res.arrayBuffer();
-    return Buffer.from(arrayBuf);
-  } catch {
-    return imageBuffer; // Network error — degraded mode
-  }
+  const res = await askWatermarkService(
+    'embed', formData, 'The watermarking service is not available, so this picture was not delivered.',
+  );
+  if (!res.ok) throw AppError.unprocessable(422, 'This picture cannot be watermarked, so it was not delivered.');
+  return Buffer.from(await res.arrayBuffer());
 }
 
 /**
  * Decode the invisible watermark from an uploaded image via the document service.
- * Returns the raw hex payload and a confidence score (0–1).
+ * Returns the raw hex payload and a confidence score (0–1). A trace that could not be run
+ * throws: it must not read as "no mark found".
  * Used by the AUDIT_LOGGER /api/watermark/trace endpoint.
  */
 export async function traceWatermark(
@@ -146,13 +156,8 @@ export async function traceWatermark(
   const formData = new FormData();
   formData.append('file', new Blob([imageBuffer], { type: 'image/png' }), 'trace.png');
 
-  const res = await fetch(`${DOC_SERVICE}/watermark/trace`, {
-    method: 'POST',
-    headers: serviceHeaders(),
-    body: formData,
-  });
-
-  if (!res.ok) return { payload: null, confidence: 0 };
+  const res = await askWatermarkService('trace', formData, 'Watermark tracing is not available. The file was not checked.');
+  if (!res.ok) throw AppError.unprocessable(422, 'This file could not be read as a picture, so it was not checked.');
 
   const data = await res.json() as { payload?: string; confidence?: number };
   return { payload: data.payload ?? null, confidence: data.confidence ?? 0 };

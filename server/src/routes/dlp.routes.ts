@@ -10,7 +10,7 @@
  * DELETE /api/dlp/devices/:id     — Any authenticated: remove own device
  * POST   /api/watermark/trace     — AUDIT_LOGGER: trace watermark from image
  */
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
@@ -128,6 +128,7 @@ dlpRouter.delete('/devices/:id',
 
 watermarkRouter.post('/trace',
   requirePermission('tripwire', 'read'), // Reuse tripwire read = AUDIT_LOGGER
+  express.raw({ type: ['image/*', 'application/octet-stream'], limit: '25mb' }),
   asyncHandler(async (req, res) => {
     // Expect raw image bytes in body (Content-Type: image/png or image/jpeg)
     const buf = req.body as Buffer;

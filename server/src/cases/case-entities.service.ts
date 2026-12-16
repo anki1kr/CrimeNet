@@ -16,7 +16,13 @@ export interface CasePeople {
     personId: string;
     role: string;
     sensitivity: string;
-    person: { fullName: string | null; aliases: string[]; isMinor: boolean; caseLinks: Array<{ id: string }> };
+    person: {
+      fullName: string | null;
+      aliases: string[];
+      isMinor: boolean;
+      identitySource?: string | null;
+      caseLinks: Array<{ id: string }>;
+    };
   }>;
   protectedIds: Set<string>;
 }
@@ -35,6 +41,7 @@ export async function loadCasePeople(caseId: string): Promise<CasePeople> {
           fullName: true,
           aliases: true,
           isMinor: true,
+          identitySource: true,
           // Protection follows the person: a protected link in any case hides them here too.
           caseLinks: { where: { sensitivity: { not: 'NONE' } }, select: { id: true }, take: 1 },
         },
@@ -57,6 +64,7 @@ export function peopleList({ links, protectedIds }: CasePeople) {
     aliases: string[];
     roles: string[];
     protected: boolean;
+    identitySource: string | null;
   }>();
   for (const link of links) {
     const existing = byPerson.get(link.personId);
@@ -72,6 +80,7 @@ export function peopleList({ links, protectedIds }: CasePeople) {
       aliases: hidden ? [] : link.person.aliases,
       roles: [link.role],
       protected: hidden,
+      identitySource: hidden ? null : (link.person.identitySource ?? null),
     });
   }
   return { total: byPerson.size, items: [...byPerson.values()] };

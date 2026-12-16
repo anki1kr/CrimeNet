@@ -261,7 +261,9 @@ export const envSchema = z.object({
 
 /** `.env.example` pre-fills local-only secrets with this prefix; they are refused in production. */
 export const DEV_ONLY_PREFIX = 'dev-only-';
-const DEV_ONLY_SECRET_KEYS = ['BETTER_AUTH_SECRET', 'INTERNAL_SERVICE_KEY', 'GATEWAY_SECRET_TOKEN', 'NEO4J_PASSWORD'] as const;
+const DEV_ONLY_SECRET_KEYS = [
+  'BETTER_AUTH_SECRET', 'INTERNAL_SERVICE_KEY', 'GATEWAY_SECRET_TOKEN', 'NEO4J_PASSWORD', 'WATERMARK_HMAC_SECRET',
+] as const;
 
 export type Env = z.infer<typeof envSchema>;
 

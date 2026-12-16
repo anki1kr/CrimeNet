@@ -50,7 +50,7 @@ model DownloadReceipt {
   evidenceFile    EvidenceFile @relation(fields: [evidenceFileId], references: [id])
   grantId         String?
   deliveredSha256 String
-  watermarkId     String // HMAC-derived identifier embedded in the copy
+  watermarkId     String? // HMAC-derived identifier embedded in the copy; null when it carries none
   sizeBytes       BigInt
   ledgerAnchorId  String?
   at              DateTime     @default(now())

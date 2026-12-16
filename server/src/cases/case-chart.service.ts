@@ -20,6 +20,8 @@ export interface ChartNode {
   label: string;
   detail: string | null;
   protected: boolean;
+  /** People only: how the name was arrived at. Null for a protected person. */
+  identitySource?: string | null;
 }
 
 /** One recorded occurrence behind a link. */
@@ -128,7 +130,9 @@ export async function loadCaseChart(caseId: string): Promise<CaseChart> {
 
   for (const link of people.links) {
     const roles = people.links.filter((l) => l.personId === link.personId).map((l) => words(l.role));
-    addNode(link.personId, 'person', link.person.fullName, roles.join(', '), people.protectedIds.has(link.personId));
+    const hidden = people.protectedIds.has(link.personId);
+    const id = addNode(link.personId, 'person', link.person.fullName, roles.join(', '), hidden);
+    nodes.get(id)!.identitySource = hidden ? null : (link.person.identitySource ?? null);
   }
 
   const callRows = calls.slice(0, RECORD_LIMIT);

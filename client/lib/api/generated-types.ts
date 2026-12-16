@@ -778,7 +778,7 @@ export interface paths {
                          * @default OPEN
                          * @enum {string}
                          */
-                        status?: "OPEN" | "UNDER_INVESTIGATION" | "CLOSED" | "ARCHIVED";
+                        status?: "OPEN" | "UNDER_INVESTIGATION" | "CLOSED";
                         latitude?: number | null;
                         longitude?: number | null;
                         /** Format: date-time */
@@ -2176,12 +2176,37 @@ export interface paths {
             };
             responses: {
                 /** @description Success */
-                201: {
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                results: ({
+                                    fileName: string;
+                                    evidenceFileId: string;
+                                    status: string;
+                                    sourceType: string | null;
+                                    duplicate: boolean;
+                                    suggestedSourceType: string | null;
+                                } & {
+                                    [key: string]: unknown;
+                                })[];
+                                errors?: ({
+                                    fileName?: string;
+                                    error: string;
+                                } & {
+                                    [key: string]: unknown;
+                                })[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -2216,7 +2241,21 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                evidence: {
+                                    ledgerEntryId?: string | null;
+                                } & {
+                                    [key: string]: unknown;
+                                };
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -2937,7 +2976,21 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                nodes: ({
+                                    identitySource?: string | null;
+                                } & {
+                                    [key: string]: unknown;
+                                })[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -4354,7 +4407,25 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                relationships: ({
+                                    person: {
+                                        identitySource: string | null;
+                                    } & {
+                                        [key: string]: unknown;
+                                    };
+                                } & {
+                                    [key: string]: unknown;
+                                })[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -5055,7 +5126,21 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                people: ({
+                                    identitySource: string | null;
+                                } & {
+                                    [key: string]: unknown;
+                                })[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -5092,7 +5177,25 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                people: ({
+                                    items: ({
+                                        identitySource: string | null;
+                                    } & {
+                                        [key: string]: unknown;
+                                    })[];
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
