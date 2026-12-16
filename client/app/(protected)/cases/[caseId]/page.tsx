@@ -58,12 +58,12 @@ export default function CaseDetailPage({ params }: { params: Promise<{ caseId: s
         
         <div className="flex items-center gap-2">
           <Sheet>
-            <SheetTrigger className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-10 px-4 py-2 bg-blue-600 text-primary-foreground hover:bg-blue-700">
-                <BotMessageSquare className="w-4 h-4" /> Ask Agent
+            <SheetTrigger render={<Button className="gap-2" />}>
+              <BotMessageSquare className="w-4 h-4" /> Ask about this case
             </SheetTrigger>
-            <SheetContent side="right" className="w-[400px] sm:w-[540px] p-0 flex flex-col">
+            <SheetContent side="right" className="w-full sm:max-w-xl p-0 flex flex-col">
               <SheetHeader className="sr-only">
-                <SheetTitle>Agent Chat</SheetTitle>
+                <SheetTitle>Ask about this case</SheetTitle>
               </SheetHeader>
               <AgentChatPanel caseId={caseId} />
             </SheetContent>

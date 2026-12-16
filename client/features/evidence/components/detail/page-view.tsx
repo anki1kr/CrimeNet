@@ -5,18 +5,18 @@ import { Button } from '@/components/ui/button';
 import { usePageImage } from '../../api/file';
 
 /** Shows the file as the server draws it: a picture carrying the viewer's name, never the file itself. */
-export function PageView({ fileId, title, paged }: { fileId: string; title: string; paged: boolean }) {
+export function PageView({ fileId, title, paged, startAt = 1 }: { fileId: string; title: string; paged: boolean; startAt?: number }) {
   const view = usePageImage(fileId);
   const image = view.data?.image;
   const url = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
-  const page = view.data?.page ?? 1;
+  const page = view.data?.page ?? startAt;
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={view.isPending} onClick={() => view.mutate(page)}>
-          {view.isPending ? 'Opening...' : url ? 'Reload page' : 'View file'}
+          {view.isPending ? 'Opening...' : url ? 'Reload page' : startAt > 1 ? `View page ${startAt}` : 'View file'}
         </Button>
         {paged && url && (
           <>

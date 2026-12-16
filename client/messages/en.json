@@ -28,7 +28,7 @@
     "mergeHistory": "Merge History"
   },
   "AgentChat": {
-    "ask": "Ask Agent",
+    "ask": "Ask about this case",
     "saveAsFact": "Save as Note/Fact",
     "notFoundInEvidence": "Not found in evidence",
     "proposed": "PROPOSED",

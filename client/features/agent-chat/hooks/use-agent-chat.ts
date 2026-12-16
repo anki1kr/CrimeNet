@@ -1,98 +1,54 @@
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import type { ChatMessage } from '../types';
 
-export interface WriteProposal {
-  type: string;
-  personId?: string;
-  evidenceFileId?: string;
-  personAId?: string;
-  personBId?: string;
-  assetId?: string;
-  assetType?: string;
-  relationshipType?: string;
-  reasoning: string;
-  format?: string;
-  summary?: any;
+export type { ChatMessage, WriteProposal, AnswerSource } from '../types';
+
+/** The server says why it refused; that sentence is what the officer needs to see. */
+async function refusal(res: Response, fallback: string): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { message?: string } | null;
+  return new Error(body?.message || fallback);
 }
 
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'agent';
-  content: string;
-  isPendingApproval?: boolean;
-  proposal?: WriteProposal;
-  proposalType?: string;
-  resolvedNames?: Record<string, string>;
-  ambiguousNames?: string[];
-  cragGrade?: number;
-  notFoundInEvidence?: boolean;
-  ragContextUsed?: boolean;
-  ragContext?: string[];
-  ragGrade?: 'CORRECT' | 'AMBIGUOUS' | 'INCORRECT' | null;
+function reply(message: Omit<ChatMessage, 'id' | 'role'>): ChatMessage {
+  return { id: crypto.randomUUID(), role: 'agent', ...message };
 }
 
 export function useAgentChat(caseId: string) {
-  const [threadId, setThreadId] = useState<string>(() => crypto.randomUUID());
+  const [threadId] = useState<string>(() => crypto.randomUUID());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAwaitingApproval, setIsAwaitingApproval] = useState(false);
+  const add = (message: ChatMessage) => setMessages((prev) => [...prev, message]);
 
   const chatMutation = useMutation({
-    mutationFn: async ({ question, file }: { question: string, file?: File | null }) => {
+    mutationFn: async ({ question, file }: { question: string; file?: File | null }) => {
       const formData = new FormData();
       formData.append('caseId', caseId);
       formData.append('question', question);
       formData.append('threadId', threadId);
-      if (file) {
-        formData.append('file', file);
-      }
-      
-      const res = await fetch('/api/nl-query/chat', {
-        method: 'POST',
-        body: formData,
-      });
-      if (!res.ok) throw new Error('Failed to send message');
+      if (file) formData.append('file', file);
+
+      const res = await fetch('/api/nl-query/chat', { method: 'POST', body: formData });
+      if (!res.ok) throw await refusal(res, 'The question could not be answered.');
       return res.json();
     },
-    onSuccess: (data) => {
-      if (data.data.pendingApproval) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            role: 'agent',
-            content: 'I have a proposal that requires your approval.',
-            isPendingApproval: true,
-            proposal: data.data.pendingApproval.proposal,
-            proposalType: data.data.pendingApproval.proposalType,
-            resolvedNames: data.data.pendingApproval.resolvedNames,
-          },
-        ]);
+    onSuccess: ({ data }) => {
+      if (data.pendingApproval) {
+        const { proposal, proposalType, resolvedNames } = data.pendingApproval;
+        add(reply({ content: '', isPendingApproval: true, proposal, proposalType, resolvedNames }));
         setIsAwaitingApproval(true);
-      } else {
-        const resultCount = data.data.results?.length || 0;
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            role: 'agent',
-            content: `Found ${resultCount} result(s). ${data.data.cypher ? `\n\n\`\`\`cypher\n${data.data.cypher}\n\`\`\`` : ''}`,
-            ragContextUsed: data.data.ragContextUsed,
-            ragContext: data.data.ragContext,
-            ragGrade: data.data.ragGrade,
-          },
-        ]);
+        return;
       }
+      const result = data.results?.[0];
+      add(
+        reply({
+          content: result?.answer ?? result?.message ?? 'No answer was returned.',
+          sources: data.sources ?? [],
+          groundednessScore: data.groundednessScore,
+        }),
+      );
     },
-    onError: (error) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: 'agent',
-          content: `Error: ${(error as Error).message}`,
-        },
-      ]);
-    },
+    onError: (error) => add(reply({ content: (error as Error).message, isError: true })),
   });
 
   const resumeMutation = useMutation({
@@ -102,41 +58,26 @@ export function useAgentChat(caseId: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision }),
       });
-      if (!res.ok) throw new Error(`Failed to ${decision} proposal`);
+      if (!res.ok) throw await refusal(res, `The change could not be ${decision === 'approve' ? 'approved' : 'rejected'}.`);
       return res.json();
     },
-    onSuccess: (data, decision) => {
+    onSuccess: (_data, decision) => {
       setIsAwaitingApproval(false);
-      setMessages((prev) => prev.filter(m => !m.isPendingApproval)); // Remove the approval card
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: 'agent',
-          content: decision === 'approve' ? 'Proposal approved and executed.' : 'Proposal rejected.',
-        },
-      ]);
+      setMessages((prev) => prev.filter((m) => !m.isPendingApproval));
+      add(reply({ content: decision === 'approve' ? 'Change approved.' : 'Change rejected.' }));
     },
+    // The proposal stays on screen: nothing was decided.
+    onError: (error) => add(reply({ content: (error as Error).message, isError: true })),
   });
 
-  const sendMessage = useCallback((content: string, file?: File | null) => {
-    if (isAwaitingApproval) return;
-    
-    let displayContent = content;
-    if (file) {
-      const isImg = file.type.startsWith('image/');
-      let typeLabel = 'unknown';
-      if (isImg) typeLabel = 'image';
-      else if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
-         // simple heuristic for UI preview label
-         typeLabel = file.name.toLowerCase().includes('transaction') ? 'transaction-style CSV' : 'CDR-style CSV';
-      }
-      displayContent = content + '\n\n[attached: ' + file.name + ' (' + typeLabel + ')]';
-    }
-    
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content: displayContent }]);
-    chatMutation.mutate({ question: content, file });
-  }, [chatMutation, isAwaitingApproval]);
+  const sendMessage = useCallback(
+    (content: string, file?: File | null) => {
+      if (isAwaitingApproval) return;
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', content, attachment: file?.name }]);
+      chatMutation.mutate({ question: content, file });
+    },
+    [chatMutation, isAwaitingApproval],
+  );
 
   return {
     messages,

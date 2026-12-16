@@ -17,7 +17,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function FileBody({ fileId }: { fileId: string }) {
+function FileBody({ fileId, page }: { fileId: string; page?: number }) {
   const detail = useEvidenceDetail(fileId);
   if (detail.isPending) return <p role="status" className="p-4">Loading the file...</p>;
   if (detail.error) return <p role="alert" className="p-4 text-destructive">{detail.error.message}</p>;
@@ -27,7 +27,7 @@ function FileBody({ fileId }: { fileId: string }) {
   return (
     <div className="space-y-4 overflow-y-auto px-4 pb-6">
       {VIEWABLE.includes(type) ? (
-        <PageView fileId={fileId} title={evidence.originalFileName} paged={type === 'application/pdf'} />
+        <PageView fileId={fileId} title={evidence.originalFileName} paged={type === 'application/pdf'} startAt={page} />
       ) : (
         <p className="text-sm text-muted-foreground">This kind of file has no page view.</p>
       )}
@@ -46,7 +46,7 @@ function FileBody({ fileId }: { fileId: string }) {
 }
 
 /** One evidence file: its page, whether it is unchanged, and what was read from it. */
-export function FileSheet({ file, onClose }: { file: { id: string; title: string; uploadedAt: string } | null; onClose: () => void }) {
+export function FileSheet({ file, page, onClose }: { file: { id: string; title: string; uploadedAt: string } | null; page?: number; onClose: () => void }) {
   return (
     <Sheet open={file !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="w-full data-[side=right]:sm:max-w-2xl">
@@ -56,7 +56,7 @@ export function FileSheet({ file, onClose }: { file: { id: string; title: string
               <SheetTitle className="break-all">{file.title}</SheetTitle>
               <SheetDescription>Added {when.format(new Date(file.uploadedAt))}</SheetDescription>
             </SheetHeader>
-            <FileBody key={file.id} fileId={file.id} />
+            <FileBody key={`${file.id}:${page}`} fileId={file.id} page={page} />
           </>
         )}
       </SheetContent>

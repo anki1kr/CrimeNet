@@ -28,7 +28,7 @@
     "mergeHistory": "विलय का इतिहास"
   },
   "AgentChat": {
-    "ask": "एजेंट से पूछें",
+    "ask": "इस केस के बारे में पूछें",
     "saveAsFact": "नोट/तथ्य के रूप में सहेजें",
     "notFoundInEvidence": "सबूत में नहीं मिला",
     "proposed": "प्रस्तावित (PROPOSED)",
