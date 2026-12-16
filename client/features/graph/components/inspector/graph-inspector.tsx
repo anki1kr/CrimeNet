@@ -55,10 +55,8 @@ export function GraphInspector({
   onClose,
   className = ''
 }: GraphInspectorProps) {
-  // If no entity or edge is passed, default to mock person so user can explore immediately
-  const [internalEntity, setInternalEntity] = useState<GraphInspectorEntity | null>(null);
-
-  const activeEntity = customEntity !== undefined ? customEntity : internalEntity;
+  const activeEntity = customEntity ?? null;
+  const events = activeEntity?.timeline ?? activeEntity?.timelineEvents ?? [];
 
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -102,7 +100,9 @@ export function GraphInspector({
     );
   }
 
-  const iconKey = (activeEntity.type || '').toUpperCase() as GraphEntityType;
+  const iconKey = (
+    activeEntity.type === 'BankAccount' ? 'BANK_ACCOUNT' : activeEntity.type.toUpperCase()
+  ) as GraphEntityType;
   const IconComponent = ENTITY_ICONS[iconKey] || User;
 
   return (
@@ -129,7 +129,7 @@ export function GraphInspector({
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-muted uppercase tracking-wider">
                   {activeEntity.type}
                 </span>
-                <span
+                {activeEntity.status && <span
                   className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                     activeEntity.status === 'IDENTIFIED'
                       ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
@@ -137,7 +137,7 @@ export function GraphInspector({
                   }`}
                 >
                   {activeEntity.status}
-                </span>
+                </span>}
                 {activeEntity.identitySource && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                     {activeEntity.identitySource}
@@ -195,7 +195,7 @@ export function GraphInspector({
             <span className="text-[10px] text-muted-foreground block">Centrality</span>
             <span className="font-mono font-semibold text-primary">
               {activeEntity.centralityScore !== undefined
-                ? (activeEntity.centralityScore * 100).toFixed(0) + '%'
+                ? activeEntity.centralityScore.toFixed(3)
                 : '—'}
             </span>
           </div>
@@ -210,7 +210,7 @@ export function GraphInspector({
           <div className="rounded-lg border bg-background/80 p-1.5">
             <span className="text-[10px] text-muted-foreground block">Cluster</span>
             <span className="font-semibold text-foreground">
-              #{activeEntity.communityId ?? '1'}
+              {activeEntity.communityId !== undefined ? `#${activeEntity.communityId}` : '—'}
             </span>
           </div>
         </div>
@@ -238,7 +238,7 @@ export function GraphInspector({
               : 'border-transparent text-muted-foreground hover:text-foreground'
           }`}
         >
-          Timeline ({activeEntity.timeline?.length ?? 0})
+          Timeline{events.length > 0 ? ` (${events.length})` : ''}
         </button>
         <button
           type="button"
@@ -249,7 +249,7 @@ export function GraphInspector({
               : 'border-transparent text-muted-foreground hover:text-foreground'
           }`}
         >
-          Provenance ({activeEntity.provenance?.length ?? 0})
+          Provenance{activeEntity.provenance.length > 0 ? ` (${activeEntity.provenance.length})` : ''}
         </button>
       </div>
 
@@ -326,16 +326,24 @@ export function GraphInspector({
         )}
 
         {activeTab === 'timeline' && (
-          <InspectorTimeline timeline={activeEntity.timeline || activeEntity.timelineEvents || []} />
+          events.length > 0 ? (
+            <InspectorTimeline timeline={events} />
+          ) : (
+            <p className="text-muted-foreground">A timeline is not available for this item yet.</p>
+          )
         )}
 
         {activeTab === 'provenance' && (
-          <InspectorProvenance provenance={activeEntity.provenance} />
+          activeEntity.provenance.length > 0 ? (
+            <InspectorProvenance provenance={activeEntity.provenance} />
+          ) : (
+            <p className="text-muted-foreground">Source records are not available for this item yet.</p>
+          )
         )}
       </div>
 
-      {/* 4. Actions Footer */}
-      <div className="border-t bg-muted/30 p-2.5">
+      {/* 4. Actions Footer, only where something handles the actions */}
+      {onAction && <div className="border-t bg-muted/30 p-2.5">
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -374,7 +382,7 @@ export function GraphInspector({
             Merge Entity
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

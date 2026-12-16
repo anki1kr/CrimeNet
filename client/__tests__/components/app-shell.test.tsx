@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
@@ -18,6 +18,13 @@ describe('AppShell', () => {
   it('only links to pages that exist', () => {
     for (const item of [...workItems, ...adminItems]) {
       expect(existsSync(resolve(process.cwd(), `app/(protected)${item.href}/page.tsx`)), item.href).toBe(true);
+    }
+  });
+
+  it('has no link to a /graph page, which does not exist', () => {
+    for (const file of ['app/not-found.tsx', 'app/(protected)/cases/[caseId]/page.tsx']) {
+      const source = readFileSync(resolve(process.cwd(), file), 'utf8');
+      expect(source, file).not.toMatch(/href=[{"'`]+\/graph(?!-picker)/);
     }
   });
 

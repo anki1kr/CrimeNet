@@ -2,89 +2,90 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { GraphInspector } from './graph-inspector';
-import { MOCK_ENTITY_PERSON } from '../../inspector-mock-data';
+import type { GraphInspectorEntity } from '../../types';
+
+/** A test fixture only: the application has no built-in entities. */
+const ENTITY: GraphInspectorEntity = {
+  id: 'fixture-1',
+  type: 'Person',
+  label: 'Fixture person',
+  status: 'IDENTIFIED',
+  identifiers: [{ key: 'secret', label: 'Secret field', value: 'fixture-secret', isSensitive: true }],
+  timelineEvents: [{ id: 'evt', title: 'Fixture event', type: 'CALL_RECORD', occurredAt: '2026-01-02T03:04:05Z' }],
+  provenance: [{ id: 'prov', sourceType: 'CDR', fileName: 'fixture.csv', sha256Hash: 'a'.repeat(64) }],
+};
 
 describe('GraphInspector', () => {
   beforeEach(() => {
-    Object.assign(navigator, {
-      clipboard: { writeText: vi.fn() }
-    });
+    Object.assign(navigator, { clipboard: { writeText: vi.fn() } });
+  });
+  afterEach(cleanup);
+
+  it('shows nothing but the empty state when no entity is given', () => {
+    render(<GraphInspector />);
+    expect(screen.getByText('No Graph Entity Selected')).toBeInTheDocument();
+    expect(screen.queryByTestId('graph-inspector-panel')).not.toBeInTheDocument();
   });
 
-  afterEach(() => {
-    cleanup();
+  it('invents no status, score, cluster or records for fields that are absent', () => {
+    render(
+      <GraphInspector
+        entity={{ id: 'x', type: 'Person', label: 'Bare', identifiers: [], timelineEvents: [], provenance: [] }}
+      />,
+    );
+    const panel = screen.getByTestId('graph-inspector-panel');
+    expect(panel).not.toHaveTextContent(/IDENTIFIED|#1|%|\(0\)/);
+    fireEvent.click(screen.getByRole('button', { name: /Timeline/i }));
+    expect(screen.getByText(/timeline is not available/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Provenance/i }));
+    expect(screen.getByText(/Source records are not available/i)).toBeInTheDocument();
   });
 
-  it('renders entity card with status, labels, and identifiers', () => {
-    render(<GraphInspector entity={MOCK_ENTITY_PERSON} />);
-
-    expect(screen.getByTestId('graph-inspector-panel')).toBeInTheDocument();
-    expect(screen.getByText('Rajesh Kumar @ Goldy')).toBeInTheDocument();
-    expect(screen.getByText('IDENTIFIED')).toBeInTheDocument();
-    expect(screen.getByText(/Aliases \/ Monikers/i)).toBeInTheDocument();
+  it('switches between the tabs using the given records', () => {
+    render(<GraphInspector entity={ENTITY} />);
+    fireEvent.click(screen.getByRole('button', { name: /Timeline/i }));
+    expect(screen.getByText('Fixture event')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Provenance/i }));
+    expect(screen.getByText('fixture.csv')).toBeInTheDocument();
+    expect(screen.queryByText(/Anchored on Ledger/i)).not.toBeInTheDocument();
   });
 
-  it('switches between Identifiers, Timeline, and Provenance tabs', () => {
-    render(<GraphInspector entity={MOCK_ENTITY_PERSON} />);
-
-    // Switch to Timeline tab
-    const timelineTab = screen.getByRole('button', { name: /Timeline/i });
-    fireEvent.click(timelineTab);
-    expect(screen.getByText(/Named in Case FIR-142\/2026/i)).toBeInTheDocument();
-
-    // Switch to Provenance tab
-    const provenanceTab = screen.getByRole('button', { name: /Provenance/i });
-    fireEvent.click(provenanceTab);
-    expect(screen.getByText(/FIR_142_2026_Cyber_Crime_PS.pdf/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Anchored on Ledger/i).length).toBeGreaterThan(0);
-  });
-
-  it('triggers action callback when clicking action buttons', () => {
+  it('offers actions only when something handles them', () => {
+    const { rerender } = render(<GraphInspector entity={ENTITY} />);
+    expect(screen.queryByText('Expand Neighbors')).not.toBeInTheDocument();
     const onAction = vi.fn();
-    render(<GraphInspector entity={MOCK_ENTITY_PERSON} onAction={onAction} />);
-
-    const expandBtn = screen.getByTitle(/Expand 1-hop connected neighbors/i);
-    fireEvent.click(expandBtn);
-    expect(onAction).toHaveBeenCalledWith('expand_neighbors', MOCK_ENTITY_PERSON);
-
-    const dossierBtn = screen.getByTitle(/Add entity to case investigation dossier/i);
-    fireEvent.click(dossierBtn);
-    expect(onAction).toHaveBeenCalledWith('add_to_dossier', MOCK_ENTITY_PERSON);
+    rerender(<GraphInspector entity={ENTITY} onAction={onAction} />);
+    fireEvent.click(screen.getByText('Expand Neighbors'));
+    expect(onAction).toHaveBeenCalledWith('expand_neighbors', ENTITY);
   });
 
   it('masks and unmasks sensitive identifiers', () => {
-    render(<GraphInspector entity={MOCK_ENTITY_PERSON} />);
-
-    const eyeBtns = screen.getAllByTitle(/Reveal field/i);
-    expect(eyeBtns.length).toBeGreaterThan(0);
-
-    // Initial state: masked with dots
-    expect(screen.getAllByText('••••••••••••').length).toBeGreaterThan(0);
-
-    // Click reveal
-    fireEvent.click(eyeBtns[0]);
-    expect(screen.getByTitle(/Mask field/i)).toBeInTheDocument();
+    render(<GraphInspector entity={ENTITY} />);
+    expect(screen.queryByText('fixture-secret')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle(/Reveal field/i));
+    expect(screen.getByText('fixture-secret')).toBeInTheDocument();
   });
 
   it('renders edge inspector mode when edge is passed', () => {
-    const mockEdge = {
-      id: 'edge-test-1',
-      type: 'TRANSACTION' as const,
-      source: 'p1',
-      sourceLabel: 'Person 1',
-      target: 'p2',
-      targetLabel: 'Person 2',
-      occurredAt: '2026-09-05T14:12:00Z',
-      confidenceScore: 0.95,
-      reliability: 'CORROBORATED' as const
-    };
-
-    render(<GraphInspector edge={mockEdge} entity={null} />);
-
+    render(
+      <GraphInspector
+        entity={null}
+        edge={{
+          id: 'edge-test-1',
+          label: 'Transaction',
+          type: 'TRANSACTION',
+          source: 'p1',
+          sourceLabel: 'Person 1',
+          target: 'p2',
+          targetLabel: 'Person 2',
+          occurredAt: '2026-09-05T14:12:00Z',
+          confidenceScore: 0.95,
+          reliability: 'CORROBORATED',
+        }}
+      />,
+    );
     expect(screen.getByTestId('graph-inspector-edge')).toBeInTheDocument();
-    expect(screen.getByText('TRANSACTION')).toBeInTheDocument();
     expect(screen.getByText('Person 1')).toBeInTheDocument();
-    expect(screen.getByText('Person 2')).toBeInTheDocument();
     expect(screen.getByText('95%')).toBeInTheDocument();
   });
 });

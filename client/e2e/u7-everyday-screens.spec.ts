@@ -347,62 +347,51 @@ test.describe('Task U7: Sensitive Data Masking & Unmask Authorization Flow', () 
     await setupMockRoutes(page);
   });
 
-  test('People 360 profile never reveals Aadhaar, mobile, or address without explicit unmask action', async ({ page }) => {
-    await page.goto('/people/per_01h8x9k4');
+  const withheld = {
+    success: true,
+    data: {
+      id: 'per-protected',
+      fullName: null,
+      aliases: [],
+      dateOfBirth: null,
+      gender: null,
+      status: 'IDENTIFIED',
+      identitySource: null,
+      isMinor: true,
+      isProtected: true,
+      isRedacted: true,
+      cases: [],
+      assets: {
+        phones: [{ ownershipId: 'o1', number: '[REDACTED]', carrier: null, devices: [], confirmed: true, reliability: 'HIGH', confidenceScore: 1 }],
+        bankAccounts: [],
+        vehicles: [],
+      },
+      relationships: [],
+      faces: [],
+      merges: [],
+    },
+  };
 
-    // 1. Initial State: Aadhaar must be masked with statutory reason
-    const aadhaarMaskNotice = page.getByText(/RESTRICTED - P22 CLEARANCE REQUIRED/i);
-    await expect(aadhaarMaskNotice).toBeVisible();
+  test('A protected person profile shows only what the API sent, with identity withheld', async ({ page }) => {
+    await page.route('**/api/people/per-protected', (route) => route.fulfill({ json: withheld }));
+    await page.goto('/people/per-protected');
 
-    // Negative Assertion: Raw Aadhaar value MUST NOT be visible in the page text
-    const rawAadhaar = '8912-4412-9901';
-    await expect(page.getByText(rawAadhaar)).not.toBeVisible();
-
-    // 2. Initial State: Primary Phone must be masked
-    const phoneMaskNotice = page.getByText(/SENSITIVE PII - SECTION 74 JJ ACT/i);
-    await expect(phoneMaskNotice).toBeVisible();
-
-    // 3. Initial State: Residence address must be masked
-    const addressMaskNotice = page.getByText(/CONFIDENTIAL RESIDENTIAL RECORD/i);
-    await expect(addressMaskNotice).toBeVisible();
-
-    // 4. Trigger Unmask Flow for Aadhaar field
-    const unmaskButtons = page.getByRole('button', { name: /unmask field/i });
-    await expect(unmaskButtons.first()).toBeVisible();
-
-    // Click to unmask Aadhaar
-    await unmaskButtons.first().click();
-
-    // Aadhaar value should now be revealed
-    await expect(page.getByText(rawAadhaar)).toBeVisible();
-
-    // Toggle button should now offer re-masking
-    const remaskButton = page.getByRole('button', { name: /mask field/i });
-    await expect(remaskButton.first()).toBeVisible();
-
-    // Click re-mask and confirm value is concealed again
-    await remaskButton.first().click();
-    await expect(page.getByText(rawAadhaar)).not.toBeVisible();
-    await expect(aadhaarMaskNotice).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Name withheld' })).toBeVisible();
+    await expect(page.getByText(/Unmasking is not available on this screen/)).toBeVisible();
+    await page.getByRole('tab', { name: 'Assets (1)' }).click();
+    await expect(page.getByText('[REDACTED]')).toBeVisible();
+    await expect(page.getByText(/Aadhaar|Rajesh|Rohini/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /unmask|clearance/i })).toHaveCount(0);
   });
 
-  test('Statutory JJ Act protection withholds biometric photo until explicit clearance is granted', async ({ page }) => {
-    // Navigate to protected subject profile (or simulate JJ Act subject)
-    await page.goto('/people/per_02a7b3c9');
+  test('A failed profile request is an error, not an empty profile', async ({ page }) => {
+    await page.route('**/api/people/per-broken', (route) =>
+      route.fulfill({ status: 500, json: { success: false, message: 'Internal server error' } }),
+    );
+    await page.goto('/people/per-broken');
 
-    // Check for statutory protection banner if subject is minor/JJ Act
-    const photoWithheld = page.getByText(/Photo Withheld/i);
-    if (await photoWithheld.isVisible()) {
-      await expect(page.getByText(/Protected identity per P22 & JJ Act/i)).toBeVisible();
-
-      // Click "Request Photo Clearance"
-      const clearanceBtn = page.getByRole('button', { name: /request photo clearance/i });
-      await clearanceBtn.click();
-
-      // Wait for clearance to be granted and photo unlocked
-      await expect(page.getByText(/Biometric Photo/i)).toBeVisible();
-      await expect(photoWithheld).not.toBeVisible();
-    }
+    await expect(page.getByText('Could not load this profile')).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
   test('Cases entity dossier masks sexual offence victim identity and surveillance intercepts', async ({ page }) => {

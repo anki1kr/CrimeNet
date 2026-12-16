@@ -220,32 +220,14 @@ export async function setupAllMockRoutes(page: Page): Promise<void> {
   // 7. Graph Endpoints
   await page.route('**/api/graph/**', async (route) => {
     const url = route.request().url();
-    if (url.includes('/centrality')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            { data: { personId: 'p-1', name: 'Rajesh Sharma', score: 0.92 } },
-            { data: { personId: 'p-2', name: 'Amit Tyagi', score: 0.74 } },
-          ],
-        }),
-      });
-    } else if (url.includes('/edges')) {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [{ source: 'p-1', target: 'p-2', type: 'COMMUNICATED_WITH' }],
-        }),
-      });
-    } else {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [] }),
-      });
-    }
+    const data = url.includes('/edges')
+      ? { edges: [{ id: 'e-1', source: 'ph-1', target: 'ph-2', type: 'CALL', score: 0.9, reliability: 'HIGH' }], nextCursor: {} }
+      : url.includes('/centrality')
+        ? [{ data: { personId: 'p-1', fullName: 'Mock Person', score: 0.92 }, explanation: 'Mock explanation.' }]
+        : url.includes('/anomalies')
+          ? { transactionAnomalies: [] }
+          : [];
+    await route.fulfill({ json: { success: true, data } });
   });
 
   // 8. Map Endpoints
@@ -322,20 +304,17 @@ export async function setupAllMockRoutes(page: Page): Promise<void> {
 
   // 10. People / Entities
   await page.route('**/api/people**', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        data: [
-          {
-            id: 'per-01',
-            name: 'Rajesh Sharma',
-            role: 'SUSPECT',
-            clearanceRequired: true,
-            status: 'ACTIVE',
-          },
-        ],
-      }),
-    });
+    const person = {
+      id: 'per-01',
+      fullName: 'Mock Person',
+      aliases: [],
+      gender: null,
+      status: 'IDENTIFIED',
+      isMinor: false,
+      isProtected: false,
+      isRedacted: false,
+      caseCount: 1,
+    };
+    await route.fulfill({ json: { success: true, data: { total: 1, page: 1, pageSize: 20, people: [person] } } });
   });
 }

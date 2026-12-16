@@ -40,7 +40,7 @@ const SURFACES: TargetSurface[] = [
   {
     name: 'Graph',
     slug: 'graph',
-    route: '/graph?caseId=case-001',
+    route: '/cases/case-001/graph',
     readySelector: '#sr-graph-nodes-table',
   },
   {

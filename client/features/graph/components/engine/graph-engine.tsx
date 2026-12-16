@@ -36,6 +36,8 @@ export interface GraphEngineProps {
   onEdgeSelect?: (edge: CrimeGraphEdge | null) => void;
   className?: string;
   showNavigation?: boolean;
+  /** Turn off where the page has its own inspector panel. */
+  showInspector?: boolean;
 }
 
 export function GraphEngine({
@@ -46,6 +48,7 @@ export function GraphEngine({
   onEdgeSelect,
   className = '',
   showNavigation = true,
+  showInspector = true,
 }: GraphEngineProps) {
   const [isMounted, setIsMounted] = useState(false);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>(
@@ -150,14 +153,9 @@ export function GraphEngine({
     [selectedNodeIds, displayNodes]
   );
 
-  const legendEntityTypes: EntityType[] = [
-    'Person',
-    'Phone',
-    'BankAccount',
-    'Vehicle',
-    'Location',
-    'Evidence',
-  ];
+  const legendEntityTypes = (
+    ['Person', 'Phone', 'BankAccount', 'Vehicle', 'Location', 'Evidence'] as EntityType[]
+  ).filter((type) => initialNodes.some((n) => n.data?.type === type));
 
   if (!isMounted) {
     return (
@@ -323,7 +321,7 @@ export function GraphEngine({
       </div>
 
       {/* TOP-RIGHT: ENTITY INSPECTOR OVERLAY CARD */}
-      {activeSelectedNode && (
+      {showInspector && activeSelectedNode && (
         <div className="absolute top-20 right-3 z-20 w-80 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-2xl p-3.5 text-slate-100 animate-in fade-in slide-in-from-right-2 duration-150">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">

@@ -2,346 +2,138 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'motion/react';
-import {
-  User, ShieldAlert, ShieldCheck, Lock, Unlock, Eye, Sparkles,
-  Phone, Building2, Car, Network, ScanFace, GitMerge,
-  ChevronLeft, AlertTriangle, FileBadge, Calendar, MapPin
-} from 'lucide-react';
-import { MaskedField } from '@/components/sentinel/core/masked-field';
-import { RiskChip } from '@/components/sentinel/core/risk-chip';
+import { ChevronLeft, ShieldAlert } from 'lucide-react';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
-import { ClassificationBadge } from '@/components/sentinel/core/classification-badge';
-import { StatCard } from '@/components/sentinel/core/stat-card';
-import { RelationshipMiniGraph } from './relationship-mini-graph';
+import { EmptyState } from '@/components/sentinel/core/empty-state';
+import { usePersonProfile } from '../api/use-people';
+import type { PersonProfile } from '../api/types';
 import { PersonAssets } from './person-assets';
+import { RelationshipList } from './relationship-list';
 import { FaceGallery } from './face-gallery';
 import { MergeHistory } from './merge-history';
+import { ErrorState, LoadingState } from './request-state';
 
 export interface People360ProfileProps {
-  personId?: string;
-  initialData?: any;
+  personId: string;
   className?: string;
 }
 
-const DEFAULT_PERSON = {
-  id: 'per_01h8x9k4',
-  fullName: 'Rajesh Kumar Sharma',
-  fullNameIndic: 'राजेश कुमार शर्मा',
-  aliases: ['Raju', 'RK Don', 'Subhash Bihari'],
-  aliasesIndic: ['राजू', 'आरके डॉन', 'सुभाष बिहारी'],
-  phoneticKeyLat: 'R220 (Metaphone: RJX)',
-  phoneticKeyIndic: 'राजेश (RAJESH_IND)',
-  gender: 'Male',
-  dateOfBirth: '1984-06-15',
-  isMinor: false,
-  status: 'IDENTIFIED',
-  identitySource: 'CONFIRMED',
-  sensitivity: 'NONE',
-  riskLevel: 'critical',
-  photoUrl: null,
-  photoR2Key: 'photos/persons/per_01h8x9k4.webp',
-  nationalId: '8912-4412-9901',
-  primaryPhone: '+91 98101 23456',
-  secondaryPhone: '+91 99100 88721',
-  address: 'Plot 44, Block C, Rohini Sector 18, New Delhi 110085',
-  cases: [
-    { id: 'case_2026_091', firNumber: 'FIR 104/2026', title: 'Extortion Ring Syndicate', role: 'ACCUSED', station: 'Rohini North' },
-    { id: 'case_2026_042', firNumber: 'FIR 42/2026', title: 'Arms Act Interception', role: 'SUSPECT', station: 'Special Cell' },
-  ],
-  stats: { associatesCount: 14, assetsCount: 7, facesCount: 5, mergesCount: 2 }
-};
+type Tab = 'cases' | 'assets' | 'relationships' | 'faces' | 'merges';
 
-export function People360Profile({
-  personId = 'per_01h8x9k4',
-  initialData,
-  className = ''
-}: People360ProfileProps) {
-  const [person, setPerson] = useState(initialData || DEFAULT_PERSON);
-  const [activeTab, setActiveTab] = useState<'overview' | 'assets' | 'graph' | 'faces' | 'merges'>('overview');
-  const [photoPermitted, setPhotoPermitted] = useState(false);
-  const [photoRequestPending, setPhotoRequestPending] = useState(false);
+function CaseList({ cases }: { cases: PersonProfile['cases'] }) {
+  return (
+    <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {cases.map((link) => (
+        <li key={`${link.caseId}-${link.role}`} className="space-y-1 rounded-lg border border-foreground/15 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-primary">
+              FIR {link.firNumber}/{link.firYear}
+            </span>
+            <StatusPill status="info" label={link.role} />
+          </div>
+          <p className="text-sm font-semibold text-foreground">{link.offenseType}</p>
+          <p className="text-xs text-foreground/60">
+            {link.policeStation} · {link.status.replaceAll('_', ' ')} · {link.classification}
+          </p>
+          <Link href={`/cases/${link.caseId}`} className="text-xs font-medium text-primary hover:underline">
+            Open case
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-  const isSensitive = person.sensitivity !== 'NONE' || person.isMinor;
-  const isPhotoBlocked = isSensitive && !photoPermitted;
+export function People360Profile({ personId, className = '' }: People360ProfileProps) {
+  const { data: person, isPending, error, refetch } = usePersonProfile(personId);
+  const [activeTab, setActiveTab] = useState<Tab>('cases');
 
-  const handleRequestPhotoClearance = async () => {
-    setPhotoRequestPending(true);
-    await new Promise((r) => setTimeout(r, 600));
-    setPhotoPermitted(true);
-    setPhotoRequestPending(false);
-  };
+  const back = (
+    <Link href="/people" className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/60 hover:text-foreground">
+      <ChevronLeft className="w-4 h-4" /> Back to people
+    </Link>
+  );
+
+  if (isPending || error) {
+    return (
+      <div className={`max-w-7xl mx-auto p-4 md:p-6 space-y-6 ${className}`}>
+        {back}
+        {isPending ? (
+          <LoadingState label="Loading profile..." />
+        ) : (error as { status?: number }).status === 404 ? (
+          <EmptyState title="Person not found" description="There is no such person in the cases you can read." />
+        ) : (
+          <ErrorState title="Could not load this profile" message={error.message} onRetry={() => void refetch()} />
+        )}
+      </div>
+    );
+  }
+
+  const { assets } = person;
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: 'cases', label: 'Cases', count: person.cases.length },
+    { id: 'assets', label: 'Assets', count: assets.phones.length + assets.bankAccounts.length + assets.vehicles.length },
+    { id: 'relationships', label: 'Relationships', count: person.relationships.length },
+    { id: 'faces', label: 'Faces', count: person.faces.length },
+    { id: 'merges', label: 'Merge history', count: person.merges.length },
+  ];
 
   return (
     <div className={`max-w-7xl mx-auto p-4 md:p-6 space-y-6 ${className}`}>
-      {/* Navigation breadcrumb */}
-      <div className="flex items-center justify-between">
-        <Link
-          href="/people"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/60 hover:text-foreground transition-colors"
-        >
-          <ChevronLeft className="w-4 h-4" /> Back to People Registry
-        </Link>
-        <div className="flex items-center gap-2">
-          {person.isMinor && (
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-threat bg-threat/10 border border-threat/40 px-2.5 py-1 rounded">
-              <ShieldAlert className="w-3.5 h-3.5" /> JJ ACT S.74 (MINOR SUBJECT)
-            </span>
-          )}
-          <ClassificationBadge
-            level={person.sensitivity !== 'NONE' ? 'RESTRICTED' : 'ROUTINE'}
-          />
-        </div>
-      </div>
-
-      {/* Main Profile Header Card */}
-      <div className="bg-background border border-foreground/15 rounded-xl shadow-sm overflow-hidden">
-        {/* Sensitive Statutory Banner if applicable */}
-        {isSensitive && (
-          <div className="bg-threat/10 border-b border-threat/30 px-4 py-2 flex items-center justify-between text-xs text-threat font-medium">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                <strong>STATUTORY PROTECTION ACTIVE:</strong> Data masking enforced per JJ Act 2015 s.74, POCSO Act, and P22 sensitive subject protocol.
-              </span>
-            </div>
-            <span className="font-mono text-[11px] uppercase tracking-wider">{person.sensitivity}</span>
-          </div>
+      {back}
+      <div className="space-y-4 rounded-xl border border-foreground/15 bg-background p-6">
+        {person.isProtected && (
+          <p className="flex items-center gap-2 rounded border border-threat/30 bg-threat/10 px-3 py-2 text-xs font-medium text-threat">
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            {person.isRedacted
+              ? 'Protected identity. Name, date of birth and identifiers are withheld. Unmasking is not available on this screen.'
+              : 'Protected identity. Handle with care.'}
+          </p>
         )}
-
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Photo Section with permission gating */}
-          <div className="lg:col-span-3 flex flex-col items-center gap-3">
-            <div className="relative w-40 h-48 rounded-lg border-2 border-dashed border-foreground/20 bg-foreground/5 flex flex-col items-center justify-center overflow-hidden text-center p-3">
-              {isPhotoBlocked ? (
-                <div className="flex flex-col items-center gap-2 p-2">
-                  <div className="p-3 bg-threat/10 rounded-full text-threat">
-                    <Lock className="w-6 h-6" />
-                  </div>
-                  <span className="text-[11px] font-bold text-threat uppercase tracking-wider">Photo Withheld</span>
-                  <p className="text-[10px] text-foreground/60 leading-tight">
-                    Protected identity per P22 &amp; JJ Act s.74. Clearance required.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center w-full h-full bg-foreground/10 text-foreground">
-                  <User className="w-16 h-16 text-foreground/40" />
-                  <span className="text-xs font-medium text-foreground/70 mt-2">Biometric Photo</span>
-                </div>
-              )}
-
-              {photoPermitted && (
-                <div className="absolute top-2 right-2 bg-verified text-background rounded-full p-1" title="Clearance Granted">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                </div>
-              )}
-            </div>
-
-            {isPhotoBlocked && (
-              <button
-                onClick={handleRequestPhotoClearance}
-                disabled={photoRequestPending}
-                className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-foreground/10 hover:bg-foreground/20 text-foreground text-xs font-medium transition-colors disabled:opacity-50"
-              >
-                {photoRequestPending ? (
-                  <span>Authorizing...</span>
-                ) : (
-                  <>
-                    <Eye className="w-3.5 h-3.5" /> Request Photo Clearance
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-
-          {/* Name & Basic Details */}
-          <div className="lg:col-span-9 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-foreground/10 pb-4">
-              <div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h2 className="text-2xl font-bold text-foreground">{person.fullName}</h2>
-                  {person.fullNameIndic && (
-                    <span className="text-base px-2.5 py-0.5 rounded bg-foreground/5 text-foreground/80 font-medium">
-                      {person.fullNameIndic}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3 mt-1.5 text-xs text-foreground/60 font-mono">
-                  <span>ID: {person.id}</span>
-                  <span>•</span>
-                  <span>Source: {person.identitySource}</span>
-                  <span>•</span>
-                  <span>Gender: {person.gender}</span>
-                  <span>•</span>
-                  <span>DOB: {person.dateOfBirth} {person.isMinor ? '(<18)' : ''}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <RiskChip level={person.riskLevel} />
-                <StatusPill
-                  status={person.status === 'IDENTIFIED' ? 'success' : 'warning'}
-                  label={person.status}
-                />
-              </div>
-            </div>
-
-            {/* Aliases & Phonetic Transliterations */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs bg-foreground/[0.02] border border-foreground/10 rounded-lg p-3">
-              <div>
-                <span className="text-foreground/50 block font-semibold uppercase tracking-wider text-[10px] mb-1">
-                  Recorded Aliases (Latin / Indic):
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {person.aliases.concat(person.aliasesIndic || []).map((alias: any, idx: number) => (
-                    <span key={idx} className="px-2 py-0.5 rounded bg-background border border-foreground/15 text-foreground font-medium">
-                      {alias}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <span className="text-foreground/50 block font-semibold uppercase tracking-wider text-[10px] mb-1">
-                  Phonetic &amp; Transliteration Keys:
-                </span>
-                <div className="flex items-center gap-2 font-mono text-[11px]">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  <span>Lat: {person.phoneticKeyLat || 'N/A'}</span>
-                  <span>|</span>
-                  <span>Indic: {person.phoneticKeyIndic || 'N/A'}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Masked Identifiers (Using Sentinel MaskedField) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <MaskedField
-                label="Aadhaar / National Identity Number"
-                value={person.nationalId}
-                reason="RESTRICTED - P22 CLEARANCE REQUIRED"
-                onUnmaskRequest={async () => true}
-              />
-              <MaskedField
-                label="Primary Mobile (E.164 Subscriber)"
-                value={person.primaryPhone}
-                reason="SENSITIVE PII - SECTION 74 JJ ACT"
-                onUnmaskRequest={async () => true}
-              />
-            </div>
-
-            <MaskedField
-              label="Verified Residence / Address"
-              value={person.address}
-              reason="CONFIDENTIAL RESIDENTIAL RECORD"
-              onUnmaskRequest={async () => true}
-            />
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-foreground">
+            {person.isRedacted ? 'Name withheld' : (person.fullName ?? 'Name not recorded')}
+          </h2>
+          <StatusPill status={person.status === 'IDENTIFIED' ? 'success' : 'warning'} label={person.status} />
         </div>
-
-        {/* Quick Tabs Bar */}
-        <div className="flex items-center gap-1 px-6 border-t border-foreground/10 bg-foreground/[0.02] overflow-x-auto text-xs font-medium">
+        <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           {[
-            { id: 'overview', label: 'Overview & Cases', icon: FileBadge, count: person.cases.length },
-            { id: 'assets', label: 'Assets & IMEIs', icon: Car, count: person.stats.assetsCount },
-            { id: 'graph', label: 'Relationship Graph', icon: Network, count: person.stats.associatesCount },
-            { id: 'faces', label: 'Face Gallery (P19)', icon: ScanFace, count: person.stats.facesCount },
-            { id: 'merges', label: 'Merge History', icon: GitMerge, count: person.stats.mergesCount },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 py-3 px-4 border-b-2 transition-colors whitespace-nowrap ${
-                  isActive
-                    ? 'border-primary text-primary font-semibold'
-                    : 'border-transparent text-foreground/60 hover:text-foreground'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-primary/20 text-primary' : 'bg-foreground/10 text-foreground/60'}`}>
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+            ['Aliases', person.isRedacted ? 'Withheld' : person.aliases.join(', ') || 'None recorded'],
+            ['Date of birth', person.isRedacted ? 'Withheld' : (person.dateOfBirth?.slice(0, 10) ?? 'Not recorded')],
+            ['Gender', person.gender ?? 'Not recorded'],
+            ['Identity source', person.identitySource?.replaceAll('_', ' ') ?? 'Not recorded'],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-foreground/50">{label}</dt>
+              <dd className="font-medium text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-foreground/50">
+          Photo preview is not available yet. Only records from cases you can read are shown.
+        </p>
       </div>
 
-      {/* Tab Panels */}
-      <AnimatePresence mode="wait">
-        {activeTab === 'overview' && (
-          <motion.div
-            key="overview"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="space-y-6"
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-foreground/10 text-xs font-medium">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`whitespace-nowrap border-b-2 px-4 py-3 ${activeTab === tab.id ? 'border-primary text-primary' : 'border-transparent text-foreground/60'}`}
           >
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard title="Active Cases" value={person.cases.length} icon={<FileBadge className="w-4 h-4" />} />
-              <StatCard title="Associates" value={person.stats.associatesCount} icon={<Network className="w-4 h-4" />} />
-              <StatCard title="Linked Assets" value={person.stats.assetsCount} icon={<Car className="w-4 h-4" />} />
-              <StatCard title="Face Samples" value={person.stats.facesCount} icon={<ScanFace className="w-4 h-4" />} />
-            </div>
+            {tab.label} ({tab.count})
+          </button>
+        ))}
+      </div>
 
-            <div className="bg-background border border-foreground/15 rounded-xl p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-                <FileBadge className="w-4 h-4 text-primary" /> Associated Police Cases
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {person.cases.map((c: any) => (
-                  <div key={c.id} className="border border-foreground/15 rounded-lg p-4 bg-foreground/[0.01] hover:border-foreground/30 transition-all flex flex-col justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-primary">{c.firNumber}</span>
-                        <StatusPill status="info" label={c.role} />
-                      </div>
-                      <h4 className="font-semibold text-sm text-foreground">{c.title}</h4>
-                      <p className="text-xs text-foreground/50">Station Jurisdiction: {c.station}</p>
-                    </div>
-                    <Link
-                      href={`/cases/${c.id}`}
-                      className="text-xs font-medium text-primary hover:underline flex items-center gap-1 self-start"
-                    >
-                      Open Case Workspace →
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {activeTab === 'assets' && (
-          <motion.div key="assets" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <PersonAssets personId={person.id} />
-          </motion.div>
-        )}
-
-        {activeTab === 'graph' && (
-          <motion.div key="graph" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <RelationshipMiniGraph personId={person.id} personName={person.fullName} />
-          </motion.div>
-        )}
-
-        {activeTab === 'faces' && (
-          <motion.div key="faces" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <FaceGallery personId={person.id} />
-          </motion.div>
-        )}
-
-        {activeTab === 'merges' && (
-          <motion.div key="merges" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <MergeHistory personId={person.id} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {activeTab === 'cases' && <CaseList cases={person.cases} />}
+      {activeTab === 'assets' && <PersonAssets assets={assets} />}
+      {activeTab === 'relationships' && <RelationshipList relationships={person.relationships} />}
+      {activeTab === 'faces' && <FaceGallery faces={person.faces} />}
+      {activeTab === 'merges' && <MergeHistory merges={person.merges} />}
     </div>
   );
 }

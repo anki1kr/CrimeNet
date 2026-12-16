@@ -92,7 +92,7 @@ test.describe('Task U8: Accessibility (a11y) Axe Suite', () => {
   });
 
   test('Graph Analysis renders accessible sr-only tabular alternative and passes Axe scan', async ({ page }) => {
-    await page.goto('/graph?caseId=case-001');
+    await page.goto('/cases/case-001/graph');
 
     // Verify screen-reader-only accessible tables exist for Canvas
     const srNodesTable = page.locator('#sr-graph-nodes-table');

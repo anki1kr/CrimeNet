@@ -37,21 +37,16 @@ describe('GraphFilters', () => {
     );
   });
 
-  it('filters by date range', () => {
-    const onChange = vi.fn();
-    render(<GraphFilters onChange={onChange} />);
+  it('offers no filter that the link data cannot answer, and no built-in counts', () => {
+    render(<GraphFilters />);
+    const panel = screen.getByTestId('graph-filters-panel');
+    expect(panel).not.toHaveTextContent(/Date Range|Evidence Sources|Ownership|Family|Co-Occurrence/);
+    expect(panel).not.toHaveTextContent(/42|28|19/);
+  });
 
-    const inputs = screen.getAllByDisplayValue('');
-    const dateInputs = inputs.filter((el) => (el as HTMLInputElement).type === 'date');
-    expect(dateInputs.length).toBeGreaterThanOrEqual(2);
-
-    fireEvent.change(dateInputs[0], { target: { value: '2026-09-01' } });
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dateRange: expect.objectContaining({ start: '2026-09-01' })
-      })
-    );
+  it('shows only the counts it is given', () => {
+    render(<GraphFilters edgeCounts={{ CALL_RECORD: 3 }} />);
+    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('resets all filters when clicking Reset', () => {
@@ -70,7 +65,7 @@ describe('GraphFilters', () => {
 
     expect(onReset).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ minConfidence: 50, onlyVerified: false })
+      expect.objectContaining({ minConfidence: 0, onlyVerified: false })
     );
   });
 });

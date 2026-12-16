@@ -9,8 +9,14 @@ export const peopleRouter = Router();
 
 peopleRouter.use(requireAuth);
 
-peopleRouter.get('/:id',
+peopleRouter.get('/',
   withAudit('READ', 'person'),
+  requirePermission('person', 'read'),
+  asyncHandler(peopleController.getPeople),
+);
+
+peopleRouter.get('/:id',
+  withAudit('READ', 'person', (req) => String(req.params.id)),
   requirePermission('person', 'read'),
   asyncHandler(peopleController.getPersonProfile),
 );

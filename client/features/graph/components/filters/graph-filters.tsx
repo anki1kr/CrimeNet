@@ -5,26 +5,18 @@ import {
   Filter,
   RotateCcw,
   ShieldCheck,
-  Calendar,
   Share2,
   Percent,
   Search,
   Check,
   ChevronDown,
   ChevronUp,
-  FileText,
-  PhoneCall,
-  CreditCard,
-  Video,
-  Database,
-  Camera,
   Users,
   Layers
 } from 'lucide-react';
 import type {
   GraphFilterState,
   GraphEdgeType,
-  EvidenceSourceType,
   GraphCommunity
 } from '../../types';
 import { EDGE_TYPE_CONFIG } from '../../utils';
@@ -32,7 +24,6 @@ import { EDGE_TYPE_CONFIG } from '../../utils';
 
 import {
   ALL_EDGE_TYPES,
-  ALL_EVIDENCE_TYPES,
   DEFAULT_FILTER_STATE,
   type GraphFiltersInternalState
 } from './filter-constants';
@@ -50,15 +41,7 @@ export function GraphFilters({
   value,
   onChange,
   availableCommunities = [],
-  edgeCounts = {
-    CALL_RECORD: 42,
-    TRANSACTION: 28,
-    CO_OCCURRENCE: 14,
-    FAMILY_OR_ASSOCIATE: 8,
-    OWNERSHIP: 19,
-    PHYSICAL_PROXIMITY: 11,
-    PREDICTED_LINK: 6
-  },
+  edgeCounts = {},
   className = '',
   onReset
 }: GraphFiltersProps) {
@@ -79,8 +62,6 @@ export function GraphFilters({
   const [openSections, setOpenSections] = useState({
     edgeTypes: true,
     confidence: true,
-    evidence: true,
-    dateRange: true,
     community: true,
     verification: true
   });
@@ -104,21 +85,10 @@ export function GraphFilters({
     updateFilters({ edgeTypes: updated });
   };
 
-  // Toggle single evidence source type
-  const toggleEvidenceType = (source: EvidenceSourceType) => {
-    const exists = state.sourceEvidenceTypes.includes(source);
-    const updated = exists
-      ? state.sourceEvidenceTypes.filter((s) => s !== source)
-      : [...state.sourceEvidenceTypes, source];
-    updateFilters({ sourceEvidenceTypes: updated });
-  };
-
   // Count active non-default filters
   const activeFilterCount =
     (state.edgeTypes.length < ALL_EDGE_TYPES.length ? 1 : 0) +
     (state.minConfidence > 0 ? 1 : 0) +
-    (state.sourceEvidenceTypes.length < ALL_EVIDENCE_TYPES.length ? 1 : 0) +
-    (state.dateRange.start || state.dateRange.end ? 1 : 0) +
     (state.communityId !== 'all' ? 1 : 0) +
     (state.onlyVerified ? 1 : 0) +
     (state.searchQuery ? 1 : 0);
@@ -167,7 +137,7 @@ export function GraphFilters({
           type="text"
           value={state.searchQuery}
           onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-          placeholder="Filter nodes by name, phone, account..."
+          placeholder="Filter by the label on the chart..."
           className="h-8 w-full rounded-md border bg-background pl-8 pr-3 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
       </div>
@@ -212,7 +182,7 @@ export function GraphFilters({
             {ALL_EDGE_TYPES.map((type) => {
               const info = EDGE_TYPE_CONFIG[type];
               const isSelected = state.edgeTypes.includes(type);
-              const count = edgeCounts[type] ?? 0;
+              const count = edgeCounts[type];
 
               return (
                 <label
@@ -306,107 +276,6 @@ export function GraphFilters({
         )}
       </div>
 
-      {/* Section 3: Source Evidence Type */}
-      <div className="border rounded-lg p-2.5 bg-muted/20">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => toggleSection('evidence')}
-            className="flex items-center gap-1.5 font-medium text-xs text-foreground"
-          >
-            <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-            Evidence Sources ({state.sourceEvidenceTypes.length})
-            {openSections.evidence ? (
-              <ChevronUp className="h-3 w-3 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            )}
-          </button>
-        </div>
-
-        {openSections.evidence && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {ALL_EVIDENCE_TYPES.map(({ type, label, icon: Icon }) => {
-              const isSelected = state.sourceEvidenceTypes.includes(type);
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => toggleEvidenceType(type)}
-                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] border font-medium transition ${
-                    isSelected
-                      ? 'bg-primary/10 border-primary/30 text-primary'
-                      : 'bg-background border-border text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  <Icon className="h-3 w-3" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Section 4: Date Range */}
-      <div className="border rounded-lg p-2.5 bg-muted/20">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => toggleSection('dateRange')}
-            className="flex items-center gap-1.5 font-medium text-xs text-foreground"
-          >
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            Date Range
-            {openSections.dateRange ? (
-              <ChevronUp className="h-3 w-3 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="h-3 w-3 text-muted-foreground" />
-            )}
-          </button>
-          {(state.dateRange.start || state.dateRange.end) && (
-            <button
-              type="button"
-              onClick={() => updateFilters({ dateRange: { start: '', end: '' } })}
-              className="text-[10px] text-muted-foreground hover:underline"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-
-        {openSections.dateRange && (
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <div>
-              <span className="text-[10px] text-muted-foreground">From Date</span>
-              <input
-                type="date"
-                value={state.dateRange.start || ''}
-                onChange={(e) =>
-                  updateFilters({
-                    dateRange: { ...state.dateRange, start: e.target.value }
-                  })
-                }
-                className="mt-0.5 h-7 w-full rounded border bg-background px-2 text-[11px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            </div>
-            <div>
-              <span className="text-[10px] text-muted-foreground">To Date</span>
-              <input
-                type="date"
-                value={state.dateRange.end || ''}
-                onChange={(e) =>
-                  updateFilters({
-                    dateRange: { ...state.dateRange, end: e.target.value }
-                  })
-                }
-                className="mt-0.5 h-7 w-full rounded border bg-background px-2 text-[11px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Section 5: Community Detection Cluster */}
       <div className="border rounded-lg p-2.5 bg-muted/20">
         <div className="flex items-center justify-between">
@@ -427,6 +296,9 @@ export function GraphFilters({
 
         {openSections.community && (
           <div className="mt-2.5 flex flex-col gap-1">
+            {availableCommunities.length === 0 && (
+              <p className="text-[11px] text-muted-foreground">No communities to choose from.</p>
+            )}
             {availableCommunities.map((c) => {
               const isSelected = state.communityId === c.id;
               return (
@@ -467,7 +339,7 @@ export function GraphFilters({
                 Only Verified Sources
               </span>
               <span className="text-[11px] text-muted-foreground block leading-tight mt-0.5">
-                Exclude UNVERIFIED claims; show corroborated records
+                Hide possible links and records marked unverified
               </span>
             </div>
           </div>
