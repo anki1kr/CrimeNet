@@ -4,23 +4,7 @@ import React from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Download, FileSignature, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { apiClient } from '@/lib/api/client';
-
-interface ExportRecord {
-  id: string;
-  status: string;
-}
-
-/** Throws unless the server says the package is complete. */
-async function exportCase(caseId: string): Promise<ExportRecord> {
-  const res = (await apiClient.POST('/api/cases/{id}/export', { params: { path: { id: caseId } } })) as {
-    data?: { data?: ExportRecord };
-    error?: { message?: string };
-  };
-  const record = res.data?.data;
-  if (res.error || record?.status !== 'COMPLETED') throw new Error(res.error?.message || 'The export did not complete.');
-  return record;
-}
+import { exportCase, exportDownloadUrl } from '@/features/cases/api/export-case';
 
 export function TimelineExport({ caseId, className = '' }: { caseId?: string; className?: string }) {
   const exporting = useMutation({ mutationFn: exportCase });
@@ -44,7 +28,7 @@ export function TimelineExport({ caseId, className = '' }: { caseId?: string; cl
         </Button>
       ) : null}
       {exporting.data ? (
-        <a href={`/api/cases/${caseId}/export/${exporting.data.id}/download`} className="inline-flex items-center gap-1 text-xs font-medium underline">
+        <a href={exportDownloadUrl(caseId!, exporting.data.id)} className="inline-flex items-center gap-1 text-xs font-medium underline">
           <Download className="w-3.5 h-3.5" /> Download package
         </a>
       ) : null}

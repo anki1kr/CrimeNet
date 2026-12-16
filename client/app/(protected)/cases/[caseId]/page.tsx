@@ -32,7 +32,8 @@ export default function CaseDetailPage({ params }: { params: Promise<{ caseId: s
 
   const c = (data as any)?.data;
 
-  const canExport = useCan('caseExport', 'create', caseId) || useCan('caseExport', 'write', caseId);
+  // The permission the server asks for; only a supervisor holds it.
+  const canExport = useCan('case', 'export', caseId);
 
   if (isLoading) return <div className="p-8">Loading case details...</div>;
   if (!c) {

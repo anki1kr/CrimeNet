@@ -23,6 +23,7 @@ import { TimelineSwimlanes } from './timeline-swimlanes';
 import { TimelineEventCard } from './timeline-event-card';
 import { detectTimelineGaps, TimelineGapSummaryBar } from './timeline-gap-marker';
 import { TimelineExport } from './timeline-export';
+import { useCan } from '@/lib/hooks/use-can';
 
 export interface UnifiedTimelineProps {
   caseId?: string;
@@ -64,6 +65,9 @@ export function UnifiedTimeline({
     },
     enabled: Boolean(!propEvents && caseId)
   });
+
+  // The server only lets a supervisor export, so nobody else is offered it.
+  const canExport = useCan('case', 'export', caseId);
 
   const rawEvents = React.useMemo<TimelineEvent[]>(() => propEvents || queryData || [], [propEvents, queryData]);
   const isLoading = propLoading || queryLoading;
@@ -238,7 +242,7 @@ export function UnifiedTimeline({
             </Button>
           )}
 
-          <TimelineExport caseId={caseId} />
+          <TimelineExport caseId={canExport ? caseId : undefined} />
         </div>
       </div>
 

@@ -2,104 +2,57 @@
 
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
-import { apiClient } from '@/lib/api/client';
+import { Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { exportCase, exportDownloadUrl } from '@/features/cases/api/export-case';
 
-interface ExportDialogProps {
-  caseId: string;
-}
-
-export function ExportDialog({ caseId }: ExportDialogProps) {
+export function ExportDialog({ caseId }: { caseId: string }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [exportResult, setExportResult] = useState<any>(null);
-
-  const exportMutation = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await apiClient.POST('/api/cases/{caseId}/export', {
-        params: { path: { caseId } },
-      });
-      if (error) throw new Error('Failed to initiate export');
-      return data;
-    },
-    onSuccess: (data) => {
-      if (data && data.data) {
-        setExportResult(data.data);
-      }
-    },
-  });
+  const exporting = useMutation({ mutationFn: exportCase });
+  const record = exporting.data;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
-      setIsOpen(open);
-      if (!open) setExportResult(null);
-    }}>
-      <DialogTrigger className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 gap-2">
-        <Download className="w-4 h-4" />
-        Export case
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) exporting.reset();
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" className="gap-2" />}>
+        <Download className="w-4 h-4" /> Export case
       </DialogTrigger>
-      
+
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Export case data</DialogTitle>
+          <DialogTitle>Export this case</DialogTitle>
           <DialogDescription>
-            Compile a full archive of this case, including evidence, entity resolution records, and graph analytics.
+            A signed ZIP holding the evidence files, the fingerprint of each one, the custody record and a PDF summary.
           </DialogDescription>
         </DialogHeader>
 
-        {!exportResult ? (
-          <div className="flex flex-col gap-4 py-4">
+        {record ? (
+          <div className="flex flex-col gap-3">
+            <p role="status" className="text-sm font-medium">The package is ready.</p>
             <p className="text-sm text-muted-foreground">
-              This process creates an auditable record of the export request.
-              A transaction will be securely written to the ledger.
+              {record.ledgerAnchorId
+                ? 'Its fingerprint is recorded on the ledger.'
+                : 'The ledger could not be reached, so its fingerprint is not recorded there.'}
             </p>
-            <div className="flex justify-end">
-              <Button 
-                onClick={() => exportMutation.mutate()} 
-                disabled={exportMutation.isPending}
-              >
-                {exportMutation.isPending ? 'Processing...' : 'Confirm Export'}
-              </Button>
-            </div>
-            {exportMutation.isError && (
-              <p className="text-destructive text-sm">Failed to export. Check your permissions.</p>
-            )}
+            <a href={exportDownloadUrl(caseId, record.id)} className="text-sm font-medium underline">
+              Download package
+            </a>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 py-4">
-            <div className="p-4 bg-muted/30 border rounded-lg space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Export ID</span>
-                <span className="font-mono font-medium">{exportResult.id}</span>
-              </div>
-              <div className="flex justify-between text-sm items-center">
-                <span className="text-muted-foreground">Status</span>
-                <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-200">
-                  Ready
-                </Badge>
-              </div>
-              <div className="flex justify-between text-sm items-center">
-                <span className="text-muted-foreground">Ledger Tx ID</span>
-                <Badge variant="secondary" className="font-mono text-xs">
-                  {exportResult.ledgerTxId || 'pending'}
-                </Badge>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Created At</span>
-                <span>{new Date(exportResult.createdAt).toLocaleString()}</span>
-              </div>
-            </div>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">The export is written to the audit log under your name.</p>
+            {exporting.isError && <p role="alert" className="text-sm text-destructive">{exporting.error.message}</p>}
             <div className="flex justify-end">
-              <Button onClick={() => setIsOpen(false)}>Done</Button>
+              <Button onClick={() => exporting.mutate(caseId)} disabled={exporting.isPending}>
+                {exporting.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                {exporting.isPending ? 'Building the package' : 'Export'}
+              </Button>
             </div>
           </div>
         )}
