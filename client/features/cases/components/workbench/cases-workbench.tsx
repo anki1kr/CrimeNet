@@ -213,7 +213,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-stretch sm:self-auto justify-between sm:justify-end">
+        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto sm:justify-end">
           <div className="inline-flex items-center p-0.5 rounded-lg border border-border bg-muted/60">
             <button
               onClick={() => setViewMode("table")}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type React from 'react';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
@@ -158,6 +159,8 @@ export function LayerManager({
   legendItems = [],
   className,
 }: LayerManagerProps) {
+  // On a phone the panel would cover the whole map, so it starts closed there.
+  const [open, setOpen] = useState(() => !window.matchMedia?.('(max-width: 640px)').matches);
   return (
     <aside
       className={cn(
@@ -166,13 +169,20 @@ export function LayerManager({
       )}
     >
       {/* Header */}
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={cn('flex w-full items-center gap-2 px-3 py-2 text-left', open && 'border-b border-border')}
+      >
         <Layers className="size-3.5 text-muted-foreground" />
         <span className="text-xs font-semibold text-foreground">
           Map layers
         </span>
-      </div>
+      </button>
 
+      {open && (
+      <>
       {/* Layer list */}
       <div className="flex-1 overflow-y-auto py-1 min-h-0">
         {layers.length === 0 ? (
@@ -197,10 +207,12 @@ export function LayerManager({
       {/* Disclaimer */}
       <div className="border-t border-border px-2 py-2">
         <p className="text-[10px] leading-4 text-muted-foreground">
-          Hexagons reflect recorded incident reporting patterns, not predicted
-          crime. Data recency: last 30 days.
+          Hexagons count incidents of the last 30 days, whatever dates are
+          chosen below. They show what was reported, not predicted crime.
         </p>
       </div>
+      </>
+      )}
     </aside>
   );
 }

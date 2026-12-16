@@ -380,7 +380,7 @@ export function MapView() {
         <div ref={mapContainer} className="h-full w-full" data-testid="map-canvas" />
       </div>
       {basemap === false && (
-        <p role="status" className="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+        <p role="status" className="absolute top-2 left-2 right-16 z-10 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground sm:top-3 sm:right-auto sm:left-1/2 sm:-translate-x-1/2">
           No street map tiles are installed on this server. Incidents are plotted on a blank background.
         </p>
       )}
@@ -393,7 +393,7 @@ export function MapView() {
 
       {/* Layer Manager (left side, overlaid) */}
       <div className="absolute left-0 top-0 bottom-20 z-10 flex items-start pointer-events-none">
-        <div className="pointer-events-auto m-2 mt-14">
+        <div className="pointer-events-auto m-2 mt-20 sm:mt-14">
           <LayerManager
             layers={[
               { id: 'h3-risk', label: 'Incident cells', visible: visibility['h3-risk'], opacity: opacity['h3-risk'], icon: null },

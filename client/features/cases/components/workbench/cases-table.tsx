@@ -192,7 +192,7 @@ export const CasesTable: React.FC<CasesTableProps> = ({
       header: "",
       cell: ({ row }: any) => (
         <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-          <Button variant="ghost" size="icon-xs" onClick={() => handleRowClick(row.original)} >
+          <Button variant="ghost" size="icon-xs" aria-label={`Open ${row.original.firNumber || row.original.id}`} onClick={() => handleRowClick(row.original)}>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Button>
         </div>
