@@ -25,10 +25,12 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { ExpiringGrantData } from './types';
+import { caseLabel } from './format';
 
 interface ExpiringGrantsListProps {
   grants: ExpiringGrantData[];
-  onRevokeGrant: (grantId: string, reason: string) => Promise<void> | void;
+  /** Resolves true once the server has revoked the grant. */
+  onRevokeGrant: (grantId: string, reason: string) => Promise<boolean>;
   className?: string;
 }
 
@@ -44,11 +46,8 @@ export function ExpiringGrantsList({
 
   const filteredGrants = grants.filter((g) => {
     const term = search.toLowerCase();
-    return (
-      g.userName.toLowerCase().includes(term) ||
-      g.userBadge.toLowerCase().includes(term) ||
-      g.fileName.toLowerCase().includes(term) ||
-      g.originatingCaseNumber.toLowerCase().includes(term)
+    return [g.holder.name, g.holder.stationName, g.fileName, g.originatingCase?.firNumber].some((value) =>
+      value?.toLowerCase().includes(term)
     );
   });
 
@@ -61,7 +60,8 @@ export function ExpiringGrantsList({
     if (!selectedGrant) return;
     setIsSubmitting(true);
     try {
-      await onRevokeGrant(selectedGrant.id, revokeReason || 'Administrative revocation by supervisor');
+      // Closed on refusal too: the server's message is shown above the tabs.
+      await onRevokeGrant(selectedGrant.id, revokeReason.trim());
       setSelectedGrant(null);
     } finally {
       setIsSubmitting(false);
@@ -93,7 +93,7 @@ export function ExpiringGrantsList({
             Active &amp; Expiring Grants
           </CardTitle>
           <CardDescription className="text-xs">
-            Originator-controlled time-boxed grants. Enforce zero-trust revocation at any time.
+            Time-boxed grants you currently hold.
           </CardDescription>
         </div>
 
@@ -132,30 +132,27 @@ export function ExpiringGrantsList({
                 </TableRow>
               ) : (
                 filteredGrants.map((grant) => {
-                  const isRevoked = Boolean(grant.revokedAt);
-                  const isExpiringSoon =
-                    !isRevoked &&
-                    new Date(grant.expiresAt).getTime() - now < 60 * 60 * 1000;
+                  const isExpiringSoon = new Date(grant.expiresAt).getTime() - now < 60 * 60 * 1000;
 
                   return (
-                    <TableRow key={grant.id} className={isRevoked ? 'opacity-60 bg-muted/20' : ''}>
+                    <TableRow key={grant.id}>
                       <TableCell>
                         <div className="font-medium text-foreground flex items-center gap-1.5">
                           <UserCheck className="w-3.5 h-3.5 text-muted-foreground" />
-                          {grant.userName}
+                          {grant.holder.name}
                         </div>
                         <div className="text-[11px] text-muted-foreground">
-                          <span className="font-mono">{grant.userBadge}</span> • {grant.userStation}
+                          {grant.holder.stationName ?? '—'}
                         </div>
                       </TableCell>
 
                       <TableCell className="max-w-[220px]">
-                        <div className="font-medium truncate flex items-center gap-1.5" title={grant.fileName}>
+                        <div className="font-medium truncate flex items-center gap-1.5" title={grant.fileName ?? 'Whole case'}>
                           <FileText className="w-3.5 h-3.5 text-primary shrink-0" />
-                          <span className="truncate">{grant.fileName}</span>
+                          <span className="truncate">{grant.fileName ?? 'Whole case'}</span>
                         </div>
                         <div className="text-[11px] font-mono text-muted-foreground">
-                          Case: {grant.originatingCaseNumber}
+                          Case: {caseLabel(grant.originatingCase)}
                         </div>
                       </TableCell>
 
@@ -170,9 +167,9 @@ export function ExpiringGrantsList({
                               <Eye className="w-3 h-3" /> VIEW
                             </Badge>
                           )}
-                          <span className="text-[10px] text-muted-foreground font-mono" title={grant.watermarkProfile}>
-                            WM Active
-                          </span>
+                          {grant.watermarkProfile && (
+                            <span className="text-[10px] text-muted-foreground font-mono">{grant.watermarkProfile}</span>
+                          )}
                         </div>
                       </TableCell>
 
@@ -202,43 +199,31 @@ export function ExpiringGrantsList({
                       </TableCell>
 
                       <TableCell>
-                        {isRevoked ? (
-                          <Badge variant="destructive" className="text-[10px]">
-                            REVOKED
-                          </Badge>
-                        ) : (
-                          <div className="space-y-0.5">
-                            <span
-                              className={`font-mono font-medium flex items-center gap-1 ${
-                                isExpiringSoon
-                                  ? 'text-red-600 dark:text-red-400'
-                                  : 'text-foreground'
-                              }`}
-                            >
-                              {isExpiringSoon && <AlertTriangle className="w-3 h-3" />}
-                              {formatExpiryTime(grant.expiresAt)}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground block">
-                              Until {new Date(grant.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                        )}
+                        <div className="space-y-0.5">
+                          <span
+                            className={`font-mono font-medium flex items-center gap-1 ${
+                              isExpiringSoon ? 'text-red-600 dark:text-red-400' : 'text-foreground'
+                            }`}
+                          >
+                            {isExpiringSoon && <AlertTriangle className="w-3 h-3" />}
+                            {formatExpiryTime(grant.expiresAt)}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground block">
+                            Until {new Date(grant.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
                       </TableCell>
 
                       <TableCell className="text-right">
-                        {isRevoked ? (
-                          <span className="text-[11px] text-muted-foreground italic">Revoked</span>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleOpenRevoke(grant)}
-                            className="h-7 px-2.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-500/10 border-red-200 dark:border-red-900"
-                          >
-                            <ShieldBan className="w-3.5 h-3.5 mr-1" />
-                            Revoke
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenRevoke(grant)}
+                          className="h-7 px-2.5 text-xs text-red-600 hover:text-red-700 hover:bg-red-500/10 border-red-200 dark:border-red-900"
+                        >
+                          <ShieldBan className="w-3.5 h-3.5 mr-1" />
+                          Revoke
+                        </Button>
                       </TableCell>
                     </TableRow>
                   );
@@ -258,7 +243,7 @@ export function ExpiringGrantsList({
               Revoke Access Grant
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Immediate cryptographic invalidation. The officer will lose access instantaneously and any active session will terminate.
+              The grant is marked revoked and later access checks against it are refused.
             </DialogDescription>
           </DialogHeader>
 
@@ -267,21 +252,21 @@ export function ExpiringGrantsList({
               <div className="p-3 bg-muted/40 rounded-lg space-y-1">
                 <div>
                   <span className="text-muted-foreground">Officer: </span>
-                  <span className="font-semibold text-foreground">{selectedGrant.userName}</span>
+                  <span className="font-semibold text-foreground">{selectedGrant.holder.name}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Evidence File: </span>
-                  <span className="font-mono text-foreground">{selectedGrant.fileName}</span>
+                  <span className="font-mono text-foreground">{selectedGrant.fileName ?? 'Whole case'}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Case: </span>
-                  <span className="font-mono text-foreground">{selectedGrant.originatingCaseNumber}</span>
+                  <span className="font-mono text-foreground">{caseLabel(selectedGrant.originatingCase)}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <label className="font-semibold text-muted-foreground">
-                  Reason for Revocation (Audited in Ledger)
+                  Reason for Revocation (recorded in the audit log)
                 </label>
                 <Input
                   placeholder="e.g. Investigation completed, operational sensitivity, role change..."

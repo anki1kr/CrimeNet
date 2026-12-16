@@ -1,0 +1,76 @@
+/**
+ * Response shapes for the approvals screens. Every field is backed by a column
+ * (or, for `requiresTwoApprovers`, computed by the approver policy).
+ * Used both as TS types and for the OpenAPI spec.
+ */
+import { z } from 'zod';
+import { AccessItemDecisionEnum, AccessLevelEnum, PurposeCodeEnum, UrgencyEnum } from './access.schemas.js';
+
+const classification = z.enum(['ROUTINE', 'SENSITIVE', 'RESTRICTED']);
+const requestStatus = z.enum([
+  'PENDING', 'IN_REVIEW', 'APPROVED', 'PARTIALLY_APPROVED', 'DENIED', 'WITHDRAWN', 'EXPIRED',
+]);
+const itemStatus = z.enum(['PENDING', 'APPROVED', 'APPROVED_AS_VIEW', 'DENIED', 'INFO_REQUESTED']);
+const caseRef = z.object({ id: z.string(), firNumber: z.string(), firYear: z.number().int() });
+
+export const accessRequestItemViewSchema = z.object({
+  id: z.string(),
+  evidenceFileId: z.string(),
+  originalFileName: z.string(),
+  mimeType: z.string().nullable(),
+  sizeBytes: z.number().nullable(),
+  classification: classification.nullable(),
+  originatingCase: caseRef.nullable(),
+  requestedLevel: AccessLevelEnum,
+  status: itemStatus,
+  decisionReason: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+  decidedByName: z.string().nullable(),
+});
+
+export const accessDecisionViewSchema = z.object({
+  id: z.string(),
+  approverName: z.string(),
+  decision: AccessItemDecisionEnum.nullable(),
+  decidedAt: z.string().nullable(),
+  note: z.string().nullable(),
+});
+
+export const accessRequestViewSchema = z.object({
+  id: z.string(),
+  purposeCode: PurposeCodeEnum,
+  justification: z.string(),
+  urgency: UrgencyEnum,
+  status: requestStatus,
+  requestedAt: z.string(),
+  slaDueAt: z.string(),
+  /** Only evaluated for the inbox; null elsewhere. */
+  requiresTwoApprovers: z.boolean().nullable(),
+  requester: z.object({
+    id: z.string(),
+    name: z.string(),
+    role: z.string().nullable(),
+    stationName: z.string().nullable(),
+  }),
+  linkedCase: caseRef.extend({ offenseType: z.string(), classification }),
+  items: z.array(accessRequestItemViewSchema),
+  decisions: z.array(accessDecisionViewSchema),
+});
+
+export const accessGrantViewSchema = z.object({
+  id: z.string(),
+  level: AccessLevelEnum,
+  expiresAt: z.string(),
+  maxViews: z.number().int(),
+  viewCount: z.number().int(),
+  maxDownloads: z.number().int(),
+  downloadCount: z.number().int(),
+  watermarkProfile: z.string().nullable(),
+  holder: z.object({ id: z.string(), name: z.string(), stationName: z.string().nullable() }),
+  evidenceFileId: z.string().nullable(),
+  fileName: z.string().nullable(),
+  originatingCase: caseRef.nullable(),
+});
+
+export type AccessRequestView = z.infer<typeof accessRequestViewSchema>;
+export type AccessGrantView = z.infer<typeof accessGrantViewSchema>;

@@ -153,6 +153,14 @@ export async function decideItem(
     throw AppError.notFound(404, `Item ${itemId} not found in request ${requestId}`);
   }
 
+  // A withdrawn or closed request, or an item already decided, cannot be decided (again).
+  if (!['PENDING', 'IN_REVIEW'].includes(request.status)) {
+    throw AppError.conflict(409, 'This request is no longer open.');
+  }
+  if (!['PENDING', 'INFO_REQUESTED'].includes(request.items[0]!.status)) {
+    throw AppError.conflict(409, 'This item has already been decided.');
+  }
+
   // Enforce: decider is in the resolved approver set
   const resolution = await resolveApprovers(requestId);
   if (!resolution.approverIds.includes(deciderId)) {

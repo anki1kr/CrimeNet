@@ -22,6 +22,9 @@ interface ApproverQualityPanelProps {
   className?: string;
 }
 
+/** A dash stands for a number the server does not provide. */
+const show = (value: number | null, unit = '') => (value === null ? '—' : `${value}${unit}`);
+
 export function ApproverQualityPanel({
   metrics,
   className = '',
@@ -45,7 +48,7 @@ export function ApproverQualityPanel({
               </Badge>
             </div>
             <CardDescription className="text-xs">
-              Personal decision latency and calibration metrics across {metrics.totalReviewedThisMonth} decisions this month.
+              Personal decision latency and calibration metrics. Decisions this month: {show(metrics.totalReviewedThisMonth)}
             </CardDescription>
           </div>
         </div>
@@ -54,12 +57,12 @@ export function ApproverQualityPanel({
           <div className="hidden sm:flex items-center gap-4 text-xs font-mono">
             <div>
               <span className="text-muted-foreground">Avg Latency: </span>
-              <span className="font-bold text-foreground">{metrics.avgLatencyMinutes}m</span>
+              <span className="font-bold text-foreground">{show(metrics.avgLatencyMinutes, 'm')}</span>
             </div>
             <div>
               <span className="text-muted-foreground">SLA Adherence: </span>
               <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                {metrics.slaAdherenceRate}%
+                {show(metrics.slaAdherenceRate, '%')}
               </span>
             </div>
           </div>
@@ -91,9 +94,9 @@ export function ApproverQualityPanel({
                 <span className="text-xs">Avg Latency</span>
                 <Timer className="w-3.5 h-3.5 text-primary" />
               </div>
-              <div className="text-xl font-bold font-mono">{metrics.avgLatencyMinutes} min</div>
+              <div className="text-xl font-bold font-mono">{show(metrics.avgLatencyMinutes, ' min')}</div>
               <p className="text-[11px] text-muted-foreground">
-                Target: ≤{metrics.targetSlaMinutesRoutine}m routine
+                Routine target: {show(metrics.targetSlaMinutesRoutine, 'm')}
               </p>
             </div>
 
@@ -103,10 +106,10 @@ export function ApproverQualityPanel({
                 <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
               </div>
               <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400">
-                {metrics.avgResponseUrgentMinutes} min
+                {show(metrics.avgResponseUrgentMinutes, ' min')}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Target: ≤{metrics.targetSlaMinutesUrgent}m urgent
+                Urgent target: {show(metrics.targetSlaMinutesUrgent, 'm')}
               </p>
             </div>
 
@@ -116,10 +119,10 @@ export function ApproverQualityPanel({
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
               </div>
               <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                {metrics.slaAdherenceRate}%
+                {show(metrics.slaAdherenceRate, '%')}
               </div>
               <p className="text-[11px] text-muted-foreground">
-                0 unjustified breaches
+                Share decided within SLA
               </p>
             </div>
 
@@ -129,7 +132,7 @@ export function ApproverQualityPanel({
                 <CheckCircle className="w-3.5 h-3.5 text-blue-500" />
               </div>
               <div className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400">
-                {metrics.twoApproverAgreedRate}%
+                {show(metrics.twoApproverAgreedRate, '%')}
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Agreement with co-approvers
@@ -141,25 +144,25 @@ export function ApproverQualityPanel({
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-foreground">Decision Distribution &amp; Scrutiny Rate</span>
               <span className="text-muted-foreground font-mono">
-                {metrics.totalReviewedThisMonth} total decisions
+                Total decisions: {show(metrics.totalReviewedThisMonth)}
               </span>
             </div>
 
             <div className="h-3 w-full bg-secondary rounded-full overflow-hidden flex">
               <div
-                style={{ width: `${metrics.approvalRate}%` }}
+                style={{ width: `${metrics.approvalRate ?? 0}%` }}
                 className="bg-emerald-500 hover:opacity-90 transition-all"
-                title={`Approved: ${metrics.approvalRate}%`}
+                title={`Approved: ${show(metrics.approvalRate, '%')}`}
               />
               <div
-                style={{ width: `${metrics.viewDowngradeRate}%` }}
+                style={{ width: `${metrics.viewDowngradeRate ?? 0}%` }}
                 className="bg-amber-500 hover:opacity-90 transition-all"
-                title={`Downgraded to VIEW: ${metrics.viewDowngradeRate}%`}
+                title={`Downgraded to VIEW: ${show(metrics.viewDowngradeRate, '%')}`}
               />
               <div
-                style={{ width: `${metrics.denyRate}%` }}
+                style={{ width: `${metrics.denyRate ?? 0}%` }}
                 className="bg-red-500 hover:opacity-90 transition-all"
-                title={`Denied: ${metrics.denyRate}%`}
+                title={`Denied: ${show(metrics.denyRate, '%')}`}
               />
             </div>
 
@@ -167,12 +170,12 @@ export function ApproverQualityPanel({
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                 <span className="text-muted-foreground">Approved:</span>
-                <span className="font-semibold">{metrics.approvalRate}%</span>
+                <span className="font-semibold">{show(metrics.approvalRate, '%')}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                 <span className="text-muted-foreground">Downgraded to VIEW-only:</span>
-                <span className="font-semibold">{metrics.viewDowngradeRate}%</span>
+                <span className="font-semibold">{show(metrics.viewDowngradeRate, '%')}</span>
                 <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
                   Need-to-Know Protection
                 </Badge>
@@ -180,7 +183,7 @@ export function ApproverQualityPanel({
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
                 <span className="text-muted-foreground">Denied:</span>
-                <span className="font-semibold">{metrics.denyRate}%</span>
+                <span className="font-semibold">{show(metrics.denyRate, '%')}</span>
               </div>
             </div>
           </div>

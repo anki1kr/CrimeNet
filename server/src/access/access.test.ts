@@ -155,7 +155,8 @@ describe('decideItem', () => {
     mockPrisma.accessRequest.findUniqueOrThrow.mockResolvedValue({
       id: REQUEST_ID,
       requesterId: REQUESTER_ID,
-      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW' }],
+      status: 'PENDING',
+      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW', status: 'PENDING' }],
     });
 
     await expect(
@@ -167,7 +168,8 @@ describe('decideItem', () => {
     mockPrisma.accessRequest.findUniqueOrThrow.mockResolvedValue({
       id: REQUEST_ID,
       requesterId: REQUESTER_ID,
-      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW' }],
+      status: 'PENDING',
+      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW', status: 'PENDING' }],
     });
     (resolveApprovers as any).mockResolvedValue({
       approverIds: ['sup1', 'sup2'], // decider not in list
@@ -185,7 +187,8 @@ describe('decideItem', () => {
     mockPrisma.accessRequest.findUniqueOrThrow.mockResolvedValue({
       id: REQUEST_ID,
       requesterId: REQUESTER_ID,
-      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW' }],
+      status: 'PENDING',
+      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW', status: 'PENDING' }],
     });
     (resolveApprovers as any).mockResolvedValue({
       approverIds: [APPROVER_ID],
@@ -207,7 +210,8 @@ describe('decideItem', () => {
     mockPrisma.accessRequest.findUniqueOrThrow.mockResolvedValue({
       id: REQUEST_ID,
       requesterId: REQUESTER_ID,
-      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'DOWNLOAD' }],
+      status: 'PENDING',
+      items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'DOWNLOAD', status: 'PENDING' }],
     });
     (resolveApprovers as any).mockResolvedValue({
       approverIds: [APPROVER_ID],
@@ -224,6 +228,21 @@ describe('decideItem', () => {
 
     const createCall = mockPrisma.accessGrant.create.mock.calls[0][0];
     expect(createCall.data.level).toBe('VIEW');
+  });
+
+  it('refuses to decide a withdrawn request or an already decided item', async () => {
+    mockPrisma.accessGrant.create.mockClear();
+    (resolveApprovers as any).mockResolvedValue({ approverIds: ['sup1'], requireTwoApprovers: false, reason: 'test' });
+    for (const [requestStatus, itemStatus] of [['WITHDRAWN', 'PENDING'], ['PENDING', 'APPROVED']]) {
+      mockPrisma.accessRequest.findUniqueOrThrow.mockResolvedValue({
+        id: REQUEST_ID,
+        requesterId: REQUESTER_ID,
+        status: requestStatus,
+        items: [{ id: ITEM_ID, evidenceFileId: FILE_ID, requestedLevel: 'VIEW', status: itemStatus }],
+      });
+      await expect(decideItem(REQUEST_ID, ITEM_ID, 'sup1', 'APPROVED')).rejects.toMatchObject({ statusCode: 409 });
+    }
+    expect(mockPrisma.accessGrant.create).not.toHaveBeenCalled();
   });
 });
 
@@ -268,19 +287,35 @@ describe('withdrawRequest', () => {
 
 describe('revokeGrant', () => {
   it('revokes an active grant', async () => {
-    mockPrisma.accessGrant.findUniqueOrThrow.mockResolvedValue({ id: 'grant1', revokedAt: null, userId: REQUESTER_ID });
+    mockPrisma.accessGrant.findUniqueOrThrow.mockResolvedValue({ id: 'grant1', revokedAt: null, userId: REQUESTER_ID, caseId: 'case1' });
     mockPrisma.accessGrant.update.mockResolvedValue({});
+    mockPrisma.case.findUnique.mockResolvedValue({ policeStationId: 'station1' });
 
-    await expect(revokeGrant('grant1', 'sup1', 'Leak detected')).resolves.toBeUndefined();
+    const supervisor = { id: 'sup1', role: 'SUPERVISOR' as const, policeStationId: 'station1' };
+    await expect(revokeGrant('grant1', supervisor, 'Leak detected')).resolves.toBeUndefined();
     expect(mockPrisma.accessGrant.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ revokedAt: expect.any(Date) }) })
     );
   });
 
   it('throws 409 if already revoked', async () => {
-    mockPrisma.accessGrant.findUniqueOrThrow.mockResolvedValue({ id: 'grant1', revokedAt: new Date(), userId: REQUESTER_ID });
+    mockPrisma.accessGrant.findUniqueOrThrow.mockResolvedValue({ id: 'grant1', revokedAt: new Date(), userId: REQUESTER_ID, caseId: 'case1' });
 
-    await expect(revokeGrant('grant1', 'sup1')).rejects.toMatchObject({ statusCode: 409 });
+    await expect(revokeGrant('grant1', { id: 'adm', role: 'ADMIN' })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('refuses someone unrelated to the grant and changes nothing', async () => {
+    mockPrisma.accessGrant.update.mockClear();
+    mockPrisma.accessGrant.findUniqueOrThrow.mockResolvedValue({ id: 'grant1', revokedAt: null, userId: REQUESTER_ID, caseId: 'case1' });
+    mockPrisma.case.findUnique.mockResolvedValue({ policeStationId: 'station1' });
+    mockPrisma.caseAssignment.findFirst.mockResolvedValue(null);
+
+    const otherSupervisor = { id: 'sup2', role: 'SUPERVISOR' as const, policeStationId: 'station2' };
+    const inspector = { id: 'ins9', role: 'INSPECTOR' as const, policeStationId: 'station1' };
+    for (const who of [otherSupervisor, inspector]) {
+      await expect(revokeGrant('grant1', who)).rejects.toMatchObject({ statusCode: 403 });
+    }
+    expect(mockPrisma.accessGrant.update).not.toHaveBeenCalled();
   });
 });
 

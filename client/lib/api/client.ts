@@ -1,16 +1,18 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './generated-types.js';
+import { INLINE_ERRORS_HEADER } from './inline-errors';
 
 const _apiClient = createClient<paths>({ baseUrl: '/' });
 
 _apiClient.use({
-  async onResponse({ response }) {
+  async onResponse({ request, response }) {
     if (!response.ok) {
       if (response.status === 401) {
         if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
           window.location.href = '/login';
         }
       } else if (response.status === 403) {
+        const inline = request.headers.has(INLINE_ERRORS_HEADER);
         try {
           const data = await response.clone().json();
           if (data?.error === 'MFA_REQUIRED') {
@@ -18,7 +20,7 @@ _apiClient.use({
               window.location.href = '/mfa';
             }
           } else {
-            if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/forbidden')) {
+            if (!inline && typeof window !== 'undefined' && !window.location.pathname.startsWith('/forbidden')) {
               window.location.href = '/forbidden';
             }
           }
@@ -40,3 +42,6 @@ _apiClient.use({
 
 // Bypass TS 'never' type errors
 export const apiClient = _apiClient as any;
+
+/** Same client with the generated path types, for calls the OpenAPI spec describes. */
+export const typedApiClient = _apiClient;

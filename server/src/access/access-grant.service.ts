@@ -142,29 +142,54 @@ export async function buildEvidenceScope(user: CaseUser): Promise<Record<string,
   };
 }
 
-/**
- * Revoke an access grant. Can be called by:
- * - The originating case owner
- * - A SUPERVISOR at the originating station
- * - An ADMIN
- */
+/** The holder, an ADMIN, the originating station's SUPERVISOR or the originating case's OWNER. */
+async function mayRevoke(revoker: CaseUser, holderId: string, caseId: string | null): Promise<boolean> {
+  if (revoker.id === holderId || revoker.role === 'ADMIN') return true;
+  if (!caseId) return false;
+
+  if (revoker.role === 'SUPERVISOR' && revoker.policeStationId) {
+    const found = await prisma.case.findUnique({ where: { id: caseId }, select: { policeStationId: true } });
+    if (found?.policeStationId === revoker.policeStationId) return true;
+  }
+  const owner = await prisma.caseAssignment.findFirst({
+    where: { caseId, userId: revoker.id, role: 'OWNER', revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+    select: { id: true },
+  });
+  return Boolean(owner);
+}
+
 export async function revokeGrant(
   grantId: string,
-  revokedById: string,
+  revoker: CaseUser,
   reason?: string,
 ): Promise<void> {
-  const grant = await prisma.accessGrant.findUniqueOrThrow({ where: { id: grantId } });
+  const grant = await prisma.accessGrant.findUniqueOrThrow({
+    where: { id: grantId },
+    include: { evidenceFile: { select: { caseId: true } } },
+  });
+  const caseId = grant.caseId ?? grant.evidenceFile?.caseId ?? null;
+
+  if (!(await mayRevoke(revoker, grant.userId, caseId))) {
+    await logAuditAction({
+      userId: revoker.id,
+      action: 'PERMISSION_DENIED',
+      resourceType: 'access_grant',
+      resourceId: grantId,
+      metadata: { reason: 'revoke-not-allowed' },
+    });
+    throw AppError.forbidden(403, 'Only the grant holder, the originating case owner, its station supervisor or an administrator can revoke this grant.');
+  }
   if (grant.revokedAt) {
     throw AppError.conflict(409, 'Grant is already revoked');
   }
 
   await prisma.accessGrant.update({
     where: { id: grantId },
-    data: { revokedAt: new Date(), revokedById },
+    data: { revokedAt: new Date(), revokedById: revoker.id },
   });
 
   await logAuditAction({
-    userId: revokedById,
+    userId: revoker.id,
     action: 'ACCESS_GRANT_REVOKED',
     resourceType: 'access_grant',
     resourceId: grantId,

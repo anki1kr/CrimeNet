@@ -7,8 +7,8 @@
  * GET    /api/access-requests?box=              List requests (mine|inbox|audit)
  * POST   /api/access-requests/:id/items/:itemId/decide
  * POST   /api/access-requests/:id/withdraw
- * GET    /api/access-grants/mine                List own active grants
- * DELETE /api/access-grants/:id                 Revoke a grant
+ * GET    /api/access-requests/grants/mine       List own active grants
+ * DELETE /api/access-requests/grants/:id        Revoke a grant
  *
  * All routes: requireAuth + requirePermission + audit.
  * Decide routes: additionally require step-up MFA.
@@ -21,10 +21,11 @@ import { requireStepUpMfa } from '../middleware/mfa.middleware.js';
 import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import { logAuditAction } from '../audit/audit.service.js';
-import { createInquirySchema, crossScopeSearchSchema, createAccessRequestSchema, decideItemSchema } from '../access/access.schemas.js';
+import { createInquirySchema, crossScopeSearchSchema, createAccessRequestSchema, decideItemSchema, listBoxSchema, revokeGrantSchema } from '../access/access.schemas.js';
 import { createInquiry, consumeSearchBudget } from '../access/preliminary-inquiry.service.js';
 import { createAccessRequest, decideItem, withdrawRequest } from '../access/access-request.service.js';
 import { revokeGrant } from '../access/access-grant.service.js';
+import { listAccessRequests, listOwnGrants } from '../access/access-view.service.js';
 import { toBlindHits } from '../access/blind-hit.service.js';
 import prisma from '../lib/db.js';
 import type { Role } from '../auth/policy/types.js';
@@ -121,38 +122,21 @@ accessRouter.post('/',
 accessRouter.get('/',
   requirePermission('accessRequest', 'read'),
   asyncHandler(async (req, res) => {
-    const userId = req.session!.user.id;
-    const role = req.session!.user.role as Role;
-    const box = (req.query.box as string) ?? 'mine';
+    const user = req.session!.user;
+    const box = listBoxSchema.safeParse(req.query.box ?? 'mine');
+    if (!box.success) throw AppError.forbidden(403, 'Invalid box parameter');
 
-    let where: Record<string, unknown>;
-    if (box === 'mine') {
-      where = { requesterId: userId };
-    } else if (box === 'inbox') {
-      // Requests where this user is an eligible approver
-      const stationId = (req.session!.user as any).policeStationId as string | undefined;
-      where = {
-        status: { in: ['PENDING', 'IN_REVIEW'] },
-        // Simplified: same-station requests for supervisors
-        ...(role === 'SUPERVISOR' && stationId
-          ? { linkedCase: { policeStationId: stationId } }
-          : {}
-        ),
-      };
-    } else if (box === 'audit' && (role === 'SUPERVISOR' || role === 'AUDIT_LOGGER' || role === 'ADMIN')) {
-      where = {};
-    } else {
-      throw AppError.forbidden(403, 'Invalid box parameter');
-    }
+    const requests = await listAccessRequests(box.data, {
+      userId: user.id,
+      role: user.role as Role,
+      stationId: (user as { policeStationId?: string | null }).policeStationId,
+    });
 
-    const requests = await prisma.accessRequest.findMany({
-      where,
-      include: {
-        items: { include: { evidenceFile: { select: { id: true, originalFileName: true } } } },
-        requester: { select: { id: true, name: true } },
-      },
-      orderBy: { requestedAt: 'desc' },
-      take: 50,
+    await logAuditAction({
+      userId: user.id,
+      action: 'SEARCH',
+      resourceType: 'access_request',
+      metadata: { box: box.data, returned: requests.length },
     });
 
     return AppResponse.ok(res, 'Access requests retrieved', { requests });
@@ -186,18 +170,7 @@ accessRouter.post('/:id/withdraw',
 accessRouter.get('/grants/mine',
   requirePermission('accessRequest', 'read'),
   asyncHandler(async (req, res) => {
-    const userId = req.session!.user.id;
-    const grants = await prisma.accessGrant.findMany({
-      where: {
-        userId,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      include: {
-        evidenceFile: { select: { id: true, originalFileName: true, caseId: true } },
-      },
-      orderBy: { expiresAt: 'asc' },
-    });
+    const grants = await listOwnGrants(req.session!.user.id);
     return AppResponse.ok(res, 'Active grants', { grants });
   }),
 );
@@ -205,8 +178,14 @@ accessRouter.get('/grants/mine',
 accessRouter.delete('/grants/:id',
   requirePermission('accessRequest', 'write'),
   asyncHandler(async (req, res) => {
-    const revokedById = req.session!.user.id;
-    await revokeGrant(String(req.params.id), revokedById, req.body?.reason);
+    const user = req.session!.user;
+    const { reason } = revokeGrantSchema.parse(req.body ?? {});
+    const revoker = {
+      id: user.id,
+      role: user.role as Role,
+      policeStationId: (user as { policeStationId?: string | null }).policeStationId,
+    };
+    await revokeGrant(String(req.params.id), revoker, reason);
     return AppResponse.ok(res, 'Grant revoked');
   }),
 );

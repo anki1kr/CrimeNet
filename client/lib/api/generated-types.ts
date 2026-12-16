@@ -13,20 +13,37 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    box?: "mine" | "inbox" | "audit";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Success */
+                /** @description Access requests */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                requests: components["schemas"]["AccessRequestView"][];
+                            };
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
                     };
                 };
             };
@@ -37,48 +54,6 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            responses: {
-                /** @description Success */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": unknown;
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/access-requests/{id}/items/{itemId}/decide": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    itemId: string;
-                };
                 cookie?: never;
             };
             requestBody?: {
@@ -140,78 +115,6 @@ export interface paths {
             };
         };
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/access-requests/grants/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Success */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": unknown;
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/access-requests/grants/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Success */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": unknown;
-                    };
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -292,6 +195,171 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access-requests/{id}/items/{itemId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        decision: "APPROVED" | "APPROVED_AS_VIEW" | "DENIED" | "INFO_REQUESTED";
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: unknown;
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access-requests/grants/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Own active grants */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: {
+                                grants: components["schemas"]["AccessGrantView"][];
+                            };
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access-requests/grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success: boolean;
+                            message: string;
+                            data: unknown;
+                        };
+                    };
+                };
+                /** @description Request refused */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiFailure"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4153,6 +4221,89 @@ export interface components {
                 role?: string;
                 count: number;
             }[];
+        };
+        AccessRequestView: {
+            id: string;
+            /** @enum {string} */
+            purposeCode: "ACTIVE_INVESTIGATION" | "INTELLIGENCE_GATHERING" | "COURT_PROCEEDINGS" | "INTER_AGENCY_SHARING" | "SUPERVISORY_REVIEW" | "AUDIT";
+            justification: string;
+            /** @enum {string} */
+            urgency: "ROUTINE" | "URGENT";
+            /** @enum {string} */
+            status: "PENDING" | "IN_REVIEW" | "APPROVED" | "PARTIALLY_APPROVED" | "DENIED" | "WITHDRAWN" | "EXPIRED";
+            requestedAt: string;
+            slaDueAt: string;
+            requiresTwoApprovers: boolean | null;
+            requester: {
+                id: string;
+                name: string;
+                role: string | null;
+                stationName: string | null;
+            };
+            linkedCase: {
+                id: string;
+                firNumber: string;
+                firYear: number;
+                offenseType: string;
+                /** @enum {string} */
+                classification: "ROUTINE" | "SENSITIVE" | "RESTRICTED";
+            };
+            items: {
+                id: string;
+                evidenceFileId: string;
+                originalFileName: string;
+                mimeType: string | null;
+                sizeBytes: number | null;
+                /** @enum {string|null} */
+                classification: "ROUTINE" | "SENSITIVE" | "RESTRICTED" | null;
+                originatingCase: {
+                    id: string;
+                    firNumber: string;
+                    firYear: number;
+                } | null;
+                /** @enum {string} */
+                requestedLevel: "VIEW" | "DOWNLOAD";
+                /** @enum {string} */
+                status: "PENDING" | "APPROVED" | "APPROVED_AS_VIEW" | "DENIED" | "INFO_REQUESTED";
+                decisionReason: string | null;
+                decidedAt: string | null;
+                decidedByName: string | null;
+            }[];
+            decisions: {
+                id: string;
+                approverName: string;
+                /** @enum {string|null} */
+                decision: "APPROVED" | "APPROVED_AS_VIEW" | "DENIED" | "INFO_REQUESTED" | null;
+                decidedAt: string | null;
+                note: string | null;
+            }[];
+        };
+        AccessGrantView: {
+            id: string;
+            /** @enum {string} */
+            level: "VIEW" | "DOWNLOAD";
+            expiresAt: string;
+            maxViews: number;
+            viewCount: number;
+            maxDownloads: number;
+            downloadCount: number;
+            watermarkProfile: string | null;
+            holder: {
+                id: string;
+                name: string;
+                stationName: string | null;
+            };
+            evidenceFileId: string | null;
+            fileName: string | null;
+            originatingCase: {
+                id: string;
+                firNumber: string;
+                firYear: number;
+            } | null;
+        };
+        ApiFailure: {
+            success: boolean;
+            message: string;
         };
     };
     responses: never;

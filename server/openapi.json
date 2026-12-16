@@ -662,6 +662,377 @@
           "topAccessedCases",
           "topActors"
         ]
+      },
+      "AccessRequestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purposeCode": {
+            "type": "string",
+            "enum": [
+              "ACTIVE_INVESTIGATION",
+              "INTELLIGENCE_GATHERING",
+              "COURT_PROCEEDINGS",
+              "INTER_AGENCY_SHARING",
+              "SUPERVISORY_REVIEW",
+              "AUDIT"
+            ]
+          },
+          "justification": {
+            "type": "string"
+          },
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "ROUTINE",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "IN_REVIEW",
+              "APPROVED",
+              "PARTIALLY_APPROVED",
+              "DENIED",
+              "WITHDRAWN",
+              "EXPIRED"
+            ]
+          },
+          "requestedAt": {
+            "type": "string"
+          },
+          "slaDueAt": {
+            "type": "string"
+          },
+          "requiresTwoApprovers": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "requester": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "nullable": true
+              },
+              "stationName": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "role",
+              "stationName"
+            ]
+          },
+          "linkedCase": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firNumber": {
+                "type": "string"
+              },
+              "firYear": {
+                "type": "integer"
+              },
+              "offenseType": {
+                "type": "string"
+              },
+              "classification": {
+                "type": "string",
+                "enum": [
+                  "ROUTINE",
+                  "SENSITIVE",
+                  "RESTRICTED"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "firNumber",
+              "firYear",
+              "offenseType",
+              "classification"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "evidenceFileId": {
+                  "type": "string"
+                },
+                "originalFileName": {
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "sizeBytes": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "classification": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "ROUTINE",
+                    "SENSITIVE",
+                    "RESTRICTED",
+                    null
+                  ]
+                },
+                "originatingCase": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firNumber": {
+                      "type": "string"
+                    },
+                    "firYear": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firNumber",
+                    "firYear"
+                  ]
+                },
+                "requestedLevel": {
+                  "type": "string",
+                  "enum": [
+                    "VIEW",
+                    "DOWNLOAD"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "APPROVED_AS_VIEW",
+                    "DENIED",
+                    "INFO_REQUESTED"
+                  ]
+                },
+                "decisionReason": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "decidedAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "decidedByName": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "evidenceFileId",
+                "originalFileName",
+                "mimeType",
+                "sizeBytes",
+                "classification",
+                "originatingCase",
+                "requestedLevel",
+                "status",
+                "decisionReason",
+                "decidedAt",
+                "decidedByName"
+              ]
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "approverName": {
+                  "type": "string"
+                },
+                "decision": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    "APPROVED",
+                    "APPROVED_AS_VIEW",
+                    "DENIED",
+                    "INFO_REQUESTED",
+                    null
+                  ]
+                },
+                "decidedAt": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "note": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "approverName",
+                "decision",
+                "decidedAt",
+                "note"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "purposeCode",
+          "justification",
+          "urgency",
+          "status",
+          "requestedAt",
+          "slaDueAt",
+          "requiresTwoApprovers",
+          "requester",
+          "linkedCase",
+          "items",
+          "decisions"
+        ]
+      },
+      "AccessGrantView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "VIEW",
+              "DOWNLOAD"
+            ]
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "maxViews": {
+            "type": "integer"
+          },
+          "viewCount": {
+            "type": "integer"
+          },
+          "maxDownloads": {
+            "type": "integer"
+          },
+          "downloadCount": {
+            "type": "integer"
+          },
+          "watermarkProfile": {
+            "type": "string",
+            "nullable": true
+          },
+          "holder": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "stationName": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "stationName"
+            ]
+          },
+          "evidenceFileId": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "originatingCase": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firNumber": {
+                "type": "string"
+              },
+              "firYear": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "firNumber",
+              "firYear"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "expiresAt",
+          "maxViews",
+          "viewCount",
+          "maxDownloads",
+          "downloadCount",
+          "watermarkProfile",
+          "holder",
+          "evidenceFileId",
+          "fileName",
+          "originatingCase"
+        ]
+      },
+      "ApiFailure": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ]
       }
     },
     "parameters": {}
@@ -692,56 +1063,65 @@
         }
       },
       "get": {
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "nullable": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/access-requests/{id}/items/{itemId}/decide": {
-      "post": {
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "mine",
+                "inbox",
+                "audit"
+              ]
             },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "itemId",
-            "in": "path"
+            "required": false,
+            "name": "box",
+            "in": "query"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "nullable": true
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
-            "description": "Success",
+          "200": {
+            "description": "Access requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "nullable": true
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requests": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AccessRequestView"
+                          }
+                        }
+                      },
+                      "required": [
+                        "requests"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
                 }
               }
             }
@@ -772,48 +1152,6 @@
         },
         "responses": {
           "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "nullable": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/access-requests/grants/mine": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "nullable": true
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/access-requests/grants/{id}": {
-      "delete": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
             "description": "Success",
             "content": {
               "application/json": {
@@ -899,6 +1237,213 @@
                     "message",
                     "data"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/{id}/items/{itemId}/decide": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "APPROVED",
+                      "APPROVED_AS_VIEW",
+                      "DENIED",
+                      "INFO_REQUESTED"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/grants/mine": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Own active grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "grants": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AccessGrantView"
+                          }
+                        }
+                      },
+                      "required": [
+                        "grants"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/grants/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Request refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiFailure"
                 }
               }
             }

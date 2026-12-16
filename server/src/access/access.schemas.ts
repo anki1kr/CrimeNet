@@ -47,3 +47,9 @@ export const decideItemSchema = z.object({
   decision: AccessItemDecisionEnum,
   reason: z.string().max(1000).optional(),
 });
+
+export const listBoxSchema = z.enum(['mine', 'inbox', 'audit']);
+
+export const revokeGrantSchema = z.object({
+  reason: z.string().max(1000).optional(),
+});

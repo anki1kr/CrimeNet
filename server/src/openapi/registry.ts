@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createPoliceStationBodySchema, updatePoliceStationBodySchema } from '../validations/police-station.validation.js';
 import './setup.js';
 import { registerComponents } from './components.js';
+import { registerAccessPaths } from './access-paths.js';
 import { FollowUpCallsRequestSchema, TowerDumpRequestSchema, FirstLastContactRequestSchema, ConferenceCallsRequestSchema, TopContactsRequestSchema, ImeiImsiMapRequestSchema, BurstDetectionRequestSchema, RoamingPeriodsRequestSchema, CommonNumbersRequestSchema, LocationTrailRequestSchema, ActivityHeatmapRequestSchema } from '../cdr/cdr.schemas.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
 import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
@@ -21,24 +22,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/access-requests',
-  request: { query: z.object({}).passthrough() },
-  responses: {
-    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/access-requests/{id}/items/{itemId}/decide',
-  request: { params: z.object({ id: z.string(), itemId: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
-  responses: {
-    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/access-requests/{id}/withdraw',
   request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
@@ -47,26 +30,9 @@ registry.registerPath({
   }
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/access-requests/grants/mine',
-  request: { query: z.object({}).passthrough() },
-  responses: {
-    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/access-requests/grants/{id}',
-  request: { params: z.object({ id: z.string() }) },
-  responses: {
-    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
-});
-
 // /api/audit/stats and /api/dashboard/summary are registered with named schemas in components.ts
 registerComponents(registry);
+registerAccessPaths(registry);
 
 registry.registerPath({
   method: 'get',

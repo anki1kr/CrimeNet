@@ -1,146 +1,42 @@
-export type Urgency = 'ROUTINE' | 'URGENT';
-export type AccessLevel = 'VIEW' | 'DOWNLOAD';
+import type { components } from '@/lib/api/generated-types';
 
-export type AccessRequestStatus =
-  | 'PENDING'
-  | 'IN_REVIEW'
-  | 'APPROVED'
-  | 'PARTIALLY_APPROVED'
-  | 'DENIED'
-  | 'WITHDRAWN'
-  | 'EXPIRED';
+export type AccessRequestData = components['schemas']['AccessRequestView'];
+export type AccessRequestItemData = AccessRequestData['items'][number];
+export type ApprovalDecisionData = AccessRequestData['decisions'][number];
+export type ExpiringGrantData = components['schemas']['AccessGrantView'];
 
-export type AccessItemStatus =
-  | 'PENDING'
-  | 'APPROVED'
-  | 'APPROVED_AS_VIEW'
-  | 'DENIED'
-  | 'INFO_REQUESTED';
+export type Urgency = AccessRequestData['urgency'];
+export type AccessItemStatus = AccessRequestItemData['status'];
+export type AccessDecision = Exclude<AccessItemStatus, 'PENDING'>;
 
-export type PurposeCode =
-  | 'ACTIVE_INVESTIGATION'
-  | 'INTELLIGENCE_GATHERING'
-  | 'COURT_PROCEEDINGS'
-  | 'INTER_AGENCY_SHARING'
-  | 'SUPERVISORY_REVIEW'
-  | 'AUDIT';
-
-export interface RequesterContext {
-  id: string;
-  name: string;
-  badgeNumber: string;
-  rank: string;
-  station: string;
-  department: string;
-  phone: string;
-  linkedCase: {
-    id: string;
-    caseNumber: string;
-    title: string;
-    classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED';
-  };
-  inquirySession?: {
-    id: string;
-    reason: string;
-    budgetUsed: number;
-    budgetRemaining: number;
-    daysValid: number;
-  };
+export interface ItemDecisionInput {
+  decision: AccessDecision;
+  reason?: string;
 }
 
-export interface AccessRequestItemData {
-  id: string;
-  evidenceFileId: string;
-  originalFileName: string;
-  fileType: string;
-  fileSize: string;
-  classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED';
-  originatingCaseId: string;
-  originatingCaseNumber: string;
-  requestedLevel: AccessLevel;
-  status: AccessItemStatus;
-  decisionReason?: string;
-  decidedAt?: string;
-  decidedByName?: string;
-}
-
-export interface ApprovalStepData {
-  id: string;
-  stepNumber: number;
-  title: string;
-  requiredRole: 'CASE_OWNER' | 'SUPERVISOR' | 'DUTY_OFFICER';
-  approverName?: string;
-  approverBadge?: string;
-  decision?: 'APPROVED' | 'DENIED' | 'INFO_REQUESTED' | 'PENDING';
-  decidedAt?: string;
-  mfaVerifiedAt?: string;
-  note?: string;
-}
-
-export interface AccessRequestData {
-  id: string;
-  requester: RequesterContext;
-  purposeCode: PurposeCode;
-  justification: string;
-  urgency: Urgency;
-  status: AccessRequestStatus;
-  requestedAt: string;
-  slaDueAt: string;
-  requiresTwoApprovers: boolean;
-  items: AccessRequestItemData[];
-  approvalSteps: ApprovalStepData[];
-  supervisorNotes?: string;
-}
-
-export interface ExpiringGrantData {
-  id: string;
-  userId: string;
-  userName: string;
-  userBadge: string;
-  userStation: string;
-  evidenceFileId: string;
-  fileName: string;
-  originatingCaseNumber: string;
-  level: AccessLevel;
-  expiresAt: string;
-  maxViews: number;
-  viewCount: number;
-  maxDownloads: number;
-  downloadCount: number;
-  watermarkProfile: string;
-  revokedAt?: string | null;
-  revokedReason?: string;
-}
-
+/**
+ * The columns a break-glass grant has. No server route returns these yet, so
+ * there is no generated type for them.
+ */
 export interface BreakGlassReviewData {
   id: string;
-  caseId: string;
-  caseNumber: string;
-  caseTitle: string;
-  classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED';
-  officerName: string;
-  officerBadge: string;
-  officerRank: string;
-  officerStation: string;
-  emergencyReason: string;
-  triggeredAt: string;
+  reason: string;
+  createdAt: string;
   expiresAt: string;
-  auditRef: string;
-  verdictStatus: 'AWAITING_VERDICT' | 'JUSTIFIED' | 'UNJUSTIFIED' | 'ESCALATED';
-  verdictNotes?: string;
-  reviewedAt?: string;
-  reviewedBy?: string;
+  officer: { name: string; stationName: string | null };
+  case: { firNumber: string; firYear: number; classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED' };
 }
 
+/** `null` means the server does not provide the number. */
 export interface ApproverQualityMetrics {
-  avgLatencyMinutes: number;
-  targetSlaMinutesRoutine: number;
-  targetSlaMinutesUrgent: number;
-  slaAdherenceRate: number;
-  approvalRate: number;
-  viewDowngradeRate: number;
-  denyRate: number;
-  avgResponseUrgentMinutes: number;
-  totalReviewedThisMonth: number;
-  twoApproverAgreedRate: number;
+  avgLatencyMinutes: number | null;
+  targetSlaMinutesRoutine: number | null;
+  targetSlaMinutesUrgent: number | null;
+  slaAdherenceRate: number | null;
+  approvalRate: number | null;
+  viewDowngradeRate: number | null;
+  denyRate: number | null;
+  avgResponseUrgentMinutes: number | null;
+  totalReviewedThisMonth: number | null;
+  twoApproverAgreedRate: number | null;
 }
