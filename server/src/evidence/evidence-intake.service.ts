@@ -192,8 +192,11 @@ export async function ingest({
   ]);
 
   if (headBuffer.length > 0) consume(headBuffer);
-  if (ended) {
+  // A small file can finish while its type is being worked out, and `end` is not emitted twice.
+  if (ended || stream.readableEnded) {
     finish();
+  } else if (stream.errored) {
+    s3UploadStream.destroy(stream.errored);
   } else {
     stream.on('data', consume);
     stream.on('end', finish);

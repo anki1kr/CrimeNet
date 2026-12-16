@@ -58,6 +58,21 @@ describe('ingest streaming', () => {
     }, 5000);
   }
 
+  // The stream can finish while the type is still being worked out; the upload must not wait for it again.
+  for (const size of [4101, 50_000]) {
+    it(`stores a ${size}-byte file that had arrived complete before it was read`, async () => {
+      const bytes = csv(size);
+      const stream = new PassThrough();
+      stream.end(bytes);
+      const evidence = await ingest({
+        user: { id: 'u1' }, caseId: 'c1', stream,
+        fileName: 'calls.csv', declaredMime: 'text/csv', origin: 'UPLOAD',
+      });
+      expect(stored.equals(bytes)).toBe(true);
+      expect(Number(evidence.sizeBytes)).toBe(size);
+    }, 2000);
+  }
+
   it('accepts a .csv that the browser labels as an Excel sheet', async () => {
     const evidence = await ingest({
       user: { id: 'u1' }, caseId: 'c1', stream: arriving(csv(200)),
