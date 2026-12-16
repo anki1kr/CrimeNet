@@ -23,7 +23,11 @@ const { audit } = await import('../audit/audit.service.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-async function request(status: number, handler: () => Promise<unknown> = async () => undefined) {
+async function request(
+  status: number,
+  handler: () => Promise<unknown> = async () => undefined,
+  action: Parameters<typeof withAudit>[0] = 'CASE_UPDATE',
+) {
   const res = Object.assign(new EventEmitter(), { statusCode: status }) as unknown as Response;
   const req = {
     method: 'PATCH',
@@ -32,10 +36,10 @@ async function request(status: number, handler: () => Promise<unknown> = async (
     session: { user: { id: 'u1' } },
   } as unknown as Request;
   await auditContextStorage.run({ requestId: 'r1' }, async () => {
-    withAudit('CASE_UPDATE', 'case')(req, res, () => undefined);
+    withAudit(action, 'case')(req, res, () => undefined);
     await handler();
   });
-  res.emit('finish');
+  res.emit('close');
   await settle();
 }
 
@@ -67,6 +71,20 @@ describe('audit of a change', () => {
 
   it('leaves a refused request to the error handler', async () => {
     await request(403);
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('audit of a read', () => {
+  it('records a read once, after it was answered', async () => {
+    let early = -1;
+    await request(200, async () => void (early = rows.length), 'READ');
+    expect(early).toBe(0);
+    expect(rows).toMatchObject([{ action: 'READ', outcome: 'SUCCESS', userId: 'u1', caseId: 'case-1' }]);
+  });
+
+  it('never claims success for a read that was refused', async () => {
+    await request(403, undefined, 'READ');
     expect(rows).toEqual([]);
   });
 });

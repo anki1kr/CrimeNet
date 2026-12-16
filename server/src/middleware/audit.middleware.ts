@@ -12,14 +12,27 @@ interface RouteEvent {
   caseId?: string;
 }
 
+/** A handler that has looked the resource up says which case it belongs to. */
+export function noteAuditCase(req: Request, caseId: string): void {
+  const event = (req as { auditEvent?: RouteEvent }).auditEvent;
+  if (event) event.caseId = caseId;
+}
+
+/** Only a real string: an array in the query, or the text "undefined", is not a case. */
+function namedCase(...values: unknown[]): string | undefined {
+  return values.find((v): v is string => typeof v === 'string' && v !== '' && v !== 'undefined' && v !== 'null');
+}
+
 /**
- * A change that went through is recorded once. Handlers that write their own, fuller entry are left
- * to it; the rest used to leave no trace at all unless they failed.
+ * Written when the response is over, so the outcome is the real one: logging a read on the way in
+ * recorded SUCCESS for requests that were then refused. Refusals and failures are the error
+ * handler's to record. A change that wrote its own, fuller entry is left to it.
  */
 function recordWhenDone(req: Request, res: Response, event: RouteEvent): void {
   const context = auditContextStorage.getStore();
-  res.once('finish', () => {
-    if (res.statusCode >= 400 || context?.writeRecorded) return;
+  const reading = isReadAction(event.action);
+  res.once('close', () => {
+    if (res.statusCode >= 400 || (!reading && context?.writeRecorded)) return;
     const id = typeof req.params.id === 'string' ? req.params.id : undefined;
     const write = () =>
       audit.record({
@@ -32,7 +45,7 @@ function recordWhenDone(req: Request, res: Response, event: RouteEvent): void {
         metadata: { method: req.method, route: `${req.baseUrl}${req.route?.path ?? ''}` },
       });
     const done = context ? auditContextStorage.run(context, write) : write();
-    done.catch((err) => logger.error(err, '[audit] A completed change could not be recorded'));
+    done.catch((err) => logger.error(err, '[audit] A completed request could not be recorded'));
   });
 }
 
@@ -48,30 +61,12 @@ export function withAudit(
         ? (typeof resourceIdResolver === 'function' ? resourceIdResolver(req) : resourceIdResolver)
         : undefined;
 
-      const caseId = req.params.caseId || req.body?.caseId || req.query?.caseId || undefined;
+      const caseId = namedCase(req.params.caseId, req.body?.caseId, req.query?.caseId);
 
-      // Attach to request so error handler can read it
-      (req as any).auditEvent = {
-        action,
-        resourceType,
-        resourceId,
-        caseId
-      };
-
-      if (isReadAction(action)) {
-        // Log the read immediately
-        audit.recordRead({
-          action,
-          actorType: 'USER',
-          outcome: 'SUCCESS',
-          userId: (req as any).session?.user?.id,
-          caseId,
-          resourceType,
-          resourceId
-        }).catch(() => {});
-      } else {
-        recordWhenDone(req, res, { action, resourceType, resourceId, caseId });
-      }
+      // One object, shared: the error handler reads it, and a handler may add the case.
+      const event: RouteEvent = { action, resourceType, resourceId, caseId };
+      (req as any).auditEvent = event;
+      recordWhenDone(req, res, event);
 
       next();
     } catch (e) {

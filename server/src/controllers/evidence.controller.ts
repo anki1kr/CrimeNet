@@ -24,6 +24,7 @@ import { createHash } from 'crypto';
 import { audit } from '../audit/audit.service.js';
 import { checkIntegrity } from '../evidence/evidence-integrity.service.js';
 import { assertStillMayView } from '../evidence/evidence-access.js';
+import { noteAuditCase } from '../middleware/audit.middleware.js';
 
 export async function uploadEvidenceCases(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
@@ -147,10 +148,12 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
   if (access.via === 'access-grant') {
     const named = await prisma.evidenceFile.findUnique({
       where: { id },
-      select: { id: true, originalFileName: true, detectedMimeType: true },
+      select: { id: true, caseId: true, originalFileName: true, detectedMimeType: true },
     });
     if (!named) throw AppError.notFound(404, 'Evidence not found');
-    AppResponse.ok(res, 'Evidence retrieved', { evidence: named, entities: [] });
+    const { caseId, ...shown } = named;
+    noteAuditCase(req, caseId);
+    AppResponse.ok(res, 'Evidence retrieved', { evidence: shown, entities: [] });
     return;
   }
 
@@ -163,6 +166,7 @@ export async function getEvidenceDetails(req: Request, res: Response): Promise<v
   if (!evidence) {
     throw AppError.notFound(404, 'Evidence not found');
   }
+  noteAuditCase(req, evidence.caseId);
 
   // What was read out of the file, for the officer to check against the page.
   const entities = await prisma.extractedEntity.findMany({
@@ -193,6 +197,7 @@ export async function getViewerSession(req: Request, res: Response): Promise<voi
     include: { case: { select: { classification: true, policeStation: { select: { name: true } } } } },
   });
   if (!evidence) throw AppError.notFound(404, 'Evidence not found');
+  noteAuditCase(req, evidence.caseId);
 
   // Check tripwire (silent — does not block)
   await checkTripwire({ resourceType: 'EVIDENCE_FILE', resourceId: id, userId, userRole: role, action: 'VIEW' });
@@ -260,6 +265,7 @@ export async function getTile(req: Request, res: Response): Promise<void> {
     include: { case: { select: { classification: true, policeStation: { select: { name: true } } } } },
   });
   if (!evidence) throw AppError.notFound(404, 'Evidence not found');
+  noteAuditCase(req, evidence.caseId);
 
   await assertStillMayView(
     { id: userId, role: sessionUser.role as Role, policeStationId: sessionUser.policeStationId as string | undefined },
@@ -317,6 +323,7 @@ export async function downloadWorkingCopy(req: Request, res: Response): Promise<
     include: { case: { select: { classification: true } } },
   });
   if (!evidence) throw AppError.notFound(404, 'Evidence not found');
+  noteAuditCase(req, evidence.caseId);
 
   const classification = evidence.case.classification;
   const ip = (req.ip ?? '0.0.0.0').replace('::ffff:', '');
@@ -359,6 +366,7 @@ export async function verifyEvidence(req: Request, res: Response): Promise<void>
   if (!evidence) {
     throw AppError.notFound(404, 'Evidence not found');
   }
+  noteAuditCase(req, evidence.caseId);
 
   const result = await checkIntegrity(evidence);
   await audit.record({
