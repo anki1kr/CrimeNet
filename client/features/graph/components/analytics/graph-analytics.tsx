@@ -3,6 +3,12 @@
 import React from 'react';
 import { DATASET_LABELS, type CaseGraph, type Explained } from '../../api/use-case-graph';
 
+/** A community finding is one person's membership, so the groups are counted, not the rows. */
+function countOf(graph: CaseGraph, key: keyof CaseGraph, findings: Explained<unknown>[]) {
+  if (key !== 'communities' || graph.communities.status !== 'ready') return findings.length;
+  return new Set(graph.communities.data.map((row) => row.data.communityId)).size;
+}
+
 /** The state of each analysis, and what the server said about its findings. */
 export function GraphAnalytics({ graph }: { graph: CaseGraph }) {
   const rows: { key: keyof CaseGraph; findings: Explained<unknown>[] }[] = [
@@ -22,7 +28,7 @@ export function GraphAnalytics({ graph }: { graph: CaseGraph }) {
             {dataset.status === 'ready' && findings.length > 0 ? (
               <details>
                 <summary className="cursor-pointer font-medium">
-                  {DATASET_LABELS[key]}: {findings.length}
+                  {DATASET_LABELS[key]}: {countOf(graph, key, findings)}
                 </summary>
                 <ul className="mt-1 max-h-40 list-disc space-y-1 overflow-y-auto pl-4 text-muted-foreground">
                   {findings.slice(0, 20).map((finding, index) => (

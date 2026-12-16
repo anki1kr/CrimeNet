@@ -76,7 +76,7 @@ list are kept outside the repository history.
 ## Phase 4: real pipeline end to end
 
 - [x] P4.1 case, upload, hash, store, anchor, OCR, NER (seen on the running stack 2026-12-16: a scanned page gave its text, a mobile number, a vehicle number and both people; image uploads no longer hang, `8b409ac`; OCR for images, `b593c56`. Hindi script is not covered by the reader)
-- [ ] P4.2 entity review, merge, unmerge, projection, analytics (review, merge, undo and projection seen working; analytics answers empty until an ownership link is confirmed)
+- [x] P4.2 entity review, merge, unmerge, projection, analytics (all seen working; with three holdings confirmed by a supervisor, influence, communities and a possible link came out of the imported calls and matched them)
 - [x] P4.3 CDR and bank import with a dry run that writes nothing (both imported from the case screen, `427e41d`; record counts unchanged after a preview)
 - [x] P4.4 chat with citations that open the right page; says so when unsupported (seen with a live model: cited passage and file name, a two-page PDF opened on page 2, an unanswerable question said not found. Graph facts are not used in answers yet; long cases need an embedding provider)
 - [x] P4.5 graph write proposed, approved, applied once, audited (seen with a live model: inspector asked in the case chat, the change waited through a server restart, a supervisor approved it, one row and one graph edge, a second approval wrote nothing, a rejection wrote nothing)
