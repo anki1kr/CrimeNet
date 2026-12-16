@@ -214,7 +214,7 @@ export function TimelineGapMarker({
                 <span className="text-xs font-semibold text-foreground">
                   {gap.label || 'Timeline Gap Detected'}
                 </span>
-                <Badge variant={severityColors.badge} className="text-[10px] font-mono px-1 py-0 uppercase">
+                <Badge variant={severityColors.badge} className="text-[10px] font-mono px-1 py-0">
                   {gap.severity}
                 </Badge>
               </div>
@@ -249,7 +249,7 @@ export function TimelineGapMarker({
         {/* Time Span */}
         <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 pt-2 border-t font-mono bg-background/50 p-2 rounded">
           <div className="flex flex-col">
-            <span className="text-[10px] text-muted-foreground/70 uppercase">Gap Start</span>
+            <span className="text-[10px] text-muted-foreground/70">Gap Start</span>
             <span className="text-foreground font-medium">{formatTimelineIST(gap.from)}</span>
           </div>
           <div className="text-center px-2">
@@ -259,7 +259,7 @@ export function TimelineGapMarker({
             </span>
           </div>
           <div className="flex flex-col text-right">
-            <span className="text-[10px] text-muted-foreground/70 uppercase">Gap End</span>
+            <span className="text-[10px] text-muted-foreground/70">Gap End</span>
             <span className="text-foreground font-medium">{formatTimelineIST(gap.to)}</span>
           </div>
         </div>

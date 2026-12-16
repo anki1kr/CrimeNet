@@ -7,8 +7,6 @@ import { PeopleTab } from './tabs/people-tab';
 import { GraphTab } from './tabs/graph-tab';
 import { ReviewTab } from './tabs/review-tab';
 import { FacesTab } from './tabs/faces-tab';
-// We would import others here, stubbing for now to satisfy requirements
-
 import { CaseOverview } from './overview/case-overview';
 import { UnifiedTimeline } from '@/features/timeline/components/unified-timeline';
 
@@ -20,7 +18,7 @@ export function CaseWorkspaceTabs({ caseId }: { caseId: string }) {
   const canDecideFaces = useCan('face', 'decide', caseId);
 
   return (
-    <Tabs defaultValue="overview" className="w-full h-full flex flex-col">
+    <Tabs defaultValue="overview" className="w-full flex flex-col">
       <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden shrink-0 bg-muted/50 rounded-none border-b h-12 px-4 gap-2">
         <TabsTrigger value="overview">Overview</TabsTrigger>
         <TabsTrigger value="timeline">Timeline</TabsTrigger>
@@ -31,41 +29,41 @@ export function CaseWorkspaceTabs({ caseId }: { caseId: string }) {
         {canReadEntityResolution && <TabsTrigger value="review">Review</TabsTrigger>}
       </TabsList>
       
-      <div className="flex-1 overflow-y-auto bg-card rounded-b-lg border border-t-0 p-4">
-        <TabsContent value="overview" className="h-full m-0 data-[state=active]:flex flex-col">
+      <div className="pt-4">
+        <TabsContent value="overview" className="m-0">
           <CaseOverview caseId={caseId} />
         </TabsContent>
 
-        <TabsContent value="timeline" className="h-full m-0 data-[state=active]:flex flex-col">
+        <TabsContent value="timeline" className="m-0">
           <UnifiedTimeline caseId={caseId} />
         </TabsContent>
 
         {canReadEvidence && (
-          <TabsContent value="evidence" className="h-full m-0 data-[state=active]:flex flex-col">
+          <TabsContent value="evidence" className="m-0">
             <EvidenceTab caseId={caseId} />
           </TabsContent>
         )}
 
         {canReadPeople && (
-          <TabsContent value="people" className="h-full m-0 data-[state=active]:flex flex-col">
+          <TabsContent value="people" className="m-0">
              <PeopleTab caseId={caseId} />
           </TabsContent>
         )}
 
         {canReadGraph && (
-          <TabsContent value="graph" className="h-full m-0 data-[state=active]:flex flex-col">
+          <TabsContent value="graph" className="m-0">
              <GraphTab caseId={caseId} />
           </TabsContent>
         )}
         
         {canDecideFaces && (
-          <TabsContent value="faces" className="h-full m-0 data-[state=active]:flex flex-col">
+          <TabsContent value="faces" className="m-0">
             <FacesTab caseId={caseId} />
           </TabsContent>
         )}
 
         {canReadEntityResolution && (
-          <TabsContent value="review" className="h-full m-0 data-[state=active]:flex flex-col">
+          <TabsContent value="review" className="m-0">
             <ReviewTab caseId={caseId} />
           </TabsContent>
         )}

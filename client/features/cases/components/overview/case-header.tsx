@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AlertTriangle, Building2, Calendar, Check, Clock, Copy, Lock, Scale, ShieldAlert, Users } from 'lucide-react';
-import { ClassificationBadge } from '@/components/sentinel/core/classification-badge';
-import { StatusPill, type StatusVariant } from '@/components/sentinel/core/status-pill';
-import { Badge } from '@/components/ui/badge';
-import type { CaseDetails, CaseOfficer, CaseStatus, OffenceSectionItem } from '../../api/case-overview';
-import { firLabel, formatIST, humanise } from '../../lib/format';
+import React from 'react';
+import { AlertTriangle, Building2, Calendar, Clock, Scale, ShieldAlert, Users } from 'lucide-react';
+import type { CaseDetails, CaseOfficer, OffenceSectionItem } from '../../api/case-overview';
+import { formatIST, humanise } from '../../lib/format';
 
 export interface CaseHeaderProps {
   details: CaseDetails;
@@ -15,48 +12,13 @@ export interface CaseHeaderProps {
   className?: string;
 }
 
-const statusVariantMap: Record<CaseStatus, StatusVariant> = {
-  OPEN: 'info',
-  UNDER_INVESTIGATION: 'warning',
-  CLOSED: 'success',
-  ARCHIVED: 'error',
-};
-
 export function CaseHeader({ details, sections, officers, className = '' }: CaseHeaderProps) {
-  const [copied, setCopied] = useState(false);
-  const fir = firLabel(details.firNumber, details.firYear);
   const station = details.policeStation;
 
-  const handleCopyFir = () => {
-    void navigator.clipboard.writeText(station ? `${fir} - ${station.name}` : fir).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
   return (
-    <div className={`rounded-xl border border-border/60 bg-card p-6 shadow-sm space-y-4 ${className}`}>
-      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 border-b border-border/40 pb-5">
+    <div className={`space-y-4 border-b border-border pb-5 ${className}`}>
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-2xl font-bold tracking-tight text-foreground">{fir}</span>
-            <button
-              onClick={handleCopyFir}
-              title="Copy FIR identifier"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-muted hover:bg-muted/80 text-muted-foreground"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
-            <StatusPill status={statusVariantMap[details.status]} label={humanise(details.status)} />
-            <ClassificationBadge level={details.classification} />
-            {details.legalHold && (
-              <Badge variant="destructive" className="inline-flex items-center gap-1 font-mono text-xs uppercase">
-                <Lock className="w-3 h-3" /> Legal Hold Active
-              </Badge>
-            )}
-          </div>
-
           <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-1.5 font-medium text-foreground">
               <Building2 className="w-4 h-4 text-primary" />
@@ -78,8 +40,8 @@ export function CaseHeader({ details, sections, officers, className = '' }: Case
           </div>
         </div>
 
-        <div className="bg-muted/40 px-3.5 py-2.5 rounded-lg border border-border/50 shrink-0 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="shrink-0 space-y-1">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Users className="w-3.5 h-3.5" /> Assigned officers
           </div>
           {officers.length === 0 ? (
@@ -101,7 +63,7 @@ export function CaseHeader({ details, sections, officers, className = '' }: Case
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+        <div className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground mr-1">
           <Scale className="w-3.5 h-3.5 text-primary" />
           <span>Offence sections:</span>
         </div>
@@ -122,12 +84,12 @@ export function CaseHeader({ details, sections, officers, className = '' }: Case
             </span>
           ))
         )}
-        <span className="ml-auto text-xs text-muted-foreground font-mono bg-muted/30 px-2.5 py-1 rounded border border-border/40">
-          Offence type: <span className="font-semibold text-foreground">{details.offenseType}</span>
+        <span className="ml-auto text-xs text-muted-foreground">
+          Offence type: <span className="font-semibold text-foreground">{humanise(details.offenseType)}</span>
         </span>
       </div>
 
-      <p className="text-sm text-foreground/90 whitespace-pre-wrap border-t border-border/40 pt-3">{details.narrative}</p>
+      <p className="max-w-[70ch] text-sm text-foreground/90 whitespace-pre-wrap">{details.narrative}</p>
     </div>
   );
 }

@@ -59,7 +59,7 @@ export function SandboxRibbon({
             isTopRight
               ? 'right-[-48px] rotate-45'
               : 'left-[-48px] -rotate-45'
-          } w-[220px] bg-amber-500/95 dark:bg-amber-400/95 text-amber-950 font-black text-[11px] tracking-[0.25em] text-center py-1.5 shadow-xl border-y border-amber-300 dark:border-amber-200 uppercase select-none drop-shadow-md`}
+          } w-[220px] bg-amber-500/95 dark:bg-amber-400/95 text-amber-950 font-black text-[11px] text-center py-1.5 shadow-xl border-y border-amber-300 dark:border-amber-200 select-none drop-shadow-md`}
         >
           {label}
         </div>

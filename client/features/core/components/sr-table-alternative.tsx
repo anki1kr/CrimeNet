@@ -67,7 +67,7 @@ export function SrTableAlternative<T extends Record<string, any>>({
     >
       {allowVisualToggle && (
         <div className="flex justify-between items-center mb-2 pb-2 border-b border-border">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-semibold text-muted-foreground">
             Accessible Table View
           </span>
           <button
@@ -91,7 +91,7 @@ export function SrTableAlternative<T extends Record<string, any>>({
               <th
                 key={idx}
                 scope={col.scope || 'col'}
-                className={cn('p-2 font-semibold text-xs text-muted-foreground uppercase', col.className)}
+                className={cn('p-2 font-semibold text-xs text-muted-foreground', col.className)}
               >
                 {col.header}
               </th>

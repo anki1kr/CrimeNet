@@ -150,7 +150,7 @@ describe('Cases Workbench Feature', () => {
       expect(screen.getByRole('button', { name: /All Cases/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /My Cases/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /My Station/i })).toBeDefined();
-      expect(screen.getByRole('button', { name: /Needs Review/i })).toBeDefined();
+      expect(screen.getByRole('button', { name: /Open or on hold/i })).toBeDefined();
       expect(screen.getByRole('button', { name: /Stale/i })).toBeDefined();
       // Cases carry no severity, so there is no view that claims to filter by it.
       expect(screen.queryByRole('button', { name: /Severity/i })).toBeNull();
@@ -167,8 +167,8 @@ describe('Cases Workbench Feature', () => {
   describe('CasesBoard', () => {
     it('groups cases into 4 status columns', () => {
       render(<CasesBoard cases={mockCases} />);
-      expect(screen.getByText('Open FIRs')).toBeDefined();
-      expect(screen.getByText('Under Investigation')).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Open' })).toBeDefined();
+      expect(screen.getByText('Under investigation')).toBeDefined();
       expect(screen.getByText('Closed')).toBeDefined();
       expect(screen.getByText('Archived')).toBeDefined();
 
@@ -216,13 +216,13 @@ describe('Cases Workbench Feature', () => {
       // Toggle to Board view
       const boardBtn = screen.getByRole('button', { name: /Board/i });
       fireEvent.click(boardBtn);
-      expect(screen.getByText('Open FIRs')).toBeDefined();
-      expect(screen.getAllByText('Under Investigation').length).toBeGreaterThan(0);
+      expect(screen.getByRole('heading', { name: 'Open' })).toBeDefined();
+      expect(screen.getAllByText('Under investigation').length).toBeGreaterThan(0);
 
       // Toggle to Timeline view
       const timelineBtn = screen.getByRole('button', { name: /Timeline/i });
       fireEvent.click(timelineBtn);
-      expect(screen.getByText(/Chronological Case Activity Stream/i)).toBeDefined();
+      expect(screen.getByText(/Cases by last update/i)).toBeDefined();
     });
   });
 });

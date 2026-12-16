@@ -22,7 +22,7 @@ export const RiskChip: React.FC<RiskChipProps> = ({ level, className = '' }) => 
     <motion.span 
       initial={{ scale: 0.9, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      className={`inline-flex items-center px-2 py-1 rounded text-xs font-bold uppercase tracking-widest border ${styles.bg} ${styles.text} ${styles.border} ${className}`}
+      className={`inline-flex items-center px-2 py-1 rounded text-xs font-bold border ${styles.bg} ${styles.text} ${styles.border} ${className}`}
     >
       Risk: {level}
     </motion.span>

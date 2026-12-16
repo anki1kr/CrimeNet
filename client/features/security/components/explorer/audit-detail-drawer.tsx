@@ -147,7 +147,7 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
               {/* Purpose / Justification Callout */}
               {entry.purpose && (
                 <div className="p-3.5 rounded-lg border border-primary/20 bg-primary/5 flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-primary flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5" />
                     Operational Purpose / Justification
                   </span>
@@ -160,7 +160,7 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
               {/* Actor Identity Card */}
               <div className="rounded-lg border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5" />
                     Actor Identity
                   </h4>
@@ -193,7 +193,7 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
               {/* Target Resource & Case */}
               <div className="rounded-lg border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                     <FolderGit2 className="w-3.5 h-3.5" />
                     Resource & Case Scope
                   </h4>
@@ -227,7 +227,7 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
               {/* Technical Request Diagnostics */}
               <div className="rounded-lg border border-border bg-card p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5" />
                     Request Diagnostics & Session
                   </h4>
@@ -277,7 +277,7 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
               {/* Extended Metadata */}
               {entry.metadata && Object.keys(entry.metadata).length > 0 && (
                 <div className="rounded-lg border border-border bg-card p-4 space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
                     Additional Metadata
                   </h4>

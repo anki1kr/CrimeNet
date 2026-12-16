@@ -43,7 +43,7 @@ interface ColumnConfig {
 const COLUMNS: ColumnConfig[] = [
   {
     id: "OPEN",
-    label: "Open FIRs",
+    label: "Open",
     subtitle: "New intake & triage",
     accentColor: "bg-blue-500",
     borderClass: "border-blue-500/30",
@@ -51,7 +51,7 @@ const COLUMNS: ColumnConfig[] = [
   },
   {
     id: "UNDER_INVESTIGATION",
-    label: "Under Investigation",
+    label: "Under investigation",
     subtitle: "Active evidence & link analysis",
     accentColor: "bg-amber-500",
     borderClass: "border-amber-500/30",

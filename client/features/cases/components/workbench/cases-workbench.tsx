@@ -201,7 +201,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-1 border-b border-border/80">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Cases Workbench</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Cases</h1>
             {!loadFailed && !isLoading && (
               <Badge variant="outline" className="font-mono text-xs">
                 Showing {filteredCases.length} of {total}
@@ -250,7 +250,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
 
           <Button size="sm" onClick={() => router.push("/cases/new")} className="flex items-center gap-1.5 px-3 h-8 text-xs">
             <Plus className="w-3.5 h-3.5" />
-            <span>New Case</span>
+            <span>New case</span>
           </Button>
         </div>
       </div>
@@ -274,7 +274,7 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
       {isLoading ? (
         <div className="flex flex-col items-center justify-center p-16 text-muted-foreground gap-3">
           <RefreshCw className="w-6 h-6 animate-spin text-primary" />
-          <span className="text-xs font-mono">Loading cases repository...</span>
+          <span className="text-xs font-mono">Loading cases…</span>
         </div>
       ) : loadFailed ? (
         <ErrorState title="Cases could not be loaded" message={loadError?.message} onRetry={() => void refetch()} />
@@ -307,8 +307,8 @@ export const CasesWorkbench: React.FC<CasesWorkbenchProps> = ({
             <div className="p-4 rounded-xl border border-border bg-card/40">
               <div className="max-w-3xl mx-auto py-4">
                 <div className="mb-6 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-foreground">Chronological Case Activity Stream</h3>
-                  <span className="text-xs font-mono text-muted-foreground">{byLastUpdate.length} cases, by last update</span>
+                  <h3 className="text-sm font-semibold text-foreground">Cases by last update</h3>
+                  <span className="text-xs font-mono text-muted-foreground">{byLastUpdate.length} cases</span>
                 </div>
                 <ol className="space-y-3">
                   {byLastUpdate.map((c) => (

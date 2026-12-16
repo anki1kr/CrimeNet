@@ -78,7 +78,7 @@ export function CaseJournal({ caseId, journal, canWrite }: CaseJournalProps) {
     >
       {canWrite && showAddForm && (
         <form onSubmit={handleCreateEntry} className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
-          <label className="flex items-center gap-2 text-xs font-semibold uppercase text-foreground">
+          <label className="flex items-center gap-2 text-xs font-semibold text-foreground">
             Entry type
             <select
               value={newKind}

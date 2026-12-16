@@ -17,9 +17,9 @@ export function DataTable<TData extends Record<string, any>>({ data, columns, cl
   const table = useTable({ features, data, columns: columns as ColumnDef<typeof features, TData>[] });
 
   return (
-    <div className={`border border-foreground/20 rounded-lg bg-background overflow-auto max-h-[70vh] ${className}`}>
+    <div className={`border border-foreground/20 rounded-lg bg-background overflow-x-auto ${className}`}>
       <table className="w-full text-left text-sm">
-        <thead className="sticky top-0 z-10 bg-muted">
+        <thead className="bg-muted">
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id} className="border-b border-foreground/20">
               {headerGroup.headers.map((header) => (

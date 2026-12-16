@@ -139,7 +139,7 @@ function Legend({ items }: { items: LegendItem[] }) {
   if (items.length === 0) return null;
   return (
     <div className="mt-2 border-t border-border pt-2 px-2">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5 font-semibold">
+      <p className="text-[10px] text-muted-foreground mb-1.5 font-semibold">
         Legend
       </p>
       <ul className="space-y-1">
@@ -181,7 +181,7 @@ export function LayerManager({
       {/* Header */}
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Layers className="size-3.5 text-muted-foreground" />
-        <span className="text-xs font-semibold tracking-wide uppercase text-foreground">
+        <span className="text-xs font-semibold text-foreground">
           Map Layers
         </span>
       </div>

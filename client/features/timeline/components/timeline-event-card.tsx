@@ -127,7 +127,7 @@ export function TimelineEventCard({
             {event.severity && (
               <Badge
                 variant={event.severity === 'critical' || event.severity === 'high' ? 'destructive' : 'secondary'}
-                className="text-[10px] uppercase font-mono tracking-wider px-1.5 py-0"
+                className="text-[10px] font-mono px-1.5 py-0"
               >
                 {event.severity}
               </Badge>
@@ -219,7 +219,7 @@ export function TimelineEventCard({
         {/* Entities Section */}
         {event.entities && event.entities.length > 0 && (
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <span className="text-xs font-semibold text-muted-foreground">
               Involved Entities ({event.entities.length})
             </span>
             <div className="flex flex-wrap gap-1.5 pt-0.5">

@@ -144,7 +144,7 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     },
     {
       accessorKey: "firNumber",
-      header: "Case / FIR #",
+      header: "Case",
       cell: ({ row }: any) => {
         const c = row.original;
         return (
@@ -184,7 +184,7 @@ export const CasesTable: React.FC<CasesTableProps> = ({
     },
     {
       accessorKey: "updatedAt",
-      header: "Last Activity",
+      header: "Last activity",
       cell: ({ row }: any) => <span className="text-xs text-muted-foreground whitespace-nowrap">{formatRelative(row.original.updatedAt || row.original.createdAt)}</span>,
     },
     {
@@ -232,16 +232,9 @@ export const CasesTable: React.FC<CasesTableProps> = ({
 
       <DataTable data={data} columns={columns} onRowClick={handleRowClick} className="w-full shadow-xs" />
 
-      <div className="flex items-center justify-between text-[11px] text-muted-foreground px-2 py-1 border-t border-border/40 font-mono">
-        <div className="flex items-center gap-2.5">
-          <span>[↑/↓ or j/k] Navigate</span>
-          <span>[x / Space] Select</span>
-          <span>[Enter] Open</span>
-          <span>[Ctrl+A] Select All</span>
-          <span>[Esc] Clear</span>
-        </div>
-        <span>Total: {data.length} records</span>
-      </div>
+      <p className="px-2 py-1 text-xs text-muted-foreground">
+        Keyboard: arrow keys move, Space selects, Enter opens, Esc clears the selection.
+      </p>
     </div>
   );
 };

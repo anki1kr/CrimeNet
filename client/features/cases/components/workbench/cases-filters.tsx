@@ -47,10 +47,10 @@ const SAVED_VIEWS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   description: string;
 }> = [
-  { id: "all", label: "All Cases", icon: Bookmark, description: "All visible cases in jurisdiction" },
-  { id: "my_cases", label: "My Cases", icon: UserCheck, description: "Cases directly assigned to you" },
-  { id: "my_station", label: "My Station", icon: Building2, description: "Cases under your home police station" },
-  { id: "needs_review", label: "Needs Review", icon: AlertTriangle, description: "Under legal hold, or still open" },
+  { id: "all", label: "All cases", icon: Bookmark, description: "All visible cases in jurisdiction" },
+  { id: "my_cases", label: "My cases", icon: UserCheck, description: "Cases directly assigned to you" },
+  { id: "my_station", label: "My station", icon: Building2, description: "Cases under your home police station" },
+  { id: "needs_review", label: "Open or on hold", icon: AlertTriangle, description: "Still open, or under legal hold" },
   { id: "stale", label: "Stale (> 30d)", icon: Clock, description: "Inactive cases with no updates for over 30 days" },
   { id: "restricted", label: "Restricted", icon: ShieldAlert, description: "Restricted sensitivity classification" },
 ];
@@ -225,9 +225,9 @@ export const CasesFilters: React.FC<CasesFiltersProps> = ({
             onChange={(e) => handleStatusChange(e.target.value)}
             className="h-8.5 px-2.5 rounded-md border border-border bg-background text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="ALL">All Statuses</option>
+            <option value="ALL">All statuses</option>
             <option value="OPEN">Open</option>
-            <option value="UNDER_INVESTIGATION">Under Investigation</option>
+            <option value="UNDER_INVESTIGATION">Under investigation</option>
             <option value="CLOSED">Closed</option>
             <option value="ARCHIVED">Archived</option>
           </select>
@@ -244,7 +244,7 @@ export const CasesFilters: React.FC<CasesFiltersProps> = ({
             onChange={(e) => handleClassificationChange(e.target.value)}
             className="h-8.5 px-2.5 rounded-md border border-border bg-background text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
-            <option value="ALL">All Classifications</option>
+            <option value="ALL">All classifications</option>
             <option value="ROUTINE">Routine</option>
             <option value="SENSITIVE">Sensitive</option>
             <option value="RESTRICTED">Restricted</option>
@@ -277,7 +277,7 @@ export const CasesFilters: React.FC<CasesFiltersProps> = ({
               variant="secondary"
               className="flex items-center gap-1 py-0.5 px-2 font-normal text-xs bg-background border border-border"
             >
-              <span className="text-muted-foreground font-semibold text-[10px] uppercase">
+              <span className="text-muted-foreground font-semibold text-[10px]">
                 {chip.label}:
               </span>
               <span className="font-medium text-foreground">{chip.value}</span>

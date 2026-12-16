@@ -122,7 +122,7 @@ function DateInput({
 
   return (
     <label htmlFor={id} className="flex flex-col gap-0.5">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+      <span className="text-[10px] text-muted-foreground font-semibold">
         {label}
       </span>
       <input
@@ -195,7 +195,7 @@ export function TimeControls({
 
         {/* Offense type */}
         <div className="flex flex-col gap-0.5">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+          <span className="text-[10px] text-muted-foreground font-semibold">
             Offense
           </span>
           <Select value={offenseType} onValueChange={(v: string | null) => onOffenseTypeChange(v ?? 'ALL')}>
@@ -214,7 +214,7 @@ export function TimeControls({
 
         {/* Jurisdiction filter */}
         <div className="flex flex-col gap-0.5">
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
+          <span className="text-[10px] text-muted-foreground font-semibold">
             Station ID
           </span>
           <Input

@@ -120,7 +120,7 @@ export function AuditFilterBar({
       {/* Primary Filter Chips Bar */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
         {/* Outcome Chips */}
-        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+        <span className="text-[11px] font-semibold text-muted-foreground mr-1">
           Outcome:
         </span>
         {outcomesList.map((outcome) => {
@@ -148,7 +148,7 @@ export function AuditFilterBar({
         <div className="h-4 w-px bg-border mx-1.5 hidden sm:block" />
 
         {/* Actor Chips */}
-        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+        <span className="text-[11px] font-semibold text-muted-foreground mr-1">
           Actor:
         </span>
         {actorsList.map((actor) => {
@@ -172,7 +172,7 @@ export function AuditFilterBar({
         <div className="h-4 w-px bg-border mx-1.5 hidden sm:block" />
 
         {/* Time Range Chips */}
-        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+        <span className="text-[11px] font-semibold text-muted-foreground mr-1">
           Time:
         </span>
         {timeRanges.map((range) => {
@@ -199,7 +199,7 @@ export function AuditFilterBar({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-border/60">
           {/* Action Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <Activity className="w-3 h-3" />
               Action Type
             </label>
@@ -219,7 +219,7 @@ export function AuditFilterBar({
 
           {/* Case Filter */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <FolderGit2 className="w-3 h-3" />
               Case ID
             </label>
@@ -234,7 +234,7 @@ export function AuditFilterBar({
 
           {/* Resource Filter */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <Shield className="w-3 h-3" />
               Resource Type
             </label>
@@ -248,7 +248,7 @@ export function AuditFilterBar({
 
           {/* IP Filter */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <Network className="w-3 h-3" />
               Client IP
             </label>

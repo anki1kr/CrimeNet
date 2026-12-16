@@ -32,7 +32,7 @@ function Group<T extends { key: string }>({
 }) {
   return (
     <div role="group" aria-label={title} className="space-y-2">
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h4 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         {icon}
         {title}
         {list && <span className="font-mono">({list.total})</span>}

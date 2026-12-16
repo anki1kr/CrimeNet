@@ -15,7 +15,7 @@ export function CaseHealth({ evidence, pendingReviews }: CaseHealthProps) {
   return (
     <Panel title="Evidence and reviews" icon={<Activity className="w-4 h-4 text-primary" />}>
       <div className="space-y-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Evidence files</h4>
+        <h4 className="text-xs font-semibold text-muted-foreground">Evidence files</h4>
         {evidence === null ? (
           <Note>Your role cannot see evidence.</Note>
         ) : evidence.total === 0 ? (
@@ -37,7 +37,7 @@ export function CaseHealth({ evidence, pendingReviews }: CaseHealthProps) {
       </div>
 
       <div className="space-y-1 border-t border-border/40 pt-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Identity match reviews</h4>
+        <h4 className="text-xs font-semibold text-muted-foreground">Identity match reviews</h4>
         {pendingReviews === null ? (
           <Note>Your role cannot see reviews.</Note>
         ) : (

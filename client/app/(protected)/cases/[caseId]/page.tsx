@@ -6,17 +6,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ExportDialog } from '@/components/cases/export-dialog';
-import { Map, Share2, BotMessageSquare } from 'lucide-react';
+import { Map, Share2, BotMessageSquare, Check, Copy } from 'lucide-react';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AgentChatPanel } from '@/features/agent-chat/components/agent-chat-panel';
 import { useCan } from '@/lib/hooks/use-can';
 import { apiClient } from '@/lib/api/client';
 import { AppError } from '@/lib/api/error';
+import { firLabel, humanise } from '@/features/cases/lib/format';
 import { ErrorState } from '@/features/cases/components/states';
 import { CaseWorkspaceTabs } from '@/features/cases/components/case-workspace-tabs';
 
 export default function CaseDetailPage({ params }: { params: Promise<{ caseId: string }> }) {
   const { caseId } = use(params);
+  const [copied, setCopied] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['cases', 'detail', caseId],
@@ -44,19 +46,33 @@ export default function CaseDetailPage({ params }: { params: Promise<{ caseId: s
   }
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-8 w-full max-w-[1600px] mx-auto h-[calc(100vh-theme(spacing.16))]">
+    <div className="flex flex-col gap-6 p-4 md:p-8 w-full max-w-[1600px] mx-auto">
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 shrink-0">
         <div>
-          <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-3xl font-bold tracking-tight">{c.firNumber || c.id}</h1>
-            <Badge variant="outline">{c.status}</Badge>
-            {c.classification && <Badge variant="secondary">{c.classification}</Badge>}
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-bold tracking-tight">{c.firNumber ? firLabel(c.firNumber, c.firYear) : c.id}</h1>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={copied ? 'FIR number copied' : 'Copy FIR number'}
+              title={copied ? 'Copied' : 'Copy FIR number'}
+              onClick={() => {
+                void navigator.clipboard.writeText(firLabel(c.firNumber || c.id, c.firYear)).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                });
+              }}
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            </Button>
+            <Badge variant="outline">{humanise(c.status)}</Badge>
+            {c.classification && <Badge variant="secondary">{humanise(c.classification)}</Badge>}
+            {c.legalHold && <Badge variant="destructive">Legal hold</Badge>}
           </div>
-          <p className="text-muted-foreground line-clamp-2 max-w-3xl">{c.narrative}</p>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Sheet>
             <SheetTrigger render={<Button className="gap-2" />}>
               <BotMessageSquare className="w-4 h-4" /> Ask about this case
@@ -78,10 +94,7 @@ export default function CaseDetailPage({ params }: { params: Promise<{ caseId: s
         </div>
       </div>
 
-      {/* WORKSPACE TABS */}
-      <div className="flex-1 min-h-0">
-        <CaseWorkspaceTabs caseId={caseId} />
-      </div>
+      <CaseWorkspaceTabs caseId={caseId} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ export const MaskedField: React.FC<MaskedFieldProps> = ({
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      {label && <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">{label}</span>}
+      {label && <span className="text-xs font-semibold text-foreground/70">{label}</span>}
       <div className="relative flex items-center justify-between p-3 rounded bg-background border border-foreground/20 overflow-hidden">
         <AnimatePresence mode="wait">
           {isMasked ? (

@@ -88,7 +88,7 @@ export const CasesEmptyState: React.FC<CasesEmptyStateProps> = ({
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold">
               1
             </span>
-            <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
               Primary Anchor
             </span>
           </div>
@@ -107,7 +107,7 @@ export const CasesEmptyState: React.FC<CasesEmptyStateProps> = ({
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold">
               2
             </span>
-            <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-secondary text-secondary-foreground font-semibold">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-secondary text-secondary-foreground font-semibold">
               Telephony & Logs
             </span>
           </div>
@@ -126,7 +126,7 @@ export const CasesEmptyState: React.FC<CasesEmptyStateProps> = ({
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-secondary text-secondary-foreground text-xs font-bold">
               3
             </span>
-            <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded bg-verified/10 text-verified font-semibold">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-verified/10 text-verified font-semibold">
               Graph Intel
             </span>
           </div>

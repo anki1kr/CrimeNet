@@ -135,11 +135,11 @@ export function TimelineSwimlanes({
       <div className="flex border-b bg-muted/40 sticky top-0 z-20 select-none">
         {/* Left header column */}
         <div className="w-48 sm:w-56 shrink-0 p-2.5 border-r font-semibold text-xs text-muted-foreground flex items-center justify-between">
-          <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+          <span className="flex items-center gap-1.5 text-[11px]">
             <Layers className="w-3.5 h-3.5" />
             Event Swimlanes
           </span>
-          <Badge variant="outline" className="text-[10px] font-mono uppercase">
+          <Badge variant="outline" className="text-[10px] font-mono">
             {zoom} zoom
           </Badge>
         </div>

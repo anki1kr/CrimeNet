@@ -23,7 +23,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({ status, label, className
   return (
     <motion.div 
       whileHover={{ scale: 1.05 }}
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider border border-current/20 ${bg} ${text} ${className}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border border-current/20 ${bg} ${text} ${className}`}
     >
       {icon}
       {label}

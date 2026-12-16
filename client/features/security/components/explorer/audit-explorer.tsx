@@ -315,7 +315,7 @@ export function AuditExplorer() {
                   <th
                     key={col.id}
                     style={{ width: col.width }}
-                    className="px-4 py-3 font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap"
+                    className="px-4 py-3 font-semibold text-muted-foreground whitespace-nowrap"
                   >
                     {col.header}
                   </th>

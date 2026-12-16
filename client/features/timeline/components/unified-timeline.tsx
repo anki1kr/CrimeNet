@@ -250,7 +250,7 @@ export function UnifiedTimeline({
       <div className="bg-card p-2.5 rounded-lg border shadow-sm space-y-1.5">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <span className="font-semibold uppercase tracking-wider text-[11px] text-foreground">
+            <span className="font-semibold text-[11px] text-foreground">
               Time Filter Brush
             </span>
             <span className="font-mono text-[11px]">

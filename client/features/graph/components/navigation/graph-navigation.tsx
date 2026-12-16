@@ -401,7 +401,7 @@ export function GraphNavigation({
 
           {isLayoutMenuOpen && (
             <div className="absolute right-0 mt-1.5 w-64 p-1 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-              <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-400 border-b border-slate-800">
                 Network Layouts
               </div>
               <div className="mt-1 space-y-0.5">
