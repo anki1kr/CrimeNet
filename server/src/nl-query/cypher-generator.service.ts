@@ -10,6 +10,7 @@
  */
 
 import { logger } from '../utils/logger.js';
+import { extractEntitiesAndRelations } from '../nlp/ner-client.service.js';
 import neo4jDriver, { runReadOnlyCypher } from '../graph/neo4j.client.js';
 import { searchCaseNarrative } from '../vector-search/narrative-vector.service.js';
 import { env } from '../env.js';
@@ -39,28 +40,22 @@ export interface ResolvedMention {
   personId: string;
 }
 
-/**
- * Calls the NER service to extract entity mentions from text.
- * Returns an array of { text, label } objects.
- * Degrades gracefully if the service is unavailable.
- */
-async function extractEntitiesViaNer(
-  text: string,
-): Promise<{ text: string; label: string }[]> {
+const PERSON_LABELS = new Set(['person', 'accused', 'complainant', 'victim', 'witness']);
+
+/** The names of people among what the extraction service found. */
+export function personNames(entities: { text: string; label: string }[]): string[] {
+  return entities
+    .filter((e) => PERSON_LABELS.has(e.label.toLowerCase()))
+    .map((e) => e.text.trim())
+    .filter((t) => t.length > 1);
+}
+
+/** Empty when the service is unavailable: the capitalised-word fallback below still applies. */
+async function namesViaNer(text: string): Promise<string[]> {
   if (env.NODE_ENV === 'test') return [];
   try {
-    const res = await fetch(`${env.NER_SERVICE_URL}/ner`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Internal-Service-Key': env.INTERNAL_SERVICE_KEY,
-      },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as any;
-    return Array.isArray(data.entities) ? data.entities : [];
+    const [reply] = await extractEntitiesAndRelations([text], 1, 3000);
+    return personNames(reply?.entities ?? []);
   } catch {
     return [];
   }
@@ -81,11 +76,7 @@ export async function resolveMentionsInCase(
   caseId: string,
 ): Promise<{ resolved: ResolvedMention[]; clarificationNeeded?: string }> {
   // Step 1: NER extraction
-  const nerEntities = await extractEntitiesViaNer(question);
-  const nerPersonNames = nerEntities
-    .filter(e => ['PERSON', 'PER'].includes(e.label))
-    .map(e => e.text.trim())
-    .filter(t => t.length > 1);
+  const nerPersonNames = await namesViaNer(question);
 
   // Step 2: Capitalized-phrase regex fallback (only for Latin script)
   const regexMatches = (question.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [])
