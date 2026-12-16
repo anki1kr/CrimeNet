@@ -20,6 +20,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "../lib/auth-client";
 import { authRoutes } from "../lib/auth-routes";
+import { DevLoginPanel } from "./dev-login-panel";
 
 function GoogleIcon({ className }: { className?: string }) {
     return (
@@ -134,6 +135,8 @@ One subtlety worth noting: only the pathname is preserved, not the full URL — 
                     </form>
                 </CardContent>
             </Card>
+            {/* Full navigation so the server sees the new session cookie. */}
+            <DevLoginPanel onSignedIn={() => window.location.assign(callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : authRoutes.dashboard)} />
         </div>
     );
 }

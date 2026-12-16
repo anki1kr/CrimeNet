@@ -4,17 +4,13 @@ export const authRoutes = {
     home: "/",
 } as const;
 
-export const protectedRoutes = [
-    authRoutes.dashboard,
-    "/workspace",
-] as const;
+/** Everything else needs a session: a new page is protected without anyone listing it. */
+export const publicRoutes = [authRoutes.home, authRoutes.login] as const;
 
 export const unauthenticatedRoutes = [authRoutes.login] as const;
 
 export function isProtectedRoute(pathname: string) {
-    return protectedRoutes.some(
-        (route) => pathname === route || pathname.startsWith(`${route}/`),
-    );
+    return !publicRoutes.some((route) => pathname === route);
 }
 
 export function isUnauthenticatedRoute(pathname: string) {

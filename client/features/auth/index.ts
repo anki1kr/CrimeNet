@@ -6,7 +6,7 @@ export { useSession } from "./hooks/use-session";
 
 export {
     authRoutes,
-    protectedRoutes,
+    publicRoutes,
     unauthenticatedRoutes,
     isProtectedRoute,
     isUnauthenticatedRoute,

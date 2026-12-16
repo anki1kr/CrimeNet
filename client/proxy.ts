@@ -72,11 +72,11 @@ export const config = {
   /**
    * Run on all routes EXCEPT:
    *   - Next.js internals (_next/static, _next/image)
-   *   - Favicon and other public static files
+   *   - Favicon and other files from public/ (matched by extension)
    *   - API routes (auth/evidence/etc — the server handles their own auth)
    *
    * Using a negative lookahead to exclude static/api paths is the idiomatic
    * Next.js proxy pattern and keeps the matcher fast.
    */
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/).*)'],
+  matcher: ['/((?!_next/static|_next/image|api/|fonts/|.*\\.(?:ico|svg|png|jpg|jpeg|webp|gif|woff2?|mjs|js|css|json|txt|map|pbf)$).*)'],
 };
