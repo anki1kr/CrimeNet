@@ -21,6 +21,16 @@ describe('AppShell', () => {
     }
   });
 
+  it('has a page for every place the API client sends a refused person', () => {
+    const source = readFileSync(resolve(process.cwd(), 'lib/api/client.ts'), 'utf8');
+    const targets = [...source.matchAll(/location\.href = '\/([a-z-]+)'/g)].map((match) => match[1]);
+    expect(targets).toContain('forbidden');
+    for (const target of targets) {
+      const found = [`app/${target}/page.tsx`, `app/(auth)/${target}/page.tsx`].some((file) => existsSync(resolve(process.cwd(), file)));
+      expect(found, `/${target}`).toBe(true);
+    }
+  });
+
   it('has no link to a /graph page, which does not exist', () => {
     for (const file of ['app/not-found.tsx', 'app/(protected)/cases/[caseId]/page.tsx']) {
       const source = readFileSync(resolve(process.cwd(), file), 'utf8');

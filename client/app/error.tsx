@@ -1,29 +1,22 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { StatusPage } from '@/components/status/status-page';
 import { Button } from '@/components/ui/button';
-import { AlertCircle } from 'lucide-react';
 
-export default function Error({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  const t = useTranslations('Common');
+export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+    useEffect(() => {
+        // Name and digest only: a message can carry case data.
+        console.error('Application error:', error.name, error.digest);
+    }, [error]);
 
-  useEffect(() => {
-    // Log without PII. Just error name and digest.
-    console.error('Application Error:', error.name, error.digest);
-  }, [error]);
-
-  return (
-    <div className="flex h-[50vh] flex-col items-center justify-center gap-4 text-center">
-      <AlertCircle className="h-10 w-10 text-destructive" />
-      <h2 className="text-lg font-semibold">{t('errorBoundary')}</h2>
-      <Button onClick={() => reset()}>{t('verify')}</Button>
-    </div>
-  );
+    return (
+        <StatusPage
+            title="This screen stopped working"
+            body="Your records are unaffected. Try again, and if it keeps happening tell your administrator."
+            reference={error.digest}
+        >
+            <Button variant="outline" size="lg" onClick={() => reset()}>Try again</Button>
+        </StatusPage>
+    );
 }
