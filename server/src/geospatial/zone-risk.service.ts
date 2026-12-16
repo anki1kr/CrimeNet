@@ -39,10 +39,19 @@ const SEVERITY_WEIGHTS: Record<string, number> = {
   DEFAULT: 1.0,
 };
 
+/**
+ * The weighted score at which a cell counts as full red: about five fresh thefts. A fixed
+ * mark, so that one theft in a quiet area is not the darkest colour on the map.
+ */
+const FULL_SCORE = 10;
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function severityOf(offenseType: string): number {
-  return SEVERITY_WEIGHTS[offenseType.toUpperCase()] ?? SEVERITY_WEIGHTS['DEFAULT']!;
+/** The offence type is typed by hand, so "Armed robbery" has to count as a robbery. */
+export function severityOf(offenseType: string): number {
+  const words = offenseType.toUpperCase().split(/[^A-Z]+/);
+  const weights = words.map((word) => SEVERITY_WEIGHTS[word]).filter((w): w is number => w !== undefined);
+  return weights.length > 0 ? Math.max(...weights) : SEVERITY_WEIGHTS['DEFAULT']!;
 }
 
 function timeDecay(ageInDays: number): number {
@@ -50,10 +59,10 @@ function timeDecay(ageInDays: number): number {
   return Math.pow(0.5, ageInDays / HALF_LIFE_DAYS);
 }
 
-function toBand(normalized: number): RiskBand {
-  if (normalized >= 0.66) return 'RED';
-  if (normalized >= 0.33) return 'AMBER';
-  return 'GREEN';
+export function toRisk(rawScore: number): { riskScore: number; band: RiskBand } {
+  const riskScore = Math.min(rawScore / FULL_SCORE, 1);
+  const band: RiskBand = riskScore >= 0.66 ? 'RED' : riskScore >= 0.33 ? 'AMBER' : 'GREEN';
+  return { riskScore, band };
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -129,15 +138,5 @@ export async function computeZoneRiskScores(
     }
   }
 
-  if (raw.length === 0) return [];
-
-  const maxRaw = Math.max(...raw.map((r) => r.rawScore));
-  return raw.map((r) => {
-    const riskScore = maxRaw > 0 ? r.rawScore / maxRaw : 0;
-    return {
-      ...r,
-      riskScore,
-      band: toBand(riskScore),
-    };
-  });
+  return raw.map((r) => ({ ...r, ...toRisk(r.rawScore) }));
 }

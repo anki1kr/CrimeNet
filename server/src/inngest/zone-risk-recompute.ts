@@ -2,7 +2,7 @@
  * Inngest cron function: zone-risk-recompute
  *
  * Scheduled every 6 hours (at minute 0). Re-runs the full zone risk computation
- * pipeline and upserts results into CrimeZoneScore.
+ * pipeline and replaces CrimeZoneScore with the results.
  *
  * Steps follow the §7 Inngest pattern: each step calls exactly one service function.
  *
@@ -12,7 +12,7 @@
 import { inngest } from './client.js';
 import { indexMissingLocations } from '../geospatial/h3-indexing.service.js';
 import { computeZoneRiskScores } from '../geospatial/zone-risk.service.js';
-import { upsertZoneScores } from '../geospatial/zone-cache.repository.js';
+import { replaceZoneScores } from '../geospatial/zone-cache.repository.js';
 
 export const zoneRiskRecompute = inngest.createFunction(
   {
@@ -33,8 +33,8 @@ export const zoneRiskRecompute = inngest.createFunction(
     );
 
     // Step 3: Persist aggregate scores
-    await step.run('upsert-aggregate-scores', () =>
-      upsertZoneScores(aggregateScores),
+    await step.run('replace-scores', () =>
+      replaceZoneScores(aggregateScores),
     );
 
     return {

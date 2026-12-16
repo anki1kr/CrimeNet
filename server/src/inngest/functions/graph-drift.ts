@@ -19,38 +19,26 @@ export const graphDriftMonitor = inngest.createFunction(
 
         for (const { id: caseId } of cases) {
             await step.run(`check-drift-${caseId}`, async () => {
+                // A person with two roles in a case is one node in the graph.
                 const pgCounts = {
-                    person: await prisma.personCase.count({ where: { caseId } }),
-                    phone: await prisma.callRecord.findMany({ where: { caseId }, select: { callerPhoneId: true, calleePhoneId: true } }).then(calls => {
-                        const set = new Set();
-                        calls.forEach(c => { set.add(c.callerPhoneId); set.add(c.calleePhoneId); });
-                        return set.size;
-                    }),
+                    person: (await prisma.personCase.findMany({ where: { caseId }, distinct: ['personId'], select: { personId: true } })).length,
                     call: await prisma.callRecord.count({ where: { caseId } })
                 };
 
                 const session = neo4jDriver.session({ defaultAccessMode: neo4j.session.READ });
                 let neo4jCounts;
                 try {
+                    // Each count in its own subquery, so a case without calls still returns a row.
                     const res = await session.run(`
-                        MATCH (c:Case {id: $caseId})<-[:INVOLVED_IN]-(p:Person)
-                        WITH count(p) as personCount
-                        MATCH ()-[r:CALLED {caseId: $caseId}]->()
-                        WITH personCount, count(r) as callCount
-                        MATCH (ph:Phone)-[:CALLED {caseId: $caseId}]-()
-                        RETURN personCount, callCount, count(DISTINCT ph) as phoneCount
+                        CALL { MATCH (p:Person)-[:INVOLVED_IN]->(:Case {id: $caseId}) RETURN count(DISTINCT p) AS personCount }
+                        CALL { MATCH ()-[r:CALLED {caseId: $caseId}]->() RETURN count(r) AS callCount }
+                        RETURN personCount, callCount
                     `, { caseId });
-                    
-                    if (res.records.length > 0) {
-                        const r = res.records[0];
-                        neo4jCounts = {
-                            person: r?.get('personCount').toNumber(),
-                            phone: r?.get('phoneCount').toNumber(),
-                            call: r?.get('callCount').toNumber()
-                        };
-                    } else {
-                        neo4jCounts = { person: 0, phone: 0, call: 0 };
-                    }
+                    const counts = res.records[0];
+                    neo4jCounts = {
+                        person: counts?.get('personCount').toNumber() ?? 0,
+                        call: counts?.get('callCount').toNumber() ?? 0
+                    };
                 } finally {
                     await session.close();
                 }

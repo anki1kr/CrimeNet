@@ -2,7 +2,7 @@
  * Zone-cache repository — persists computed ZoneRiskScore rows to Postgres.
  *
  * Design choices:
- * - UPSERT on (h3Index, offenseType) unique constraint — safe to call multiple
+ * - Rows are upserted on (h3Index, offenseType) unique constraint — safe to call multiple
  *   times (idempotent). Prisma's upsert uses "ON CONFLICT DO UPDATE" under the
  *   hood when the index pair is provided in `where`.
  * - Bulk-upsert in a $transaction for atomicity: either the whole batch lands
@@ -12,16 +12,14 @@ import prisma from '../lib/db.js';
 import type { ZoneRiskScore } from './zone-risk.service.js';
 
 /**
- * Persist a batch of zone risk scores to CrimeZoneScore.
- * Uses upsert so repeated recomputes overwrite stale rows without duplication.
+ * Make CrimeZoneScore hold exactly this full recomputation: cells are written, and cells
+ * that no longer have a score are removed. Pass the whole result, never a filtered one.
  */
-export async function upsertZoneScores(scores: ZoneRiskScore[]): Promise<void> {
-  if (scores.length === 0) return;
-
+export async function replaceZoneScores(scores: ZoneRiskScore[]): Promise<void> {
   const now = new Date();
 
-  await prisma.$transaction(
-    scores.map((s) => {
+  await prisma.$transaction([
+    ...scores.map((s) => {
       const offenseKey = s.offenseType ?? 'ALL';
       return prisma.crimeZoneScore.upsert({
         where: {
@@ -45,7 +43,8 @@ export async function upsertZoneScores(scores: ZoneRiskScore[]): Promise<void> {
         },
       });
     }),
-  );
+    prisma.crimeZoneScore.deleteMany({ where: { computedAt: { lt: now } } }),
+  ]);
 }
 
 /**

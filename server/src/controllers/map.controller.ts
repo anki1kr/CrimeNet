@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
 import { getZoneScores } from '../geospatial/zone-cache.repository.js';
 import { computeZoneRiskScores } from '../geospatial/zone-risk.service.js';
-import { upsertZoneScores } from '../geospatial/zone-cache.repository.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import { sessionUser } from '../auth/session-user.js';
 import { listIncidents } from '../map/incidents.service.js';
@@ -58,11 +57,9 @@ export async function getMapZones(req: Request, res: Response): Promise<void> {
   // (the scheduled cache may be stale for short windows).
   if (windowDays) {
     const live = await computeZoneRiskScores(jurisdiction, offenseType, windowDays);
-    // Persist to cache opportunistically (fire-and-forget)
-    void upsertZoneScores(live).catch((err) =>
-      logger.error(err, '[map] background cache upsert failed'),
-    );
-    AppResponse.ok(res, 'Zone scores (live).', live);
+    // Not cached: these are for one window and one station. One row for each cell.
+    const cells = live.filter((row) => row.offenseType === null && (!band || row.band === band));
+    AppResponse.ok(res, 'Zone scores (live).', cells);
     return;
   }
 
