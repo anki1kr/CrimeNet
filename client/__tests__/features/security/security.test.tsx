@@ -30,10 +30,6 @@ vi.mock('@/features/security/components/explorer/audit-explorer', () => ({
   AuditExplorer: () => <div data-testid="audit-explorer">Audit Explorer</div>
 }));
 
-vi.mock('@/features/security/components/activities/activity-views', () => ({
-  ActivityViews: () => <div data-testid="activity-views">Activity Views</div>
-}));
-
 vi.mock('@/features/security/components/alerts/insider-inbox', () => ({
   InsiderInbox: () => <div data-testid="insider-inbox">Insider Inbox</div>
 }));

@@ -5,7 +5,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChainIntegrityCard } from '@/features/security/components/overview/chain-integrity-card';
 import { SecurityStats } from '@/features/security/components/overview/security-stats';
 import { AuditExplorer } from '@/features/security/components/explorer/audit-explorer';
-import { ActivityViews } from '@/features/security/components/activities/activity-views';
 import { InsiderInbox } from '@/features/security/components/alerts/insider-inbox';
 import { ApprovalsInbox } from '@/features/security/components/approvals/approvals-inbox';
 import { RandomReviewQueue } from '@/features/security/components/review/random-review-queue';
@@ -31,7 +30,6 @@ export default function SecurityAndAuditCenter() {
         <TabsList className="w-full justify-start overflow-x-auto border-b rounded-none bg-transparent p-0 pb-px">
           <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Overview</TabsTrigger>
           <TabsTrigger value="explorer" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Audit Explorer</TabsTrigger>
-          <TabsTrigger value="activity" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Activity Views</TabsTrigger>
           <TabsTrigger value="alerts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Insider Alerts (X3)</TabsTrigger>
           <TabsTrigger value="approvals" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Approvals Inbox</TabsTrigger>
           <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Review Queue</TabsTrigger>
@@ -51,10 +49,6 @@ export default function SecurityAndAuditCenter() {
 
         <TabsContent value="explorer" className="mt-6">
           <AuditExplorer />
-        </TabsContent>
-
-        <TabsContent value="activity" className="mt-6">
-          <ActivityViews />
         </TabsContent>
 
         <TabsContent value="alerts" className="mt-6">
