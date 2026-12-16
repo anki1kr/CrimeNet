@@ -1,0 +1,105 @@
+# Progress
+
+Resume from the first unchecked item. Gate = typecheck, lint, tests, build for server, client and
+ledger-service plus a Python compile check (to be replaced by `scripts/verify.sh`, task P2.6).
+
+## Spec read log (RESEARCH.md, 6413 lines, unchanged since 1a7ea66)
+
+| Lines | Read on | Notes |
+|---|---|---|
+| 1-824 | 2026-12-15 | build spec v5, sections 1-8 |
+| 825-2082 | 2026-12-15 | build spec v5, modules |
+| 2083-3237 | 2026-12-15 | first analysis, audit and commit plan |
+| 3238-4059 | 2026-12-15 | synthetic data, agent design, env vars |
+| 4060-5222 | 2026-12-15 | second audit, RAG and image quality |
+| 5223-6413 | 2026-12-15 | production series P00-P26, X1-X3, U1-U8 (newest, binding) |
+
+Each range was read in full by a separate reader; the working notes and the 1580-row requirement
+list are kept outside the repository history.
+
+## Phase 0: understand
+
+- [x] P0.1 `AUDIT.md`: every defect with severity and reproduction (`AUDIT.md`, findings at audit time)
+- [ ] P0.2 `TRACEABILITY.md`: every requirement marked against the code
+- [x] P0.3 Ordered task list (this file)
+
+## Done before this list
+
+- [x] Approvals inbox calls the server; revoke is authorised; decided items are final (`8c0c544`)
+- [x] M0 every package installs, type-checks and builds (`5440b9f`, `22ecc13`)
+- [x] Environment is read only through validated settings modules (`174b1fc`)
+
+## Phase 1: one command, Docker, no external keys
+
+- [x] P1.1 One Zod env schema; boots with no third-party keys; "Not configured" per feature (defect 21) (`35874c5`, `80d9f39`)
+- [x] P1.2 `.env.example` generated from the schema (Required / Auto-generated / Optional), `scripts/setup-env` (`35874c5`, `80d9f39`)
+- [x] P1.3 `PgVectorStore` behind `VectorStore`, default `pgvector`; no direct Pinecone client calls; shared contract test (`35874c5`, `80d9f39`)
+- [ ] P1.4 LLM and embeddings: OpenAI-compatible base URL; deterministic fake that production refuses
+- [ ] P1.5 Dockerfiles, development and production (defect 18)
+- [ ] P1.6 Compose: Postgres+pgvector, Neo4j+GDS, object storage, ledger and its database, Inngest, 3 Python services, server, client; health checks, order, migrations (defects 19, 20)
+- [x] P1.7 `AUTH_DEV_LOGIN` with one seeded account per role; refused in production (`35874c5`, `80d9f39`)
+- [x] P1.8 `/api/health/ready` and `bun run check:keys` (`35874c5`, `80d9f39`)
+- [ ] P1.9 `scripts/dev/seed`: labelled synthetic data through the real ingestion path
+- [ ] P1.10 `make up` / `scripts/dev-up.sh` from empty volumes, observed healthy
+
+## Phase 2: test harness
+
+- [ ] P2.1 Integration tests against the real containers
+- [ ] P2.2 Route sweep: every route, every role, empty and seeded database
+- [ ] P2.3 Client/server contract test; no `as any` / `as never` on API paths
+- [ ] P2.4 Playwright end to end on the real stack
+- [ ] P2.5 `pytest` per Python service
+- [ ] P2.6 `scripts/verify.sh`, run by CI, nothing hidden (defect 22)
+
+## Phase 3: backend fixes and no fakery
+
+- [ ] D01 `req.user` vs `req.session` (preferences, playbooks, memory, insider, evidence download)
+- [ ] D02 BigInt cannot be serialised (audit endpoints and every BigInt column)
+- [ ] D03 `/api/dlp/budget` 500; ledger reads 500 when the ledger is down
+- [ ] D04 `/cases` crashes: `getVisibleCells is not a function`
+- [ ] D05 graph page calls `/api/graph/undefined/...` (params not awaited)
+- [ ] D06 sidebar `/graph` and `/audit` are 404
+- [ ] D07 People page shows invented people
+- [ ] D08 new case shows invented officers, suspects, sections; `[object Object]`, `Invalid Date`
+- [ ] D09 map routes `incidents`, `jurisdictions` missing
+- [ ] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
+- [ ] D11 duplicated graph toolbar panels
+- [ ] D12 invented AI brief, citations and mock inspector data
+- [ ] D13 ledger "verify" shows verified when the request failed (most dangerous)
+- [ ] D14 `/verify` has no submit logic
+- [ ] D15 evidence upload is not reachable from the UI
+- [ ] D16 `/cases/new` does not exist
+- [ ] D17 client calls missing routes (face-boxes, exif, citations, offsets, timeline, trails, geocode, people list, audit snapshot, chat stream)
+- [ ] D22 CI hides Python failures
+- [ ] P3.x Rule that stops sample data from re-entering runtime code
+- [ ] P3.y Every further defect found in `AUDIT.md`, by severity
+
+## Phase 4: real pipeline end to end
+
+- [ ] P4.1 case, upload, hash, store, anchor, OCR, NER
+- [ ] P4.2 entity review, merge, unmerge, projection, analytics
+- [ ] P4.3 CDR and bank import with a dry run that writes nothing
+- [ ] P4.4 chat with citations that open the right page; says so when unsupported
+- [ ] P4.5 graph write proposed, approved, applied once, audited
+- [ ] P4.6 face match with human decision
+- [ ] P4.7 access request, approval, watermarked view
+- [ ] P4.8 ledger verification; tampered row visibly fails
+
+## Phase 5: gaps
+
+- [ ] P5 every `missing` and `stub` row of `TRACEABILITY.md`, investigator value first
+
+## Phase 6: frontend
+
+- [ ] P6.1 `DESIGN.md`, self-critiqued
+- [ ] P6.2 tokens, fonts, shell, states, error pages
+- [ ] P6.3 landing page
+- [ ] P6.4 link chart, money trail, pipeline view, merge review, charts, map
+- [ ] P6.5 all screens; screenshots at 1440/1024/390, light and dark, inspected
+
+## Phase 7: verification and handoff
+
+- [ ] P7.1 fresh clone, one command, gate green
+- [ ] P7.2 click through every screen as every role, seeded and empty
+- [ ] P7.3 leftovers sweep
+- [ ] P7.4 `HANDOFF.md`, `README.md`, `docs/STATUS.md`
