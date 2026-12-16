@@ -19,10 +19,13 @@ Access is tiered into four progressive levels:
 
 ### 3. Approver Policy Engine
 The `resolveApprovers` function determines who can approve an access request:
-* **Same-station requests**: Handled by the case `OWNER` or `CO_INVESTIGATORS` of the linked case.
-* **Cross-station requests**: Handled by the `SUPERVISOR` set of the originating station.
-* **Exclusions**: The requester is always excluded. If `EXCLUDE_REQUESTER_CHAIN=true`, the requester's supervisor chain is also excluded.
-* **Two-Approver Path**: Requests involving `RESTRICTED` cases or `DOWNLOAD` access to `SENSITIVE` cases require approval from two different users, at least one of whom must be a `SUPERVISOR`.
+The rule is worked out for each file, from the case that holds it (not the case the requester linked).
+
+* **Same station**: the `OWNER` and `CO_INVESTIGATORS` of the case that holds the file.
+* **Across stations**: the `SUPERVISOR` set of the station that holds the file.
+* **Exclusions**: the requester is always excluded. With `EXCLUDE_REQUESTER_CHAIN=true`, every supervisor of the requester's station is excluded too, unless that would leave nobody able to decide the file (no finer reporting line is recorded).
+* **Two approvers**: `RESTRICTED` cases, `DOWNLOAD` of `SENSITIVE` cases, and requesters with an open security alert need two different people, one of them a `SUPERVISOR`. The first approval is recorded and opens nothing; if either approver says view only, the grant is view only. One denial denies.
+* **Auto-approval** (`AUTO_APPROVE_SAME_DISTRICT_VIEW=true`): a routine-urgency request to view a `ROUTINE` file held by the requester's own station is granted at once and the case owner is notified. Never where two approvers are needed.
 
 ### 4. Time-Boxed Grants and Limits
 * **Access Grants** are strictly time-boxed (e.g., 72 hours for VIEW, 24 hours for DOWNLOAD).

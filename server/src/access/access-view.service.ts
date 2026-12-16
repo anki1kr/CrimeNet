@@ -3,7 +3,7 @@
  */
 import prisma from '../lib/db.js';
 import { AppError } from '../types/app-error.js';
-import { resolveApprovers } from './approver-policy.service.js';
+import { resolveApprovers, type ApproverResolution } from './approver-policy.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { Role } from '../auth/policy/types.js';
 import type { AccessGrantView, AccessRequestView } from './access-view.schemas.js';
@@ -38,12 +38,35 @@ const requestInclude = {
     },
   },
   approvalSteps: {
-    select: { id: true, decision: true, at: true, note: true, approver: { select: { name: true } } },
+    select: {
+      id: true,
+      itemId: true,
+      approverId: true,
+      decision: true,
+      at: true,
+      note: true,
+      approver: { select: { name: true } },
+    },
     orderBy: { at: 'asc' },
   },
 } satisfies Prisma.AccessRequestInclude;
 
 type RequestRow = Prisma.AccessRequestGetPayload<{ include: typeof requestInclude }>;
+
+/** Where one item stands for the person looking at the inbox. */
+function standing(row: RequestRow, itemId: string, open: boolean, policy?: { resolution: ApproverResolution; userId: string }) {
+  const approvals = row.approvalSteps.filter(
+    (step) => step.itemId === itemId && (step.decision === 'APPROVED' || step.decision === 'APPROVED_AS_VIEW'),
+  );
+  const rule = policy ? (policy.resolution.perItem?.[itemId] ?? policy.resolution) : null;
+  return {
+    requiresTwoApprovers: rule ? rule.requireTwoApprovers : null,
+    approvedBy: approvals.map((step) => step.approver.name),
+    canDecide: Boolean(
+      open && policy && rule?.approverIds.includes(policy.userId) && !approvals.some((s) => s.approverId === policy.userId),
+    ),
+  };
+}
 
 /**
  * @param redactUnapproved - the requester has not earned file metadata (L1)
@@ -51,9 +74,10 @@ type RequestRow = Prisma.AccessRequestGetPayload<{ include: typeof requestInclud
  */
 function toRequestView(
   row: RequestRow,
-  requiresTwoApprovers: boolean | null,
   redactUnapproved: boolean,
+  policy?: { resolution: ApproverResolution; userId: string },
 ): AccessRequestView {
+  const open = row.status === 'PENDING' || row.status === 'IN_REVIEW';
   return {
     id: row.id,
     purposeCode: row.purposeCode,
@@ -62,7 +86,7 @@ function toRequestView(
     status: row.status,
     requestedAt: row.requestedAt.toISOString(),
     slaDueAt: row.slaDueAt.toISOString(),
-    requiresTwoApprovers,
+    requiresTwoApprovers: policy ? policy.resolution.requireTwoApprovers : null,
     requester: {
       id: row.requester.id,
       name: row.requester.name,
@@ -95,6 +119,7 @@ function toRequestView(
         decisionReason: item.decisionReason,
         decidedAt: item.decidedAt?.toISOString() ?? null,
         decidedByName: item.decidedBy?.name ?? null,
+        ...standing(row, item.id, open && (item.status === 'PENDING' || item.status === 'INFO_REQUESTED'), policy),
       };
     }),
     decisions: row.approvalSteps.map((step) => ({
@@ -110,8 +135,9 @@ function toRequestView(
 /** Open requests the approver policy lets this caller decide. Never their own. */
 async function listInbox({ userId, role, stationId }: AccessCaller): Promise<AccessRequestView[]> {
   // Narrow to the two ways the policy can name someone, then ask the policy itself.
+  const investigates = { some: { userId, revokedAt: null, role: { in: ['OWNER' as const, 'CO_INVESTIGATOR' as const] } } };
   const scopes: Prisma.AccessRequestWhereInput[] = [
-    { linkedCase: { assignments: { some: { userId, revokedAt: null, role: { in: ['OWNER', 'CO_INVESTIGATOR'] } } } } },
+    { items: { some: { evidenceFile: { case: { assignments: investigates } } } } },
   ];
   if (role === 'SUPERVISOR' && stationId) {
     scopes.push({ items: { some: { evidenceFile: { case: { policeStationId: stationId } } } } });
@@ -132,7 +158,7 @@ async function listInbox({ userId, role, stationId }: AccessCaller): Promise<Acc
     batch.forEach((row, index) => {
       const resolution = resolutions[index]!;
       if (resolution.approverIds.includes(userId)) {
-        inbox.push(toRequestView(row, resolution.requireTwoApprovers, false));
+        inbox.push(toRequestView(row, false, { resolution, userId }));
       }
     });
   }
@@ -152,7 +178,7 @@ export async function listAccessRequests(box: AccessBox, caller: AccessCaller): 
     orderBy: { requestedAt: 'desc' },
     take: PAGE_SIZE,
   });
-  return rows.map((row) => toRequestView(row, null, box === 'mine'));
+  return rows.map((row) => toRequestView(row, box === 'mine'));
 }
 
 /** The caller's own grants that are neither revoked nor expired. */

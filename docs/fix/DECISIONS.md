@@ -17,7 +17,7 @@
 | D-013 | `docker-compose.dev.yml` and `prisma/trgm.sql` are removed | One compose file plus overrides; the index is now a migration |
 | D-014 | A grant may also be given up by its holder | Removing your own access is never a risk |
 | D-015 | The readiness endpoint returns states only, never error text | It is unauthenticated; details go to the server log |
-| D-016 | Two-approver policy, auto-approval grants and the break-glass route are not built yet | Recorded as open defects; the screen says what is not available |
+| D-016 | Two-approver policy, auto-approval grants and the break-glass route are not built yet | Recorded as open defects; the screen says what is not available. All three are built now (see D-033, D-041, D-042) |
 | D-017 | Two ledger screen tests that required "intact" and checkpoint names before any check ran were replaced by stricter ones | They asserted invented data |
 | D-018 | Audit entries are written directly and chained under a database advisory lock, not queued | The queued event had no consumer, so those entries were never written |
 | D-019 | Audit rows written before the chain existed are not re-hashed; local development data is recreated | Back-filling hashes would certify rows that were never protected |
@@ -42,3 +42,5 @@
 | D-038 | `elkjs` (EPL-2.0) arranges the chart | The mission names it; used unmodified |
 | D-039 | Fonts stay self-hosted through `@fontsource` rather than `next/font/local` | Already self-hosted with no request to a third party |
 | D-040 | The two-step page says the check cannot be run on screen yet | No enrolment or verification screen exists, and a made-up one would be worse |
+| D-041 | Approvers come from the case that holds the file, not the case the requester linked | The requester chooses the linked case, so their own colleagues could approve access to another case. The spec asks for originator control |
+| D-042 | If leaving out the requester's supervisors would leave a file with nobody able to decide it, they are allowed back in | No reporting line is stored, so "their chain" means every supervisor of the station; the strict reading made same-station restricted requests impossible to decide |

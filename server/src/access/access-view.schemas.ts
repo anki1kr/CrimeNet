@@ -26,6 +26,11 @@ export const accessRequestItemViewSchema = z.object({
   decisionReason: z.string().nullable(),
   decidedAt: z.string().nullable(),
   decidedByName: z.string().nullable(),
+  /** Only evaluated for the inbox; null elsewhere. */
+  requiresTwoApprovers: z.boolean().nullable(),
+  approvedBy: z.array(z.string()),
+  /** True when the caller may decide this file now. */
+  canDecide: z.boolean(),
 });
 
 export const accessDecisionViewSchema = z.object({

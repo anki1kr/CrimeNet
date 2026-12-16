@@ -98,7 +98,8 @@ model AccessRequestItem {
   decisionReason String?
   decidedAt      DateTime?
 
-  grant AccessGrant?
+  grant         AccessGrant?
+  approvalSteps ApprovalStep[]
 
   @@unique([requestId, evidenceFileId])
   @@index([requestId])
@@ -110,14 +111,17 @@ model ApprovalStep {
   id            String        @id @default(cuid())
   requestId     String
   request       AccessRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  itemId        String?
+  item          AccessRequestItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
   approverId    String
   approver      User          @relation("ApprovalStepApprover", fields: [approverId], references: [id])
-  decision      String? // APPROVED | DENIED | INFO_REQUESTED
+  decision      String? // APPROVED | APPROVED_AS_VIEW | DENIED | INFO_REQUESTED
   at            DateTime?
   mfaVerifiedAt DateTime?
   note          String?
 
   @@index([requestId])
+  @@index([itemId])
   @@map("approval_step")
 }
 

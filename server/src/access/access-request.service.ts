@@ -6,8 +6,8 @@
  *
  * Design invariants:
  * - Requester CANNOT approve their own request (enforced before decideItem)
- * - Auto-approval only for VIEW of ROUTINE evidence in same district
- * - Two approvers required for RESTRICTED cases or DOWNLOAD of SENSITIVE
+ * - Auto-approval only for VIEW of ROUTINE evidence in the same station
+ * - Where the approver policy asks for two people, nothing opens until both have approved
  * - All decisions are anchored on the ledger
  */
 import prisma from '../lib/db.js';
@@ -37,6 +37,7 @@ export async function createAccessRequest(input: CreateRequestInput): Promise<{ 
       caseId: input.linkedCaseId,
       userId: input.requesterId,
       revokedAt: null,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
     },
   });
   if (!assignment) {
@@ -79,7 +80,7 @@ export async function createAccessRequest(input: CreateRequestInput): Promise<{ 
 
   // Check auto-approval eligibility
   if (input.urgency === 'ROUTINE' && env.AUTO_APPROVE_SAME_DISTRICT_VIEW) {
-    await tryAutoApprove(request.id, request.items);
+    await tryAutoApprove(request.id, input.requesterId, request.items);
   }
 
   // Dispatch urgency notifications for URGENT requests
@@ -90,55 +91,120 @@ export async function createAccessRequest(input: CreateRequestInput): Promise<{ 
   return { id: request.id, slaDueAt };
 }
 
+/** Open the file to the requester for the usual time. */
+function grantFor(userId: string, evidenceFileId: string, level: 'VIEW' | 'DOWNLOAD', requestItemId: string) {
+  const hours = level === 'DOWNLOAD' ? env.ACCESS_DOWNLOAD_DEFAULT_HOURS : env.ACCESS_VIEW_DEFAULT_HOURS;
+  return {
+    userId,
+    evidenceFileId,
+    level,
+    expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000),
+    requestItemId,
+  };
+}
+
+function anchorDecision(requestId: string, itemId: string, deciderId: string, decision: string): void {
+  const payloadHash = crypto
+    .createHash('sha256')
+    .update(`${requestId}:${itemId}:${deciderId}:${decision}:${Date.now()}`)
+    .digest('hex');
+
+  void anchorOnLedger({
+    type: 'ACCESS_DECISION',
+    resourceType: 'access_request_item',
+    resourceId: itemId,
+    payloadHash,
+    idempotencyKey: `access-decision-${itemId}-${deciderId}-${decision}`,
+  });
+}
+
 /**
- * Auto-approve VIEW items for ROUTINE requests from the same district.
- * Always logs a notification even when auto-approved.
+ * Auto-approve VIEW items of ROUTINE files held by the requester's own station.
+ * Never where two approvers are needed; the case owner is always told.
  */
-async function tryAutoApprove(requestId: string, items: Array<{ id: string; evidenceFileId: string; requestedLevel: string }>): Promise<void> {
+async function tryAutoApprove(
+  requestId: string,
+  requesterId: string,
+  items: Array<{ id: string; evidenceFileId: string; requestedLevel: string }>,
+): Promise<void> {
   const request = await prisma.accessRequest.findUniqueOrThrow({
     where: { id: requestId },
-    include: {
-      linkedCase: { select: { policeStationId: true } },
-    },
+    include: { linkedCase: { select: { policeStationId: true } } },
   });
+  const stationId = request.linkedCase.policeStationId;
+  if (!stationId) return;
+
+  const { perItem } = await resolveApprovers(requestId);
+  let approved = 0;
 
   for (const item of items) {
-    if (item.requestedLevel !== 'VIEW') continue;
+    if (item.requestedLevel !== 'VIEW' || perItem?.[item.id]?.requireTwoApprovers !== false) continue;
 
     const file = await prisma.evidenceFile.findUnique({
       where: { id: item.evidenceFileId },
-      select: { case: { select: { classification: true, policeStationId: true } } },
+      select: { caseId: true, case: { select: { classification: true, policeStationId: true } } },
+    });
+    if (file?.case?.classification !== 'ROUTINE' || file.case.policeStationId !== stationId) continue;
+
+    await prisma.$transaction(async tx => {
+      await tx.accessRequestItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'APPROVED',
+          decisionReason: 'Auto-approved: same-station ROUTINE VIEW request',
+          decidedAt: new Date(),
+        },
+      });
+      await tx.accessGrant.create({ data: grantFor(requesterId, item.evidenceFileId, 'VIEW', item.id) });
+
+      const owners = await tx.caseAssignment.findMany({
+        where: { caseId: file.caseId, role: 'OWNER', revokedAt: null },
+        select: { userId: true },
+      });
+      for (const owner of owners) {
+        await tx.outboxEvent.create({
+          data: {
+            topic: 'access.auto-approved.notification',
+            payload: { requestId, itemId: item.id, recipientId: owner.userId, requesterId },
+          },
+        });
+      }
     });
 
-    if (!file?.case) continue;
-    // Only ROUTINE evidence from same station
-    if (file.case.classification !== 'ROUTINE') continue;
-    if (file.case.policeStationId !== request.linkedCase.policeStationId) continue;
-
-    await prisma.accessRequestItem.update({
-      where: { id: item.id },
-      data: {
-        status: 'APPROVED',
-        decisionReason: 'Auto-approved: same-station ROUTINE VIEW request',
-        decidedAt: new Date(),
-      },
+    anchorDecision(requestId, item.id, 'auto', 'APPROVED');
+    await logAuditAction({
+      userId: requesterId,
+      action: 'ACCESS_DECIDED',
+      resourceType: 'access_request_item',
+      resourceId: item.id,
+      metadata: { requestId, decision: 'APPROVED', automatic: true },
     });
+    approved += 1;
   }
+
+  if (approved > 0) await updateRequestStatus(requestId);
 }
+
+type Decision = 'APPROVED' | 'APPROVED_AS_VIEW' | 'DENIED' | 'INFO_REQUESTED';
+
+const OPEN_ITEM: Array<'PENDING' | 'INFO_REQUESTED'> = ['PENDING', 'INFO_REQUESTED'];
 
 /**
  * Decide on a single item. Enforces:
  * - Approver ≠ requester
- * - Approver is in the resolved approver set
+ * - Approver is in the resolved approver set for that file
+ * - Two different approvers, one a supervisor, where the policy asks for two
  * - MFA must have been verified (step-up, handled in route middleware)
+ *
+ * Returns `awaitingSecondApproval` when the approval was recorded but nothing opened yet.
  */
 export async function decideItem(
   requestId: string,
   itemId: string,
   deciderId: string,
-  decision: 'APPROVED' | 'APPROVED_AS_VIEW' | 'DENIED' | 'INFO_REQUESTED',
+  decision: Decision,
   reason?: string,
-): Promise<void> {
+): Promise<{ awaitingSecondApproval: true } | undefined> {
   const request = await prisma.accessRequest.findUniqueOrThrow({
     where: { id: requestId },
     include: { items: { where: { id: itemId } } },
@@ -149,7 +215,8 @@ export async function decideItem(
     throw AppError.forbidden(403, 'The requester cannot approve their own request.');
   }
 
-  if (request.items.length === 0) {
+  const item = request.items[0];
+  if (!item) {
     throw AppError.notFound(404, `Item ${itemId} not found in request ${requestId}`);
   }
 
@@ -157,88 +224,90 @@ export async function decideItem(
   if (!['PENDING', 'IN_REVIEW'].includes(request.status)) {
     throw AppError.conflict(409, 'This request is no longer open.');
   }
-  if (!['PENDING', 'INFO_REQUESTED'].includes(request.items[0]!.status)) {
+  if (!['PENDING', 'INFO_REQUESTED'].includes(item.status)) {
     throw AppError.conflict(409, 'This item has already been decided.');
   }
 
-  // Enforce: decider is in the resolved approver set
   const resolution = await resolveApprovers(requestId);
-  if (!resolution.approverIds.includes(deciderId)) {
+  const rule = resolution.perItem?.[itemId] ?? resolution;
+  if (!rule.approverIds.includes(deciderId)) {
     throw AppError.forbidden(403, 'You are not an eligible approver for this request.');
   }
 
-  const approvedStatus = decision === 'APPROVED' ? 'APPROVED'
-    : decision === 'APPROVED_AS_VIEW' ? 'APPROVED_AS_VIEW'
-    : decision === 'DENIED' ? 'DENIED'
-    : 'INFO_REQUESTED';
+  const approving = decision === 'APPROVED' || decision === 'APPROVED_AS_VIEW';
 
-  await prisma.$transaction(async tx => {
-    // Update item
+  const waiting = await prisma.$transaction(async tx => {
+    // Writing the row first locks it, so two approvers acting at once are counted in turn.
+    await tx.accessRequestItem
+      .update({ where: { id: itemId, status: { in: OPEN_ITEM } }, data: { status: 'PENDING' } })
+      .catch((error: { code?: string }) => {
+        if (error.code === 'P2025') throw AppError.conflict(409, 'This item has already been decided.');
+        throw error;
+      });
+
+    let viewOnly = decision === 'APPROVED_AS_VIEW';
+    let secondNeeded = false;
+
+    if (approving && rule.requireTwoApprovers) {
+      const earlier = await tx.approvalStep.findMany({
+        where: {
+          itemId,
+          decision: { in: ['APPROVED', 'APPROVED_AS_VIEW'] },
+          approverId: { in: rule.approverIds },
+        },
+        select: { approverId: true, decision: true },
+      });
+      if (earlier.some(step => step.approverId === deciderId)) {
+        throw AppError.conflict(409, 'You have already approved this file. A different person has to approve it too.');
+      }
+      if (earlier.length === 0) {
+        secondNeeded = true;
+      } else {
+        const supervisors = await tx.user.count({
+          where: { id: { in: [deciderId, ...earlier.map(step => step.approverId)] }, role: 'SUPERVISOR' },
+        });
+        if (supervisors === 0) {
+          throw AppError.forbidden(403, 'One of the two approvals has to come from a supervisor.');
+        }
+        viewOnly ||= earlier.some(step => step.decision === 'APPROVED_AS_VIEW');
+      }
+    }
+
+    await tx.approvalStep.create({
+      data: { requestId, itemId, approverId: deciderId, decision, at: new Date(), note: reason },
+    });
+    if (secondNeeded) return true;
+
     await tx.accessRequestItem.update({
       where: { id: itemId },
       data: {
-        status: approvedStatus as any,
+        status: approving && viewOnly ? 'APPROVED_AS_VIEW' : decision,
         decidedById: deciderId,
         decisionReason: reason,
         decidedAt: new Date(),
       },
     });
 
-    // Record approval step
-    await tx.approvalStep.create({
-      data: {
-        requestId,
-        approverId: deciderId,
-        decision,
-        at: new Date(),
-        note: reason,
-      },
-    });
-
-    // If approved (not INFO_REQUESTED or DENIED), create the grant
-    if (decision === 'APPROVED' || decision === 'APPROVED_AS_VIEW') {
-      const item = request.items[0]!;
-      const effectiveLevel = decision === 'APPROVED_AS_VIEW' ? 'VIEW' : (item.requestedLevel as 'VIEW' | 'DOWNLOAD');
-      const defaultHours = effectiveLevel === 'DOWNLOAD'
-        ? env.ACCESS_DOWNLOAD_DEFAULT_HOURS
-        : env.ACCESS_VIEW_DEFAULT_HOURS;
-
-      await tx.accessGrant.create({
-        data: {
-          userId: request.requesterId,
-          evidenceFileId: item.evidenceFileId,
-          level: effectiveLevel,
-          expiresAt: new Date(Date.now() + defaultHours * 60 * 60 * 1000),
-          requestItemId: itemId,
-        },
-      });
+    if (approving) {
+      const level = viewOnly ? 'VIEW' : (item.requestedLevel as 'VIEW' | 'DOWNLOAD');
+      await tx.accessGrant.create({ data: grantFor(request.requesterId, item.evidenceFileId, level, itemId) });
     }
+    return false;
   });
 
-  // Anchor decision on ledger
-  const decisionHash = crypto
-    .createHash('sha256')
-    .update(`${requestId}:${itemId}:${deciderId}:${decision}:${Date.now()}`)
-    .digest('hex');
-
-  void anchorOnLedger({
-    type: 'ACCESS_DECISION',
-    resourceType: 'access_request_item',
-    resourceId: itemId,
-    payloadHash: decisionHash,
-    idempotencyKey: `access-decision-${itemId}-${deciderId}`,
-  });
+  anchorDecision(requestId, itemId, deciderId, decision);
 
   await logAuditAction({
     userId: deciderId,
     action: 'ACCESS_DECIDED',
     resourceType: 'access_request_item',
     resourceId: itemId,
-    metadata: { requestId, decision, reason },
+    metadata: { requestId, decision, reason, awaitingSecondApproval: waiting },
   });
 
   // Update overall request status
   await updateRequestStatus(requestId);
+  return waiting ? { awaitingSecondApproval: true } : undefined;
 }
 
 async function updateRequestStatus(requestId: string): Promise<void> {

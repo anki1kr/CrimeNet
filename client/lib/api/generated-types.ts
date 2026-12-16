@@ -4755,6 +4755,9 @@ export interface components {
                 decisionReason: string | null;
                 decidedAt: string | null;
                 decidedByName: string | null;
+                requiresTwoApprovers: boolean | null;
+                approvedBy: string[];
+                canDecide: boolean;
             }[];
             decisions: {
                 id: string;

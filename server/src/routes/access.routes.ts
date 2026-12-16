@@ -151,8 +151,12 @@ accessRouter.post('/:id/items/:itemId/decide',
     const { id: requestId, itemId } = req.params as { id: string; itemId: string };
     const body = decideItemSchema.parse(req.body);
 
-    await decideItem(requestId, itemId, deciderId, body.decision, body.reason);
-    return AppResponse.ok(res, 'Decision recorded');
+    const outcome = await decideItem(requestId, itemId, deciderId, body.decision, body.reason);
+    return AppResponse.ok(
+      res,
+      outcome ? 'Approval recorded. A second person has to approve before access opens.' : 'Decision recorded',
+      { awaitingSecondApproval: Boolean(outcome) },
+    );
   }),
 );
 

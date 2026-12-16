@@ -97,6 +97,9 @@ describe('listAccessRequests shape', () => {
           decisionReason: null,
           decidedAt: null,
           decidedByName: null,
+          requiresTwoApprovers: true,
+          approvedBy: [],
+          canDecide: true,
         },
       ],
       decisions: [{ id: 's1', approverName: 'Approver Two', decision: 'DENIED', decidedAt: AT.toISOString(), note: 'no' }],
@@ -148,7 +151,7 @@ describe('inbox scoping', () => {
     expect(where.status).toEqual({ in: ['PENDING', 'IN_REVIEW'] });
     // An inspector can only be an approver through a case assignment.
     expect(where.OR).toHaveLength(1);
-    expect(where.OR[0].linkedCase.assignments.some.userId).toBe('me');
+    expect(where.OR[0].items.some.evidenceFile.case.assignments.some.userId).toBe('me');
   });
 
   it('adds the originating-station scope for a supervisor', async () => {

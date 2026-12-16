@@ -573,6 +573,19 @@
                 "decidedByName": {
                   "type": "string",
                   "nullable": true
+                },
+                "requiresTwoApprovers": {
+                  "type": "boolean",
+                  "nullable": true
+                },
+                "approvedBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "canDecide": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -587,7 +600,10 @@
                 "status",
                 "decisionReason",
                 "decidedAt",
-                "decidedByName"
+                "decidedByName",
+                "requiresTwoApprovers",
+                "approvedBy",
+                "canDecide"
               ]
             }
           },
