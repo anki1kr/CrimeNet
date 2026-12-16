@@ -47,6 +47,42 @@ describe('Money trail', () => {
     expect(await screen.findByText(/111122223333 → 444455556666: ₹5,000/)).toBeInTheDocument();
   });
 
+  it('draws each handle joined to its account, and the money between accounts', async () => {
+    GET.mockImplementation(async (path: string) =>
+      path === '/api/cases'
+        ? cases
+        : ok({
+            nodes: [
+              { id: 'a1', type: 'ACCOUNT', label: '111122223333' },
+              { id: 'a2', type: 'ACCOUNT', label: '444455556666' },
+              { id: 'v1', type: 'VPA', label: 'sample@bank' },
+            ],
+            edges: [
+              { source: 'a1', target: 'v1', type: 'HAS_VPA' },
+              { source: 'a1', target: 'a2', type: 'TRANSACTED', amount: 5000, count: 1 },
+            ],
+          }),
+    );
+    POST.mockImplementation(async (path: string) =>
+      path.endsWith('mule-score') ? ok({ score: 0, riskBand: 'LOW', firedRules: [] }) : ok([]),
+    );
+    show();
+    await screen.findByRole('option', { name: /12/ });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Case' }), { target: { value: 'c1' } });
+    const drawing = await screen.findByRole('group', { name: 'UPI handles and the accounts they are linked to' });
+    expect(drawing).toHaveTextContent('Account 111122223333 has the handle sample@bank');
+    expect(drawing).toHaveTextContent('111122223333 paid 444455556666 ₹5,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Follow account 111122223333' }));
+    expect(await screen.findByText('UPI handles: sample@bank')).toBeInTheDocument();
+  });
+
+  it('says so when no handle is recorded', async () => {
+    show();
+    await screen.findByRole('option', { name: /12/ });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Case' }), { target: { value: 'c1' } });
+    expect(await screen.findByText('No UPI handle is recorded for the accounts in this case.')).toBeInTheDocument();
+  });
+
   it('shows why a watch list was refused', async () => {
     POST.mockImplementation(async (path: string) => {
       if (path.endsWith('watch-list')) return { error: { message: 'No active warrant for this case.' }, response: { status: 403 } };

@@ -15,10 +15,11 @@ function save(name: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-export function AccountDetail({ caseId, accountId, nameOf }: {
+export function AccountDetail({ caseId, accountId, nameOf, handles }: {
   caseId: string;
   accountId: string;
   nameOf: (id: string) => string;
+  handles: string[];
 }) {
   const mule = useMuleScore(caseId, accountId);
   const trails = useTrails(caseId, accountId);
@@ -34,6 +35,9 @@ export function AccountDetail({ caseId, accountId, nameOf }: {
         </Button>
       </div>
       {watchList.error && <p role="alert" className="text-sm text-destructive">{watchList.error.message}</p>}
+      <p className="text-sm text-muted-foreground break-all">
+        {handles.length > 0 ? `UPI handles: ${handles.join(', ')}` : 'No UPI handle is recorded for this account.'}
+      </p>
 
       <div className="space-y-1">
         <h3 className="font-medium">Mule account signs</h3>

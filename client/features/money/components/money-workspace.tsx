@@ -8,6 +8,7 @@ import { CasePicker } from '@/features/cases/components/case-picker';
 import { PageFrame } from '@/components/app-shell/page-frame';
 import { useMoneyMap } from '../api/use-money';
 import { AccountDetail } from './account-detail';
+import { handlesOf, UpiGraph } from './upi-graph';
 
 function Accounts({ caseId }: { caseId: string }) {
   const map = useMoneyMap(caseId);
@@ -27,6 +28,7 @@ function Accounts({ caseId }: { caseId: string }) {
   }
   const names = new Map(accounts.map((account) => [account.id, account.label]));
   const nameOf = (id: string) => names.get(id) ?? 'unknown account';
+  const handles = handlesOf(map.data);
 
   return (
     <div className="space-y-4">
@@ -42,10 +44,17 @@ function Accounts({ caseId }: { caseId: string }) {
         ))}
       </ul>
       {chosen ? (
-        <AccountDetail key={chosen} caseId={caseId} accountId={chosen} nameOf={nameOf} />
+        <AccountDetail
+          key={chosen}
+          caseId={caseId}
+          accountId={chosen}
+          nameOf={nameOf}
+          handles={(handles.get(chosen) ?? []).map((handle) => handle.label)}
+        />
       ) : (
         <p className="text-muted-foreground">Choose an account to follow its money.</p>
       )}
+      <UpiGraph map={map.data} chosen={chosen} onChoose={setChosen} />
     </div>
   );
 }
