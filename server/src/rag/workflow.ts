@@ -7,6 +7,7 @@ import { evaluateRetrieval, type CragEvaluation } from './crag.js';
 import { synthesizeAnswer } from './synthesizer.js';
 import { checkGroundedness } from './grounding.js';
 import { citedLabels, describeSources } from './sources.js';
+import { collectGraphFacts } from './graph-facts.js';
 import { resolveChange } from '../nl-query/resolve-change.js';
 import { savePending } from '../nl-query/pending-changes.js';
 import { PrismaCheckpointer } from '../nl-query/prisma-checkpointer.js';
@@ -37,14 +38,17 @@ export async function retrieveNodes(state: RagGraphState) {
   const q = state.standaloneQuestion || state.question;
   const intent = state.intent || 'NARRATIVE';
 
+  const people = (state.extractedEntities || []).flatMap((e) => (typeof e.personId === 'string' ? [e.personId] : []));
+  const facts = intent === 'SMALLTALK' ? [] : await collectGraphFacts(state.caseId, q, people);
+  const graph = { graphFacts: facts.map((f) => f.text), graphFiles: facts.map((f) => f.evidenceFileId) };
+
   // A long file is first searched for the exact name or number asked about.
   if (intent === 'LOOKUP' && !(await checkSmallCaseMode(state.caseId))) {
     const matches = await retrieveLookup(state.caseId, q, state.extractedEntities || []);
-    if (matches.length > 0) return { ragContext: matches, graphFacts: [] };
+    if (matches.length > 0) return { ragContext: matches, ...graph };
   }
 
-  // Graph facts are not added to answers yet, so a question about links is answered from the text.
-  return { ragContext: await retrieveNarrative(state.caseId, q, intent), graphFacts: [] };
+  return { ragContext: await retrieveNarrative(state.caseId, q, intent), ...graph };
 }
 
 export async function gradeChunks(state: RagGraphState) {
@@ -170,6 +174,8 @@ export async function submitChatQuery(
     ragContextUsed: false,
     ragGrade: null,
     ragContext: [],
+    graphFacts: [],
+    graphFiles: [],
     hypotheticalDocument: null,
     intent: null,
     proposal: null,
@@ -212,7 +218,10 @@ export async function submitChatQuery(
   return {
     threadId,
     results: finalState.results,
-    sources: await describeSources(caseId, (finalState.results?.[0]?.citations ?? {}) as Record<string, string>),
+    sources: await describeSources(caseId, (finalState.results?.[0]?.citations ?? {}) as Record<string, string>, {
+      facts: finalState.graphFacts ?? [],
+      files: finalState.graphFiles ?? [],
+    }),
     // null when the answer could not be checked; absent where there was nothing to check.
     groundednessScore: finalState.intent === 'WRITE' ? undefined : (finalState.groundednessScore ?? null),
     ragGrade: finalState.ragGrade,

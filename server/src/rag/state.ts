@@ -52,6 +52,8 @@ export const RagGraphAnnotation = Annotation.Root({
   // Retrieval output
   ragContext: Annotation<RetrievedChunk[]>(),
   graphFacts: Annotation<string[]>(),
+  /** The evidence file behind each graph fact, in the same order. */
+  graphFiles: Annotation<(string | null)[]>(),
   hypotheticalDocument: Annotation<string | null>(),
   smallCaseMode: Annotation<boolean>(),
   

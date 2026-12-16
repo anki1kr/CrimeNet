@@ -71,7 +71,7 @@ export async function synthesizeAnswer(
   // Extract citations mapping
   const citations: Record<string, string> = {};
   chunks.slice(0, included).forEach((c, i) => { citations[`C${i + 1}`] = c.chunkId; });
-  graphFacts.forEach((f, i) => { citations[`G${i + 1}`] = `GraphFact_${i+1}`; });
+  graphFacts.forEach((f, i) => { citations[`G${i + 1}`] = `graph:${i + 1}`; });
 
   return { answer, citations };
 }
