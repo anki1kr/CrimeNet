@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import SecurityAndAuditCenter from '@/app/(protected)/admin/audit-log/page';
+import AuditLogPage from '@/app/(protected)/admin/audit-log/page';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Mock dependencies
@@ -30,13 +30,12 @@ vi.mock('@/features/security/components/explorer/audit-explorer', () => ({
   AuditExplorer: () => <div data-testid="audit-explorer">Audit Explorer</div>
 }));
 
-vi.mock('@/features/security/components/alerts/insider-inbox', () => ({
-  InsiderInbox: () => <div data-testid="insider-inbox">Insider Inbox</div>
+vi.mock('@/features/security/components/alerts/security-alerts', () => ({
+  SecurityAlerts: () => <div data-testid="security-alerts">Alerts list</div>
 }));
 
-vi.mock('@/features/security/components/review/random-review-queue', () => ({
-  RandomReviewQueue: () => <div data-testid="random-review-queue">Random Review Queue</div>
-}));
+let mayHandleAlerts = false;
+vi.mock('@/lib/hooks/use-can', () => ({ useCan: () => mayHandleAlerts }));
 
 vi.mock('@/features/security/components/ledger/ledger-explorer', () => ({
   LedgerExplorer: () => <div data-testid="ledger-explorer">Ledger Explorer</div>
@@ -44,7 +43,7 @@ vi.mock('@/features/security/components/ledger/ledger-explorer', () => ({
 
 const queryClient = new QueryClient();
 
-describe('Security & Audit Center', () => {
+describe('Audit log page', () => {
   const renderWithProviders = (component: React.ReactElement) => {
     return render(
       <QueryClientProvider client={queryClient}>
@@ -54,25 +53,35 @@ describe('Security & Audit Center', () => {
   };
 
   it('renders all tabs and defaults to overview', () => {
-    renderWithProviders(<SecurityAndAuditCenter />);
-    expect(screen.getByText('Security & Audit Center')).toBeInTheDocument();
+    renderWithProviders(<AuditLogPage />);
+    expect(screen.getByRole('heading', { name: 'Audit log' })).toBeInTheDocument();
     
     // Check tabs exist
     expect(screen.getByRole('tab', { name: /Overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Audit Explorer/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Entries/i })).toBeInTheDocument();
 
     // Default tab content is visible
     expect(screen.getByTestId('chain-integrity-card')).toBeInTheDocument();
   });
 
   it('switches to explorer tab when clicked', async () => {
-    renderWithProviders(<SecurityAndAuditCenter />);
+    renderWithProviders(<AuditLogPage />);
     
-    const explorerTab = screen.getByRole('tab', { name: /Audit Explorer/i });
+    const explorerTab = screen.getByRole('tab', { name: /Entries/i });
     fireEvent.click(explorerTab);
 
     await waitFor(() => {
       expect(screen.getByTestId('audit-explorer')).toBeInTheDocument();
     });
+  });
+
+  it('offers alerts only to those who may handle them', () => {
+    mayHandleAlerts = false;
+    renderWithProviders(<AuditLogPage />);
+    expect(screen.queryByRole('tab', { name: 'Alerts' })).not.toBeInTheDocument();
+    mayHandleAlerts = true;
+    renderWithProviders(<AuditLogPage />);
+    expect(screen.getByRole('tab', { name: 'Alerts' })).toBeInTheDocument();
+    mayHandleAlerts = false;
   });
 });

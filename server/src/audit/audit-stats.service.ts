@@ -1,6 +1,44 @@
 import prisma from '../lib/db.js';
+import { env } from '../env.js';
 import type { AuditStats } from './audit-stats.schemas.js';
 import { lastChainCheck } from './audit-verify.service.js';
+
+const TOP = 4;
+const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+/** Who appears most in the last day of the log. */
+async function busiestActors(): Promise<AuditStats['topActors']> {
+  const groups = await prisma.auditLog.groupBy({
+    by: ['userId'],
+    where: { createdAt: { gte: dayAgo() }, userId: { not: null } },
+    _count: { _all: true },
+    orderBy: { _count: { userId: 'desc' } },
+    take: TOP,
+  });
+  const users = await prisma.user.findMany({
+    where: { id: { in: groups.flatMap((group) => (group.userId ? [group.userId] : [])) } },
+    select: { id: true, name: true, role: true },
+  });
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return groups.map((group) => ({
+    userId: group.userId ?? '',
+    name: byId.get(group.userId ?? '')?.name,
+    role: byId.get(group.userId ?? '')?.role ?? undefined,
+    count: group._count._all,
+  }));
+}
+
+/** Which cases the last day of the log touches most. Identifiers only: the reader may not see cases. */
+async function busiestCases(): Promise<AuditStats['topAccessedCases']> {
+  const groups = await prisma.auditLog.groupBy({
+    by: ['caseId'],
+    where: { createdAt: { gte: dayAgo() }, caseId: { notIn: ['', 'undefined', 'null'] } },
+    _count: { _all: true },
+    orderBy: { _count: { caseId: 'desc' } },
+    take: TOP,
+  });
+  return groups.map((group) => ({ caseId: group.caseId ?? '', count: group._count._all }));
+}
 
 export async function getAuditStats(): Promise<AuditStats> {
   const [
@@ -17,7 +55,8 @@ export async function getAuditStats(): Promise<AuditStats> {
     prisma.auditLog.count(),
     prisma.auditLog.count({ where: { outcome: 'DENIED' } }),
     prisma.auditLog.count({ where: { action: 'TRIPWIRE_HIT' } }),
-    prisma.auditLog.count({ where: { action: 'BREAK_GLASS' } }),
+    // Grants still running, not every time one was ever used.
+    prisma.breakGlassGrant.count({ where: { expiresAt: { gt: new Date() } } }),
     prisma.securityAlert.count({ where: { severity: 'CRITICAL', status: 'OPEN' } }),
     prisma.securityAlert.count({ where: { severity: 'HIGH', status: 'OPEN' } }),
     prisma.securityAlert.count({ where: { severity: 'MEDIUM', status: 'OPEN' } }),
@@ -34,6 +73,7 @@ export async function getAuditStats(): Promise<AuditStats> {
   ` as { hour: Date; count: bigint | number }[];
 
   const lastCheck = lastChainCheck();
+  const [topActors, topAccessedCases] = await Promise.all([busiestActors(), busiestCases()]);
 
   return {
     chainIntegrity: {
@@ -53,9 +93,10 @@ export async function getAuditStats(): Promise<AuditStats> {
     },
     counters: {
       tripwireHits,
+      tripwiresEnabled: env.TRIPWIRES_ENABLED,
       breakGlass
     },
-    topAccessedCases: [],
-    topActors: []
+    topAccessedCases,
+    topActors
   };
 }

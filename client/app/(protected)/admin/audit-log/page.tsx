@@ -5,33 +5,29 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChainIntegrityCard } from '@/features/security/components/overview/chain-integrity-card';
 import { SecurityStats } from '@/features/security/components/overview/security-stats';
 import { AuditExplorer } from '@/features/security/components/explorer/audit-explorer';
-import { InsiderInbox } from '@/features/security/components/alerts/insider-inbox';
-import { RandomReviewQueue } from '@/features/security/components/review/random-review-queue';
+import { SecurityAlerts } from '@/features/security/components/alerts/security-alerts';
+import { useCan } from '@/lib/hooks/use-can';
 import { LedgerExplorer } from '@/features/security/components/ledger/ledger-explorer';
-import { Shield } from 'lucide-react';
 
-export default function SecurityAndAuditCenter() {
+export default function AuditLogPage() {
   const [activeTab, setActiveTab] = useState('overview');
+  const canHandleAlerts = useCan('insider', 'manage');
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-8 max-w-[1600px] mx-auto w-full">
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-primary/10 rounded-lg">
-          <Shield className="w-6 h-6 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Security & Audit Center</h1>
-          <p className="text-muted-foreground">Immutable operations console and integrity verification.</p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold">Audit log</h1>
+        <p className="text-muted-foreground">
+          Who did what, checked against the hash chain, and the alerts raised about it.
+        </p>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="w-full justify-start overflow-x-auto border-b rounded-none bg-transparent p-0 pb-px">
           <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Overview</TabsTrigger>
-          <TabsTrigger value="explorer" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Audit Explorer</TabsTrigger>
-          <TabsTrigger value="alerts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Insider Alerts (X3)</TabsTrigger>
-          <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Review Queue</TabsTrigger>
-          <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Ledger Verification</TabsTrigger>
+          <TabsTrigger value="explorer" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Entries</TabsTrigger>
+          {canHandleAlerts && <TabsTrigger value="alerts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Alerts</TabsTrigger>}
+          <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Ledger</TabsTrigger>
         </TabsList>
         
         <TabsContent value="overview" className="mt-6">
@@ -49,13 +45,11 @@ export default function SecurityAndAuditCenter() {
           <AuditExplorer />
         </TabsContent>
 
-        <TabsContent value="alerts" className="mt-6">
-          <InsiderInbox />
-        </TabsContent>
-
-        <TabsContent value="reviews" className="mt-6">
-          <RandomReviewQueue />
-        </TabsContent>
+        {canHandleAlerts && (
+          <TabsContent value="alerts" className="mt-6">
+            <SecurityAlerts />
+          </TabsContent>
+        )}
 
         <TabsContent value="ledger" className="mt-6">
           <LedgerExplorer />

@@ -17,6 +17,26 @@ let last: ChainCheck | null = null;
 
 export const lastChainCheck = (): ChainCheck | null => last;
 
+/**
+ * One entry, recomputed from what the database holds now. `null` when there is no such entry.
+ */
+export async function verifyAuditEntry(seq: bigint) {
+  const row = await prisma.auditLog.findFirst({ where: { seq } });
+  if (!row) return null;
+  const before = await prisma.auditLog.findFirst({
+    where: { seq: { lt: seq } },
+    orderBy: { seq: 'desc' },
+    select: { entryHash: true },
+  });
+  const { failures } = checkRows([row as unknown as ChainRow], before?.entryHash ?? GENESIS);
+  return {
+    seq: Number(seq),
+    contentMatches: !failures.some((failure) => failure.type === 'content'),
+    linkMatches: !failures.some((failure) => failure.type === 'link'),
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 export async function verifyAuditLog(): Promise<ChainCheck> {
   let previous = GENESIS;
   let after: bigint | undefined;

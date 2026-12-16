@@ -19,7 +19,8 @@ export const auditStatsSchema = z.object({
     medium: z.number(),
     low: z.number(),
   }),
-  counters: z.object({ tripwireHits: z.number(), breakGlass: z.number() }),
+  /** `breakGlass`: emergency grants running now. `tripwiresEnabled`: whether decoys are watched at all. */
+  counters: z.object({ tripwireHits: z.number(), tripwiresEnabled: z.boolean(), breakGlass: z.number() }),
   topAccessedCases: z.array(z.object({ caseId: z.string(), title: z.string().optional(), count: z.number() })),
   topActors: z.array(z.object({ userId: z.string(), name: z.string().optional(), role: z.string().optional(), count: z.number() })),
 });

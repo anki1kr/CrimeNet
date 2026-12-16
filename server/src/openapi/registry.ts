@@ -681,6 +681,57 @@ registry.registerPath({
   }
 });
 
+const securityAlertSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  severity: z.string(),
+  status: z.enum(['OPEN', 'ACK', 'CLOSED']),
+  createdAt: z.string(),
+  user: z.object({ id: z.string(), name: z.string(), role: z.string().nullable() }),
+  handledBy: z.string().nullable(),
+  facts: z.array(z.object({ name: z.string(), value: z.string() })),
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/insider/security-alerts',
+  request: { query: z.object({ show: z.enum(['unresolved', 'closed']).optional() }) },
+  responses: {
+    200: {
+      description: 'Security alerts, newest first',
+      content: { 'application/json': { schema: z.object({ data: z.array(securityAlertSchema) }) } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/insider/security-alerts/{id}',
+  request: {
+    params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: z.object({ status: z.enum(['ACK', 'CLOSED']) }) } } },
+  },
+  responses: { 200: { description: 'Updated', content: { 'application/json': { schema: z.any() } } } },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/audit/entries/{seq}/verify',
+  request: { params: z.object({ seq: z.string() }) },
+  responses: {
+    200: {
+      description: 'One audit entry recomputed from the database',
+      content: {
+        'application/json': {
+          schema: z.object({
+            data: z.object({ seq: z.number(), contentMatches: z.boolean(), linkMatches: z.boolean(), checkedAt: z.string() }),
+          }),
+        },
+      },
+    },
+  },
+});
+
 registry.registerPath({
   method: 'post',
   path: '/api/audit/snapshot',

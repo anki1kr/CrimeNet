@@ -7,7 +7,9 @@ import { AppResponse } from '../types/app-response.js';
 import { audit, getAuditLogs } from '../audit/audit.service.js';
 import { sessionUser } from '../auth/session-user.js';
 import { getAuditStats } from '../audit/audit-stats.service.js';
-import { verifyAuditLog } from '../audit/audit-verify.service.js';
+import { verifyAuditEntry, verifyAuditLog } from '../audit/audit-verify.service.js';
+import { AuditAction } from '../generated/prisma/client.js';
+import { AppError } from '../types/app-error.js';
 import { z } from 'zod';
 import { parsePagination } from '../validations/pagination.validation.js';
 
@@ -82,7 +84,7 @@ auditRouter.get(
 );
 
 const auditQuerySchema = z.object({
-  action: z.enum(['CREATE', 'READ', 'UPDATE', 'DELETE', 'SEARCH', 'EXPORT', 'LOGIN', 'LOGOUT']).optional(),
+  action: z.enum(AuditAction).optional(),
   userId: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
@@ -99,7 +101,7 @@ auditRouter.get(
     const result = await getAuditLogs({
       page,
       pageSize,
-      action: filters.action as any,
+      action: filters.action,
       userId: filters.userId,
       startDate: filters.startDate,
       endDate: filters.endDate,
@@ -118,5 +120,18 @@ auditRouter.get(
     // apart from "the check could not run".
     const check = await verifyAuditLog();
     AppResponse.ok(res, check.status === 'invalid' ? 'Audit chain is INVALID' : 'Audit chain checked.', check);
+  })
+);
+
+const entryParams = z.object({ seq: z.coerce.bigint().positive() });
+
+auditRouter.get(
+  '/entries/:seq/verify',
+  withAudit('READ', 'audit-log'),
+  requirePermission('auditLog', 'read'),
+  asyncHandler(async (req, res) => {
+    const check = await verifyAuditEntry(entryParams.parse(req.params).seq);
+    if (!check) throw AppError.notFound(404, 'There is no audit entry with that number.');
+    AppResponse.ok(res, 'Audit entry checked.', check);
   })
 );

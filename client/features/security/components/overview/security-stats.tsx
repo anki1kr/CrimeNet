@@ -52,13 +52,7 @@ export function SecurityStats() {
   }, []);
 
   const hourlyData = useMemo(() => {
-    if (!stats?.eventsPerHour || stats.eventsPerHour.length === 0) {
-      return Array.from({ length: 12 }).map((_, i) => ({
-        hour: `${(i * 2).toString().padStart(2, '0')}:00`,
-        count: 0,
-      }));
-    }
-    return stats.eventsPerHour.map((item) => {
+    return (stats?.eventsPerHour ?? []).map((item) => {
       const date = new Date(item.hour);
       const label = isNaN(date.getTime())
         ? String(item.hour)
@@ -93,25 +87,22 @@ export function SecurityStats() {
 
   const topCases = useMemo(() => {
     if (!Array.isArray(stats?.topAccessedCases) || stats.topAccessedCases.length === 0) return [];
-    return (stats.topAccessedCases as any[]).map((item, idx) => ({
-      id: item.caseId || item.id || `CASE-${idx + 101}`,
-      title: item.title || item.name || `Investigation #${item.caseId || idx + 101}`,
-      count: item.count || item.accessCount || 0,
-    }));
+    return stats.topAccessedCases.map((item) => ({ id: item.caseId, count: item.count }));
   }, [stats]);
 
   const topActors = useMemo(() => {
     if (!Array.isArray(stats?.topActors) || stats.topActors.length === 0) return [];
-    return (stats.topActors as any[]).map((item, idx) => ({
-      id: item.userId || item.id || `ACT-${idx + 1}`,
-      name: item.name || item.email || `Agent ${item.userId || idx + 1}`,
-      role: item.role || 'Investigator',
-      count: item.count || item.actionCount || 0,
+    return stats.topActors.map((item) => ({
+      id: item.userId,
+      name: item.name ?? 'Account no longer exists',
+      role: item.role ? item.role.replaceAll('_', ' ').toLowerCase() : 'role not recorded',
+      count: item.count,
     }));
   }, [stats]);
 
   const breakGlassCount = stats?.counters?.breakGlass ?? 0;
   const tripwireCount = stats?.counters?.tripwireHits ?? 0;
+  const tripwiresOn = stats?.counters?.tripwiresEnabled ?? false;
 
   return (
     <div className="flex flex-col gap-4">
@@ -120,7 +111,7 @@ export function SecurityStats() {
         <Card className={`border shadow-sm ${breakGlassCount > 0 ? 'border-destructive/40 bg-destructive/5' : 'border-border/60 bg-card'}`}>
           <CardContent className="p-3.5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-semibold uppercase tracking-wider text-[11px]">Break-Glass</span>
+              <span className="font-semibold text-[11px]">Break-glass open now</span>
               <Flame className={`w-4 h-4 ${breakGlassCount > 0 ? 'text-destructive animate-pulse' : 'text-muted-foreground'}`} />
             </div>
             <div className="mt-2 flex items-baseline justify-between">
@@ -128,17 +119,17 @@ export function SecurityStats() {
                 {isLoading ? '...' : breakGlassCount}
               </span>
               <Badge variant={breakGlassCount > 0 ? 'destructive' : 'outline'} className="text-[10px] font-mono px-1.5 py-0">
-                {breakGlassCount > 0 ? 'ACTIVE' : 'NOMINAL'}
+                {breakGlassCount > 0 ? 'In use' : 'None'}
               </Badge>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Emergency policy overrides</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Emergency access grants still running</p>
           </CardContent>
         </Card>
 
         <Card className={`border shadow-sm ${tripwireCount > 0 ? 'border-amber-500/40 bg-amber-500/5' : 'border-border/60 bg-card'}`}>
           <CardContent className="p-3.5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-semibold uppercase tracking-wider text-[11px]">Tripwire Traps</span>
+              <span className="font-semibold text-[11px]">Tripwire hits</span>
               <Siren className={`w-4 h-4 ${tripwireCount > 0 ? 'text-amber-500 animate-bounce' : 'text-muted-foreground'}`} />
             </div>
             <div className="mt-2 flex items-baseline justify-between">
@@ -146,17 +137,17 @@ export function SecurityStats() {
                 {isLoading ? '...' : tripwireCount}
               </span>
               <Badge variant={tripwireCount > 0 ? 'default' : 'outline'} className={`text-[10px] font-mono px-1.5 py-0 ${tripwireCount > 0 ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30' : ''}`}>
-                {tripwireCount > 0 ? 'TRIGGERED' : 'CLEAR'}
+                {tripwireCount > 0 ? 'Triggered' : tripwiresOn ? 'No hits' : 'Switched off'}
               </Badge>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Honeypot resource probes</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{tripwiresOn || tripwireCount > 0 ? 'Times a decoy record was opened' : 'Decoy records are not in use'}</p>
           </CardContent>
         </Card>
 
         <Card className="border border-border/60 bg-card shadow-sm">
           <CardContent className="p-3.5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-semibold uppercase tracking-wider text-[11px]">Audit Volume</span>
+              <span className="font-semibold text-[11px]">Audit entries</span>
               <Activity className="w-4 h-4 text-primary" />
             </div>
             <div className="mt-2 flex items-baseline justify-between">
@@ -167,14 +158,14 @@ export function SecurityStats() {
                 {100 - parseFloat(denialRate)}% OK
               </span>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Total audited requests</p>
+            <p className="text-[10px] text-muted-foreground mt-1">All entries in the log</p>
           </CardContent>
         </Card>
 
         <Card className={`border shadow-sm ${totalAlerts > 0 ? 'border-destructive/30 bg-card' : 'border-border/60 bg-card'}`}>
           <CardContent className="p-3.5 flex flex-col justify-between h-full">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span className="font-semibold uppercase tracking-wider text-[11px]">Open Alerts</span>
+              <span className="font-semibold text-[11px]">Open alerts</span>
               <ShieldAlert className={`w-4 h-4 ${totalAlerts > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
             </div>
             <div className="mt-2 flex items-baseline justify-between">
@@ -183,11 +174,11 @@ export function SecurityStats() {
               </span>
               {(stats?.alerts?.critical ?? 0) > 0 && (
                 <Badge variant="destructive" className="text-[10px] font-mono px-1.5 py-0">
-                  {stats?.alerts?.critical} CRITICAL
+                  {stats?.alerts?.critical} critical
                 </Badge>
               )}
             </div>
-            <p className="text-[10px] text-muted-foreground mt-1">Requiring officer triage</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Waiting to be looked at</p>
           </CardContent>
         </Card>
       </div>
@@ -199,18 +190,22 @@ export function SecurityStats() {
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <Activity className="w-4 h-4 text-primary" />
-                Audit Events Velocity (24 Hours)
+                Entries per hour, last 24 hours
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Hourly throughput across authentication, authorization, and data access points
+                Sign-ins, permission checks and data access, by hour (IST)
               </CardDescription>
             </div>
-            <Badge variant="outline" className="text-[10px] font-mono">REAL-TIME SPARKLINE</Badge>
           </div>
         </CardHeader>
         <CardContent className="p-4 pt-2">
           <div className="h-[140px] w-full">
-            {isMounted && (
+            {hourlyData.length === 0 && (
+              <p className="pt-12 text-center text-xs text-muted-foreground">
+                {isLoading ? 'Loading…' : 'No entry was written in the last 24 hours.'}
+              </p>
+            )}
+            {isMounted && hourlyData.length > 0 && (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={hourlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
@@ -242,12 +237,12 @@ export function SecurityStats() {
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                Access Outcomes: Allowed vs Denied
+                Allowed and denied
               </span>
-              <span className="text-xs font-mono text-muted-foreground">Denial Rate: {denialRate}%</span>
+              <span className="text-xs font-mono text-muted-foreground">Denied: {denialRate}%</span>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              RBAC access control enforcement outcomes
+              How requests for records ended
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-1">
@@ -277,7 +272,7 @@ export function SecurityStats() {
                 <div className="flex items-center justify-between p-2 rounded-md bg-destructive/10 border border-destructive/20">
                   <div className="flex items-center gap-2">
                     <XCircle className="w-3.5 h-3.5 text-destructive" />
-                    <span className="font-medium text-destructive">Denied (Blocked)</span>
+                    <span className="font-medium text-destructive">Denied</span>
                   </div>
                   <span className="font-mono font-bold text-foreground">{(stats?.outcomes?.denied ?? 0).toLocaleString()}</span>
                 </div>
@@ -292,12 +287,12 @@ export function SecurityStats() {
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
-                Alerts by Severity Tier
+                Open alerts by severity
               </span>
               <span className="text-xs font-mono text-muted-foreground">Total: {totalAlerts}</span>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Unresolved security anomalies classified by severity
+              Alerts nobody has acknowledged or closed
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-1">
@@ -330,21 +325,20 @@ export function SecurityStats() {
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <FolderLock className="w-4 h-4 text-primary" />
-                Top Accessed Cases
+                Busiest cases
               </span>
-              <Badge variant="outline" className="text-[10px] font-mono">SENSITIVITY FOCUS</Badge>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Cases with highest record reads and investigation activities
+              Cases with the most audit entries in the last 24 hours. Identifiers only.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-1">
             {topCases.length === 0 ? (
               <div className="p-4 text-center rounded-lg border border-dashed border-border/60 bg-muted/20">
                 <Briefcase className="w-6 h-6 mx-auto text-muted-foreground/60 mb-1" />
-                <p className="text-xs font-medium text-foreground">No High-Frequency Cases</p>
+                <p className="text-xs font-medium text-foreground">No case activity</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Case access remains evenly distributed across assigned personnel.
+                  No audit entry names a case in the last 24 hours.
                 </p>
               </div>
             ) : (
@@ -354,12 +348,11 @@ export function SecurityStats() {
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono text-[10px] text-muted-foreground w-4">#{i + 1}</span>
                       <div className="truncate">
-                        <div className="font-medium text-foreground truncate">{c.title}</div>
-                        <div className="text-[10px] font-mono text-muted-foreground">{c.id}</div>
+                        <div className="font-mono text-foreground truncate">{c.id}</div>
                       </div>
                     </div>
                     <Badge variant="secondary" className="font-mono text-[10px] shrink-0">
-                      {c.count} accesses
+                      {c.count} entries
                     </Badge>
                   </div>
                 ))}
@@ -374,21 +367,20 @@ export function SecurityStats() {
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-primary" />
-                Top Active Actors
+                Most active accounts
               </span>
-              <Badge variant="outline" className="text-[10px] font-mono">VELOCITY TRACKING</Badge>
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Users generating highest audit events in current window
+              Accounts with the most audit entries in the last 24 hours
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 pt-1">
             {topActors.length === 0 ? (
               <div className="p-4 text-center rounded-lg border border-dashed border-border/60 bg-muted/20">
                 <UserCheck className="w-6 h-6 mx-auto text-muted-foreground/60 mb-1" />
-                <p className="text-xs font-medium text-foreground">No Outlier User Activity</p>
+                <p className="text-xs font-medium text-foreground">No activity</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Operational velocity across all logged personnel is within baseline limits.
+                  No account has an audit entry in the last 24 hours.
                 </p>
               </div>
             ) : (
@@ -403,7 +395,7 @@ export function SecurityStats() {
                       </div>
                     </div>
                     <Badge variant="secondary" className="font-mono text-[10px] shrink-0">
-                      {actor.count} ops
+                      {actor.count} entries
                     </Badge>
                   </div>
                 ))}

@@ -306,9 +306,9 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
           {activeTab === 'proof' && (
             <div className="space-y-4">
               <div>
-                <h4 className="text-sm font-semibold text-foreground">Append-Only Cryptographic Attestation</h4>
+                <h4 className="text-sm font-semibold text-foreground">Is this entry unchanged?</h4>
                 <p className="text-xs text-muted-foreground">
-                  Verify tamper-evidence through parent block hashes and local SHA-256 zero-knowledge proofs.
+                  The server recomputes the SHA-256 hash of the entry and compares it with the stored one, and with the entry before it.
                 </p>
               </div>
               <AuditProofView entry={entry} />
@@ -317,10 +317,9 @@ export function AuditDetailDrawer({ entry, open, onOpenChange }: AuditDetailDraw
         </div>
 
         {/* Drawer Footer */}
-        <div className="p-4 border-t border-border bg-card/60 flex items-center justify-between text-xs text-muted-foreground shrink-0">
-          <span>Sentinel Immutable Audit Subsystem</span>
+        <div className="p-4 border-t border-border bg-card/60 flex items-center justify-end text-xs text-muted-foreground shrink-0">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Close Drawer
+            Close
           </Button>
         </div>
       </SheetContent>

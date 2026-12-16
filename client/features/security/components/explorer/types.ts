@@ -110,13 +110,3 @@ export interface AuditFilterState {
   ip: string;
   search: string;
 }
-
-export interface ChainVerificationResult {
-  status: 'valid' | 'invalid' | 'empty' | 'checking';
-  checkedCount?: number;
-  invalidCount?: number;
-  message?: string;
-  computedHash?: string;
-  expectedHash?: string;
-  matches?: boolean;
-}

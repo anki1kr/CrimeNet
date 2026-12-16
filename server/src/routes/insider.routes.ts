@@ -8,6 +8,8 @@ import { AppError } from '../types/app-error.js';
 import { sessionUser } from '../auth/session-user.js';
 import { Role } from '../auth/policy/types.js';
 import { JmlService } from '../insider/jml.service.js';
+import { listSecurityAlerts, setAlertStatus } from '../insider/security-alerts.service.js';
+import { withAudit } from '../middleware/audit.middleware.js';
 import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 
@@ -96,5 +98,31 @@ insiderRouter.get(
     });
     await logAuditAction({ userId: sessionUser(req).id, action: 'READ', resourceType: 'insider_case', metadata: { rows: cases.length } });
     return AppResponse.ok(res, 'OK', { data: cases });
+  })
+);
+
+const alertQuerySchema = z.object({ show: z.enum(['unresolved', 'closed']).default('unresolved') });
+const alertStatusSchema = z.object({ status: z.enum(['ACK', 'CLOSED']) });
+
+insiderRouter.get(
+  '/security-alerts',
+  requireAuth,
+  withAudit('READ', 'security_alert'),
+  requirePermission('insider', 'manage'),
+  asyncHandler(async (req, res) => {
+    const { show } = alertQuerySchema.parse(req.query);
+    return AppResponse.ok(res, 'Security alerts.', await listSecurityAlerts(show));
+  })
+);
+
+insiderRouter.patch(
+  '/security-alerts/:id',
+  requireAuth,
+  withAudit('WRITE', 'security_alert'),
+  requirePermission('insider', 'manage'),
+  asyncHandler(async (req, res) => {
+    const { status } = alertStatusSchema.parse(req.body ?? {});
+    await setAlertStatus(sessionUser(req).id, String(req.params.id), status);
+    return AppResponse.ok(res, 'Alert updated.', { success: true });
   })
 );

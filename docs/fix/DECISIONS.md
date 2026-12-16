@@ -58,3 +58,6 @@
 | D-054 | No face is attributed to a person until an officer decides; only confirmed faces are compared against, and a resemblance below 0.363 cosine similarity (OpenCV's published SFace figure) is not offered | Unconfirmed guesses had been feeding later matches, and there was no lowest score at all |
 | D-055 | The HIGH / MEDIUM / LOW confidence labels and their calibration file are removed; the similarity number is shown and called uncalibrated | The file's thresholds were made up by a script and had never been measured |
 | D-056 | Children, people marked sensitive and merged records are never put forward by face matching | A resemblance must not reveal a protected identity |
+| D-057 | The canned "insider inbox" and "random review" panels are removed; the alerts tab lists the alerts in the database, and nobody can act on an alert about themselves | Both panels showed made-up people and figures |
+| D-058 | A read is written to the audit log when the response is over, and only as SUCCESS if it succeeded | Logging on the way in recorded SUCCESS and then DENIED for the same refused request |
+| D-059 | The ledger explorer is headed "Audit entries", not "immutable" | Entries are hash-linked, but nothing in the database stops a row being changed |

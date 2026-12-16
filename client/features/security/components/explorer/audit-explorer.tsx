@@ -236,9 +236,9 @@ export function AuditExplorer() {
             <Activity className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-foreground">Immutable Audit Log Explorer</h3>
+            <h3 className="text-base font-bold text-foreground">Audit entries</h3>
             <p className="text-xs text-muted-foreground">
-              Append-only cryptographically linked forensic trail • Showing {filteredLogs.length} of {combinedLogs.length} events
+              Each entry is hash-linked to the one before it. Showing {filteredLogs.length} of {combinedLogs.length}.
             </p>
           </div>
         </div>
