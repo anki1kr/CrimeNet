@@ -7,15 +7,11 @@ export default async function MapPage() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-theme(spacing.16))] gap-4 p-4 md:p-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Geospatial Risk Map</h2>
-          <p className="text-muted-foreground">
-            H3 zone-based risk analysis and offense density.
-          </p>
-        </div>
-      </div>
-      
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight">Map</h1>
+        <p className="text-sm text-muted-foreground">Where the incidents recorded in your cases happened.</p>
+      </header>
+
       <div className="flex-1 min-h-[500px]">
         <MapView />
       </div>

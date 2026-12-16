@@ -1,9 +1,10 @@
+import { PageFrame } from '@/components/app-shell/page-frame';
 import { ExportVerifier } from '@/features/evidence/components/integrity/export-verifier';
 
 export default function VerifyPage() {
   return (
-    <div className="flex justify-center items-start h-full p-4">
+    <PageFrame title="Verify a file" description="Check that an export package is the one this system signed, and that no file in it changed.">
       <ExportVerifier />
-    </div>
+    </PageFrame>
   );
 }

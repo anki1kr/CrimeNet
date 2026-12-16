@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Search, ShieldAlert } from 'lucide-react';
+import { PageFrame } from '@/components/app-shell/page-frame';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
 import { usePeople, type PeopleQuery } from '../api/use-people';
 import { ErrorState, LoadingState } from './request-state';
 
-export function PeopleIndex({ className = '' }: { className?: string }) {
+export function PeopleIndex() {
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState<PeopleQuery>({ page: 1 });
   const { data, isPending, error, refetch } = usePeople(query);
@@ -21,12 +22,7 @@ export function PeopleIndex({ className = '' }: { className?: string }) {
   };
 
   return (
-    <div className={`space-y-6 max-w-7xl mx-auto p-4 md:p-6 ${className}`}>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">People</h1>
-        <p className="text-sm text-foreground/60">People recorded in the cases you can read.</p>
-      </div>
-
+    <PageFrame title="People" description="People recorded in the cases you can read.">
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -76,27 +72,30 @@ export function PeopleIndex({ className = '' }: { className?: string }) {
           <p className="text-xs text-foreground/60">
             {data.total} {data.total === 1 ? 'person' : 'people'}
           </p>
-          <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <ul className="divide-y divide-border border-y border-border">
             {data.people.map((person) => (
-              <li key={person.id} className="flex flex-col gap-3 rounded-xl border border-foreground/15 bg-background p-5">
-                <div className="flex items-start justify-between gap-2">
+              <li key={person.id} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+                <div className="min-w-0">
                   <h2 className="font-semibold text-foreground">
                     {person.isRedacted ? 'Name withheld' : (person.fullName ?? 'Name not recorded')}
                   </h2>
-                  <StatusPill status={person.status === 'IDENTIFIED' ? 'success' : 'warning'} label={person.status} />
+                  <p className="text-xs text-muted-foreground">
+                    In {person.caseCount} of your cases
+                    {!person.isRedacted && person.aliases.length > 0 ? `. Also known as ${person.aliases.join(', ')}` : ''}
+                  </p>
                 </div>
-                {person.isProtected && (
-                  <span className="inline-flex items-center gap-1 self-start rounded border border-threat/30 bg-threat/10 px-2 py-0.5 text-[11px] font-bold text-threat">
-                    <ShieldAlert className="w-3 h-3" /> {person.isMinor ? 'PROTECTED: MINOR' : 'PROTECTED IDENTITY'}
-                  </span>
-                )}
-                {!person.isRedacted && person.aliases.length > 0 && (
-                  <p className="text-xs text-foreground/70">Also known as: {person.aliases.join(', ')}</p>
-                )}
-                <p className="text-xs text-foreground/60">
-                  In {person.caseCount} of your {person.caseCount === 1 ? 'case' : 'cases'}
-                </p>
-                <Link href={`/people/${person.id}`} className="inline-flex items-center gap-1 self-end text-xs font-medium text-primary">
+                <div className="flex flex-wrap items-center gap-2">
+                  {person.isProtected && (
+                    <span className="inline-flex items-center gap-1 rounded border border-threat/30 bg-threat/10 px-2 py-0.5 text-xs font-medium text-threat">
+                      <ShieldAlert className="w-3 h-3" /> {person.isMinor ? 'Protected: minor' : 'Protected identity'}
+                    </span>
+                  )}
+                  <StatusPill
+                    status={person.status === 'IDENTIFIED' ? 'success' : 'warning'}
+                    label={person.status === 'IDENTIFIED' ? 'Identified' : 'Unidentified'}
+                  />
+                </div>
+                <Link href={`/people/${person.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary">
                   View profile <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </li>
@@ -117,7 +116,7 @@ export function PeopleIndex({ className = '' }: { className?: string }) {
           )}
         </>
       )}
-    </div>
+    </PageFrame>
   );
 }
 

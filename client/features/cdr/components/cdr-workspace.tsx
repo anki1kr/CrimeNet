@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CasePicker } from '@/features/cases/components/case-picker';
+import { PageFrame } from '@/components/app-shell/page-frame';
 import { useCaseNumbers, type NumberRow } from '../api/use-cdr';
 import { BusyHours, Common, Contacts, Swaps } from './analysis-tables';
 
@@ -75,10 +76,11 @@ export function CdrWorkspace() {
   const [caseId, setCaseId] = useState('');
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
-      <CasePicker value={caseId} onChange={setCaseId} />
+    <PageFrame title={t('title')} description="Who called whom, when, and from which handset, one case at a time.">
+      <div className="max-w-sm">
+        <CasePicker value={caseId} onChange={setCaseId} />
+      </div>
       {caseId ? <Analyses key={caseId} caseId={caseId} /> : null}
-    </div>
+    </PageFrame>
   );
 }

@@ -174,10 +174,8 @@ test.describe('Task U7: Cases Workbench Keyboard Navigation', () => {
     await expect(rowCheckboxes.first()).toBeVisible();
 
     // Verify keyboard shortcut help legend is present in footer
-    await expect(page.getByText(/Navigate/i)).toBeVisible();
-    await expect(page.getByText(/Select All/i)).toBeVisible();
-    await expect(page.getByText(/Open/i)).toBeVisible();
-    await expect(page.getByText(/Total: \d+ records/i)).toBeVisible();
+    await expect(page.getByText(/arrow keys move, Space selects, Enter opens/i)).toBeVisible();
+    await expect(page.getByText(/Showing \d+ of \d+/i)).toBeVisible();
   });
 
   test('Keyboard navigation (j/k / arrow keys) and selection (x / Space) control row selection and bulk toolbar', async ({ page }) => {

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { CasePicker } from '@/features/cases/components/case-picker';
+import { PageFrame } from '@/components/app-shell/page-frame';
 import { useMoneyMap } from '../api/use-money';
 import { AccountDetail } from './account-detail';
 
@@ -54,10 +55,11 @@ export function MoneyWorkspace() {
   const [caseId, setCaseId] = useState('');
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
-      <CasePicker value={caseId} onChange={setCaseId} />
+    <PageFrame title={t('title')} description="Follow transfers between the accounts of one case.">
+      <div className="max-w-sm">
+        <CasePicker value={caseId} onChange={setCaseId} />
+      </div>
       {caseId ? <Accounts key={caseId} caseId={caseId} /> : null}
-    </div>
+    </PageFrame>
   );
 }

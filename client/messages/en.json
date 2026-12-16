@@ -35,7 +35,7 @@
     "typeMessage": "Type your message..."
   },
   "CDR": {
-    "title": "CDR Analysis",
+    "title": "Phone records",
     "towerDump": "Tower Dump",
     "imeiImsiSwap": "IMEI/IMSI Swap Timeline",
     "commonNumbers": "Common Numbers",
@@ -43,7 +43,7 @@
     "heatmap": "Heatmap"
   },
   "Money": {
-    "title": "Money Trail Explorer",
+    "title": "Money trail",
     "muleScore": "Mule Score",
     "upiGraph": "UPI Handle Graph",
     "watchList": "Watch List"

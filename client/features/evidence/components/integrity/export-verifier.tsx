@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CircleDashed, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useVerifyPackage, type PackageVerdict } from '../../api/export-verify';
@@ -59,18 +58,12 @@ function Result({ result }: { result: PackageVerdict }) {
 }
 
 export function ExportVerifier() {
-  const t = useTranslations('Export');
   const tCommon = useTranslations('Common');
   const [file, setFile] = useState<File | null>(null);
   const verify = useVerifyPackage();
 
   return (
-    <Card className="w-full max-w-lg">
-      <CardHeader>
-        <CardTitle>{t('verifySigned')}</CardTitle>
-        <CardDescription>Checks the signature and every evidence file in an export package.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <div className="max-w-lg space-y-4">
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -97,7 +90,6 @@ export function ExportVerifier() {
         </form>
         {verify.isError ? <p role="alert" className="text-sm text-destructive">{verify.error.message}</p> : null}
         {verify.data ? <Result result={verify.data} /> : null}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

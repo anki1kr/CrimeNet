@@ -35,7 +35,7 @@
     "typeMessage": "अपना संदेश टाइप करें..."
   },
   "CDR": {
-    "title": "सीडीआर विश्लेषण",
+    "title": "फ़ोन रिकॉर्ड",
     "towerDump": "टावर डंप",
     "imeiImsiSwap": "IMEI/IMSI स्वैप टाइमलाइन",
     "commonNumbers": "सामान्य नंबर",
@@ -43,7 +43,7 @@
     "heatmap": "हीटमैप"
   },
   "Money": {
-    "title": "मनी ट्रेल एक्सप्लोरर",
+    "title": "पैसों का लेन-देन",
     "muleScore": "खच्चर स्कोर (Mule Score)",
     "upiGraph": "UPI हैंडल ग्राफ़",
     "watchList": "वॉच लिस्ट"
