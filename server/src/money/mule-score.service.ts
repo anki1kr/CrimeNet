@@ -1,6 +1,7 @@
 import prisma from '../lib/db.js';
 import type { MuleScoreRequest, MuleScore, MuleFiredRule } from './money.schemas.js';
 import { hasTimeOfDay, isIstNight } from '../utils/ist.js';
+import { passedThrough } from './pass-through.js';
 
 export async function scoreMuleAccount(
   caseId: string,
@@ -30,7 +31,6 @@ export async function scoreMuleAccount(
   let roundAmountCount = 0;
   let structuringCount = 0;
   
-  let quickPassThroughAmount = 0;
   let maxGapMs = 0;
 
   for (let i = 0; i < txs.length; i++) {
@@ -63,17 +63,13 @@ export async function scoreMuleAccount(
     } else {
       totalOut += amount;
       if (tx.toAccountId) uniqueReceivers.add(tx.toAccountId);
-      
-      // Pass-through heuristic: look for IN tx within last 24h that is >= this amount
-      const recentIn = txs.find(t => 
-        t.toAccountId === accountId && 
-        tx.occurredAt.getTime() - t.occurredAt.getTime() < 24 * 60 * 60 * 1000 &&
-        tx.occurredAt.getTime() > t.occurredAt.getTime() &&
-        Number(t.amount) >= amount * config.thresholdPassThrough
-      );
-      if (recentIn) quickPassThroughAmount += amount;
     }
   }
+
+  const quickPassThroughAmount = passedThrough(
+    txs.map((tx) => ({ amount: Number(tx.amount), at: tx.occurredAt, incoming: tx.toAccountId === accountId })),
+    24 * 60 * 60 * 1000,
+  );
 
   // Build rules
   const firedRules: MuleFiredRule[] = [];

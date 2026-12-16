@@ -18,6 +18,14 @@ export function hasTimeOfDay(instant: Date): boolean {
   return inIndia(instant).getTime() % (24 * 60 * 60 * 1000) !== 0;
 }
 
+/**
+ * A `timestamp` column inside database JSON comes without a zone. It holds UTC, and `new Date`
+ * would read it as the server's own local time.
+ */
+export function fromDbUtc(value: string): Date {
+  return new Date(/Z$|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
+}
+
 /** SQL for a UTC `timestamp` column as a clock reading in India. */
 export function istSql(column: string): string {
   return `((${column} AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata')`;

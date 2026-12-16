@@ -121,13 +121,13 @@ describe('CDR Analysis Services', () => {
 
   it('burstDetection should return windows', async () => {
     mockCdrQuery.mockResolvedValueOnce({
-      rows: [
-        { windowStart: '2026-09-01T10:00:00Z', windowEnd: '2026-09-01T10:30:00Z', callCount: 10 },
-      ],
+      rows: Array.from({ length: 12 }, (_, i) => ({ ts: new Date(Date.UTC(2026, 8, 1, 10, i)) })),
       truncated: false,
     });
 
     const result = await burstDetection(caseId, '+918888888888');
-    expect(result.rows[0]?.callCount).toBe(10);
+    expect(result.rows).toEqual([
+      { windowStart: '2026-09-01T10:00:00.000Z', windowEnd: '2026-09-01T10:11:00.000Z', callCount: 12 },
+    ]);
   });
 });

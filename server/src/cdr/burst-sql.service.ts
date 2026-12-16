@@ -1,15 +1,11 @@
 /**
- * burstDetection — SQL sliding-window call burst detector.
- *
- * Replaces the in-memory version in anomaly-detection.service.ts.
- * Uses LAG window function to find the call N steps back; if that call's
- * timestamp is within the window, we have a burst.
- *
- * Returns the FIRST call in each burst window (to avoid flooding output).
+ * Call bursts from one number: the database returns the call times, `groupBursts` cuts them
+ * into stretches that do not overlap and counts the calls in each.
  */
 import { cdrQuery, dateRangeClause } from './cdr.db.js';
 import type { CdrPage } from './cdr.db.js';
 import type { BurstWindow } from './cdr.schemas.js';
+import { groupBursts } from './bursts.js';
 
 export async function burstDetection(
   caseId: string,
@@ -18,41 +14,26 @@ export async function burstDetection(
   threshold: number = 10,
   range?: { start?: Date; end?: Date },
 ): Promise<CdrPage<BurstWindow>> {
-  const windowSeconds = windowMinutes * 60;
   const { clause: rangeClause, args: rangeArgs } = dateRangeClause(
-    'cr."occurredAt"', range?.start, range?.end, 4,
+    'cr."occurredAt"', range?.start, range?.end, 3,
   );
 
-  // threshold-1 because LAG offset is 0-based (looking back threshold-1 rows)
-  const lagOffset = threshold - 1;
-
   const sql = `
-    WITH ordered AS (
-      SELECT
-        cr."occurredAt" AS ts,
-        LAG(cr."occurredAt", ${lagOffset}) OVER (ORDER BY cr."occurredAt") AS lag_ts
-      FROM call_record cr
-      JOIN phone ph ON ph.id = cr."callerPhoneId"
-      WHERE cr."caseId" = $1
-        AND ph.number = $2
-        ${rangeClause}
-    ),
-    bursts AS (
-      SELECT
-        lag_ts  AS window_start,
-        ts      AS window_end
-      FROM ordered
-      WHERE lag_ts IS NOT NULL
-        AND EXTRACT(EPOCH FROM (ts - lag_ts)) <= $3
-    )
-    SELECT
-      window_start  AS "windowStart",
-      window_end    AS "windowEnd",
-      ${threshold}  AS "callCount"
-    FROM bursts
-    ORDER BY window_start ASC
+    SELECT cr."occurredAt" AS ts
+    FROM call_record cr
+    JOIN phone ph ON ph.id = cr."callerPhoneId"
+    WHERE cr."caseId" = $1
+      AND ph.number = $2
+      ${rangeClause}
+    ORDER BY cr."occurredAt" ASC
     LIMIT 10001
   `;
 
-  return cdrQuery<BurstWindow>(sql, [caseId, target, windowSeconds, ...rangeArgs]);
+  const calls = await cdrQuery<{ ts: Date }>(sql, [caseId, target, ...rangeArgs]);
+  const rows = groupBursts(calls.rows.map((c) => c.ts), windowMinutes * 60_000, threshold).map((burst) => ({
+    windowStart: burst.windowStart.toISOString(),
+    windowEnd: burst.windowEnd.toISOString(),
+    callCount: burst.callCount,
+  }));
+  return { ...calls, rows };
 }

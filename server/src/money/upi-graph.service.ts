@@ -11,6 +11,9 @@ export interface UpiGraphResult {
     source: string;
     target: string;
     type: 'HAS_VPA' | 'TRANSACTED';
+    /** For TRANSACTED: every transfer from source to target, added up. */
+    amount?: number;
+    count?: number;
   }[];
 }
 
@@ -51,16 +54,20 @@ export async function buildUpiGraph(caseId: string): Promise<UpiGraphResult> {
       const stats = accountStats.get(tx.fromAccountId);
       if (stats) stats.out += Number(tx.amount);
       
-      // Also add transacted edge if both accounts exist
-      if (tx.toAccountId) {
-        edges.push({
-          source: tx.fromAccountId,
-          target: tx.toAccountId,
-          type: 'TRANSACTED'
-        });
-      }
     }
   });
+
+  // One edge per direction between two accounts, carrying what moved along it.
+  const moved = new Map<string, UpiGraphResult['edges'][number]>();
+  for (const tx of txs) {
+    if (!tx.fromAccountId || !tx.toAccountId) continue;
+    const key = `${tx.fromAccountId}>${tx.toAccountId}`;
+    const edge = moved.get(key) ?? { source: tx.fromAccountId, target: tx.toAccountId, type: 'TRANSACTED' as const, amount: 0, count: 0 };
+    edge.amount = edge.amount! + Number(tx.amount);
+    edge.count = edge.count! + 1;
+    moved.set(key, edge);
+  }
+  edges.push(...moved.values());
 
   accounts.forEach(acc => {
     const stats = accountStats.get(acc.id);
@@ -94,16 +101,5 @@ export async function buildUpiGraph(caseId: string): Promise<UpiGraphResult> {
     });
   });
 
-  // Deduplicate edges
-  const uniqueEdges = [];
-  const edgeSet = new Set<string>();
-  for (const edge of edges) {
-    const key = `${edge.source}-${edge.target}-${edge.type}`;
-    if (!edgeSet.has(key)) {
-      edgeSet.add(key);
-      uniqueEdges.push(edge);
-    }
-  }
-
-  return { nodes, edges: uniqueEdges };
+  return { nodes, edges };
 }

@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
 import type { TrailSearchRequest, MoneyTrail, TrailHop } from './money.schemas.js';
+import { fromDbUtc } from '../utils/ist.js';
 
 export async function findMoneyTrails(
   caseId: string,
@@ -85,8 +86,8 @@ export async function findMoneyTrails(
         const prev = row.hops[i - 1];
         const currentAmount = parseFloat(h.amount);
         const prevAmount = parseFloat(prev.amount);
-        const currentTime = new Date(h.occurredAt).getTime();
-        const prevTime = new Date(prev.occurredAt).getTime();
+        const currentTime = fromDbUtc(h.occurredAt).getTime();
+        const prevTime = fromDbUtc(prev.occurredAt).getTime();
         
         // Amount-conservation heuristic: out >= 0.9 * in within 24h
         if (
@@ -103,7 +104,7 @@ export async function findMoneyTrails(
         fromAccountId: h.fromAccountId,
         toAccountId: h.toAccountId,
         amount: parseFloat(h.amount),
-        occurredAt: new Date(h.occurredAt),
+        occurredAt: fromDbUtc(h.occurredAt),
         sourceEvidenceIds: h.sourceEvidenceId ? [h.sourceEvidenceId] : [],
         isPassThrough,
       };
@@ -111,7 +112,8 @@ export async function findMoneyTrails(
 
     return {
       destinationAccountId: row.finalAccountId,
-      totalAmount: parseFloat(row.cumulativeAmount),
+      // The most that can have travelled the whole way: the smallest of the transfers.
+      totalAmount: Math.min(...hops.map((hop) => hop.amount)),
       hops,
     };
   });

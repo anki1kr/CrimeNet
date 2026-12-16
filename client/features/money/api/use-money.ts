@@ -6,7 +6,7 @@ import { unwrap, type ApiResult } from '@/lib/api/unwrap';
 export interface MoneyNode { id: string; type: 'ACCOUNT' | 'VPA'; label: string; isCashOutPoint?: boolean }
 export interface MoneyMap {
   nodes: MoneyNode[];
-  edges: { source: string; target: string; type: 'HAS_VPA' | 'TRANSACTED' }[];
+  edges: { source: string; target: string; type: 'HAS_VPA' | 'TRANSACTED'; amount?: number; count?: number }[];
 }
 export interface MuleScore {
   score: number;
