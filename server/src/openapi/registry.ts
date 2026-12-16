@@ -6,6 +6,7 @@ import { registerComponents } from './components.js';
 import { registerAccessPaths } from './access-paths.js';
 import { FollowUpCallsRequestSchema, TowerDumpRequestSchema, FirstLastContactRequestSchema, ConferenceCallsRequestSchema, TopContactsRequestSchema, ImeiImsiMapRequestSchema, BurstDetectionRequestSchema, RoamingPeriodsRequestSchema, CommonNumbersRequestSchema, LocationTrailRequestSchema, ActivityHeatmapRequestSchema } from '../cdr/cdr.schemas.js';
 import { createCaseBodySchema, updateCaseBodySchema } from '../validations/case.validation.js';
+import { journalEntryBodySchema } from '../cases/case-overview.schemas.js';
 import { SearchOffenceQuerySchema } from '../offence/offence.schemas.js';
 import { listPeopleQuerySchema } from '../people/people.schemas.js';
 
@@ -610,6 +611,32 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/cases/{id}/timeline',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{id}/export/{exportId}/download',
+  request: { params: z.object({ id: z.string(), exportId: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/audit/snapshot',
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/ledger/verify-entry/{id}',
   request: { params: z.object({ id: z.string() }) },
   responses: {
@@ -632,6 +659,15 @@ registry.registerPath({
   request: { body: { content: { 'application/json': { schema: z.any() } } } },
   responses: {
     201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/map/incidents',
+  request: { query: z.object({}).passthrough() },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
   }
 });
 
@@ -938,5 +974,23 @@ registry.registerPath({
   request: { query: listPeopleQuerySchema },
   responses: {
     200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{caseId}/overview',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/cases/{caseId}/journal',
+  request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: journalEntryBodySchema } } } },
+  responses: {
+    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
   }
 });
