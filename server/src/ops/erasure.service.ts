@@ -9,6 +9,9 @@ import { S3Client, DeleteObjectsCommand, ListObjectVersionsCommand } from '@aws-
 import { anchorOnLedger, type AnchorPayload } from '../ledger/ledger-client.service.js';
 import { audit } from '../audit/audit.service.js';
 import { logger } from '../utils/logger.js';
+import { requireCaseAccess } from '../auth/case-access.service.js';
+import type { SessionUser } from '../auth/session-user.js';
+import type { Role } from '../auth/policy/types.js';
 import * as crypto from 'crypto';
 
 const s3 = new S3Client({
@@ -32,32 +35,42 @@ export async function requestErasure(caseId: string, requesterId: string, reason
   });
 }
 
-export async function approveErasure(requestId: string, approverId: string, approverRole: string) {
+/** A supervisor who answers for the case, and an administrator. */
+export async function approveErasure(requestId: string, approver: SessionUser) {
+  const column = approver.role === 'SUPERVISOR' ? 'supervisorId' : approver.role === 'ADMIN' ? 'adminId' : null;
+  if (!column) throw AppError.forbidden(403, 'Only SUPERVISOR and ADMIN can approve erasures');
+
   const req = await prisma.erasureRequest.findUniqueOrThrow({ where: { id: requestId } });
-  
-  if (req.status === ErasureStatus.COMPLETED) {
-    throw AppError.badRequest(400, 'Already completed');
+  if (column === 'supervisorId') {
+    await requireCaseAccess({ ...approver, role: approver.role as Role }, req.caseId, 'approve');
+  }
+  if (req.status === ErasureStatus.COMPLETED || req.status === ErasureStatus.REJECTED) {
+    throw AppError.badRequest(400, `Erasure request is already ${req.status}`);
+  }
+  if ((column === 'supervisorId' ? req.adminId : req.supervisorId) === approver.id) {
+    throw AppError.forbidden(403, 'The two approvals must come from different people');
   }
 
-  if (approverRole === 'SUPERVISOR') {
-    return await prisma.erasureRequest.update({
-      where: { id: requestId },
-      data: {
-        supervisorId: approverId,
-        status: req.adminId ? ErasureStatus.APPROVED_FULL : ErasureStatus.APPROVED_PARTIAL,
-      }
-    });
-  } else if (approverRole === 'ADMIN') {
-    return await prisma.erasureRequest.update({
-      where: { id: requestId },
-      data: {
-        adminId: approverId,
-        status: req.supervisorId ? ErasureStatus.APPROVED_FULL : ErasureStatus.APPROVED_PARTIAL,
-      }
-    });
-  }
-  
-  throw AppError.forbidden(403, 'Only SUPERVISOR and ADMIN can approve erasures');
+  // The row as written shows the other approval, even one given at the same moment.
+  const written = await prisma.erasureRequest.update({ where: { id: requestId }, data: { [column]: approver.id } });
+  const full = !!written.supervisorId && !!written.adminId;
+  await prisma.erasureRequest.updateMany({
+    // A late first approval must not take a fully approved request back a step.
+    where: full ? { id: requestId } : { id: requestId, status: ErasureStatus.PENDING },
+    data: { status: full ? ErasureStatus.APPROVED_FULL : ErasureStatus.APPROVED_PARTIAL },
+  });
+
+  await audit.record({
+    action: 'WRITE',
+    actorType: 'USER',
+    outcome: 'SUCCESS',
+    userId: approver.id,
+    caseId: req.caseId,
+    resourceType: 'erasure_request',
+    resourceId: requestId,
+    metadata: { step: 'approval', as: approver.role },
+  });
+  return prisma.erasureRequest.findUniqueOrThrow({ where: { id: requestId } });
 }
 
 export async function executeErasure(requestId: string) {

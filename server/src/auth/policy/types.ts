@@ -44,7 +44,8 @@ export type Resource =
   | 'tripwire'       // X2 synthetic decoy records
   | 'dlpBudget'      // X2 download budget self-service
   | 'device'         // X2 registered device management
-  | 'insider';       // X3 Insider threat program
+  | 'insider'        // X3 Insider threat program
+  | 'erasure';       // court-ordered erasure: two approvers
 
 // Actions
 export type Action =

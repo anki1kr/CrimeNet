@@ -68,6 +68,8 @@ export const POLICY_MATRIX: PolicyMatrix = {
     accessRequest:    { read: { scope: 'station' }, write: { scope: 'station' } },
     accessGrant:      { read: { scope: 'station' }, write: { scope: 'station' } },
     inquiry:          { write: { scope: 'station' } },
+    // One of the two approvals of a court erasure; the case is checked in the service.
+    erasure:          { approve: { scope: 'station' } },
   },
 
   // ANALYST: read-only analytics on granted cases (P04 design 1).
@@ -103,6 +105,7 @@ export const POLICY_MATRIX: PolicyMatrix = {
     userManagement:{ read: { scope: 'all' }, write: { scope: 'all' } },
     policeStation: { read: { scope: 'all' }, write: { scope: 'all' }, manage: { scope: 'all' } },
     offence:       { read: { scope: 'all' } },
+    erasure:       { approve: { scope: 'all' } },
   },
 
   // AUDIT_LOGGER: audit log, security alerts, and tripwire management ONLY.
