@@ -3,6 +3,10 @@
  * These types are the authoritative shape for the OpenAPI pipeline (P23/P24).
  */
 import { z } from 'zod';
+import { normalisePhone } from '../importers/normalise-phone.js';
+
+/** Numbers are stored as +91…, so a number typed with ten digits is rewritten the same way. */
+const phoneTarget = z.string().min(1).transform((typed) => normalisePhone(typed) ?? typed);
 
 // ── Shared ─────────────────────────────────────────────────────────────────
 
@@ -17,25 +21,25 @@ export type DateRange = z.infer<typeof DateRangeSchema>;
 // ── Request schemas ─────────────────────────────────────────────────────────
 
 export const CommonNumbersRequestSchema = z.object({
-  targets:   z.array(z.string().min(1)).min(2).max(20),
+  targets:   z.array(phoneTarget).min(2).max(20),
   range:     DateRangeSchema.optional(),
 });
 export type CommonNumbersRequest = z.infer<typeof CommonNumbersRequestSchema>;
 
 export const TopContactsRequestSchema = z.object({
-  target: z.string().min(1),
+  target: phoneTarget,
   range:  DateRangeSchema.optional(),
 });
 export type TopContactsRequest = z.infer<typeof TopContactsRequestSchema>;
 
 export const FirstLastContactRequestSchema = z.object({
-  target:       z.string().min(1),
-  counterparty: z.string().min(1),
+  target:       phoneTarget,
+  counterparty: phoneTarget,
 });
 export type FirstLastContactRequest = z.infer<typeof FirstLastContactRequestSchema>;
 
 export const ImeiImsiMapRequestSchema = z.object({
-  target: z.string().min(1),
+  target: phoneTarget,
 });
 export type ImeiImsiMapRequest = z.infer<typeof ImeiImsiMapRequestSchema>;
 
@@ -49,7 +53,7 @@ export const TowerDumpRequestSchema = z.object({
 export type TowerDumpRequest = z.infer<typeof TowerDumpRequestSchema>;
 
 export const LocationTrailRequestSchema = z.object({
-  target: z.string().min(1),
+  target: phoneTarget,
   range:  DateRangeSchema.optional(),
 });
 export type LocationTrailRequest = z.infer<typeof LocationTrailRequestSchema>;
@@ -68,13 +72,13 @@ export const FollowUpCallsRequestSchema = z.object({
 export type FollowUpCallsRequest = z.infer<typeof FollowUpCallsRequestSchema>;
 
 export const ActivityHeatmapRequestSchema = z.object({
-  target: z.string().min(1),
+  target: phoneTarget,
   range:  DateRangeSchema.optional(),
 });
 export type ActivityHeatmapRequest = z.infer<typeof ActivityHeatmapRequestSchema>;
 
 export const BurstDetectionRequestSchema = z.object({
-  target:        z.string().min(1),
+  target:        phoneTarget,
   windowMinutes: z.coerce.number().int().min(1).max(1440).default(60),
   threshold:     z.coerce.number().int().min(2).max(1000).default(10),
   range:         DateRangeSchema.optional(),
@@ -82,7 +86,7 @@ export const BurstDetectionRequestSchema = z.object({
 export type BurstDetectionRequest = z.infer<typeof BurstDetectionRequestSchema>;
 
 export const RoamingPeriodsRequestSchema = z.object({
-  target: z.string().min(1),
+  target: phoneTarget,
   range:  DateRangeSchema.optional(),
 });
 export type RoamingPeriodsRequest = z.infer<typeof RoamingPeriodsRequestSchema>;
