@@ -28,6 +28,7 @@ import { env } from '../env.js';
 import { featureState } from '../config/features.js';
 import { inviteOnlyCreateBefore, syncUserOnSessionCreate } from '../auth/invite-only.hook.js';
 import { devLogin } from '../auth/dev-login.plugin.js';
+import { signInMethods } from '../auth/sign-in-methods.plugin.js';
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -58,6 +59,7 @@ export const auth = betterAuth({
 
   // ── Plugins ────────────────────────────────────────────────────────────────
   plugins: [
+    signInMethods({ google: featureState(env, 'googleSignIn').configured }),
     // bearer: issues short-lived rotating session tokens as
     // Authorization: Bearer <token> — consumed by the Next.js client (§6.4).
     bearer(),

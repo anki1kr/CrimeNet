@@ -1,22 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
-import {
-    Field,
-    FieldDescription,
-    FieldGroup,
-    FieldSeparator,
-} from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "../lib/auth-client";
 import { authRoutes } from "../lib/auth-routes";
@@ -49,40 +37,54 @@ function GoogleIcon({ className }: { className?: string }) {
     );
 }
 
-export function LoginForm({
-    className,
-    ...props
-}: React.ComponentProps<"div">) {
+type GoogleState = "checking" | "ready" | "not-set-up" | "unreachable";
+
+/** Offers Google only where it has been set up: a button that cannot work is worse than none. */
+function useGoogleState(): GoogleState {
+    const [state, setState] = useState<GoogleState>("checking");
+
+    useEffect(() => {
+        let cancelled = false;
+        fetch("/api/auth/sign-in-methods")
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+            .then((body: { google?: boolean }) => {
+                if (!cancelled) setState(body.google ? "ready" : "not-set-up");
+            })
+            .catch(() => {
+                if (!cancelled) setState("unreachable");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    return state;
+}
+
+export function LoginForm({ className, ...props }: React.ComponentProps<"div">) {
     const searchParams = useSearchParams();
+    const google = useGoogleState();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const callbackUrl =
-        searchParams.get("callbackUrl") ?? authRoutes.dashboard;
-
-        /**
-         * If there's no callbackUrl param (e.g. someone navigated to /login directly, not via a redirect), it falls back to authRoutes.dashboard — a sensible default.
-
-One subtlety worth noting: only the pathname is preserved, not the full URL — so in my example above, ?tab=pdf would be lost across the login round-trip unless someone deliberately extended this to also forward request.nextUrl.search. Minor, but worth knowing if a protected page ever relies on query params for its initial state.
-         */
+    // Only a path on this site: the value comes from the address bar.
+    const asked = searchParams.get("callbackUrl") ?? "";
+    const callbackUrl = asked.startsWith("/") && !asked.startsWith("//") ? asked : authRoutes.dashboard;
 
     async function handleGoogleSignIn() {
         setIsLoading(true);
         setError(null);
 
-        const { data, error } = await signIn.social({
-            provider: "google",
-            callbackURL: callbackUrl,
-        });
+        const { data, error } = await signIn.social({ provider: "google", callbackURL: callbackUrl });
 
         if (error) {
-            setError(error.message ?? "Something went wrong. Please try again.");
+            setError(error.message ?? "Sign-in did not work. Try again.");
             setIsLoading(false);
             return;
         }
 
         if (data?.url && data.redirect) {
-            window.location.href = data.url;// ← the actual navigation happens here
+            window.location.href = data.url;
             return;
         }
 
@@ -91,52 +93,46 @@ One subtlety worth noting: only the pathname is preserved, not the full URL — 
 
     return (
         <div className={cn("flex flex-col gap-6", className)} {...props}>
-            <Card>
-                <CardHeader className="text-center">
-                    <CardTitle className="text-xl">Welcome back</CardTitle>
-                    <CardDescription>
-                    Sign in with Google to continue to CrimeNet
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <form
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            void handleGoogleSignIn();
-                        }}
-                    >
-                        <FieldGroup>
-                            <Field>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    className="w-full"
-                                    disabled={isLoading}
-                                >
-                                    {isLoading ? (
-                                        <Spinner />
-                                    ) : (
-                                        <GoogleIcon />
-                                    )}
-                                    Continue with Google
-                                </Button>
-                                <FieldDescription className="text-center">
-                                    By continuing, you agree to our terms of
-                                    service and privacy policy.
-                                </FieldDescription>
-                            </Field>
-                            <FieldSeparator>Secure sign-in</FieldSeparator>
-                            {error ? (
-                                <p className="text-center text-sm text-destructive">
-                                    {error}
-                                </p>
-                            ) : null}
-                        </FieldGroup>
-                    </form>
-                </CardContent>
-            </Card>
+            <header className="space-y-2">
+                <Link href="/" className="text-sm font-semibold text-primary">
+                    CrimeNet
+                </Link>
+                <h1 className="text-2xl font-semibold">Sign in</h1>
+                <p className="text-sm text-muted-foreground">
+                    Access is by invitation. Your role and your case assignments decide what you can open.
+                </p>
+            </header>
+
+            {google === "checking" && (
+                <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Spinner /> Checking how you can sign in…
+                </p>
+            )}
+            {google === "ready" && (
+                <Button type="button" className="w-full" disabled={isLoading} onClick={() => void handleGoogleSignIn()}>
+                    {isLoading ? <Spinner /> : <GoogleIcon className="rounded-sm bg-white p-px" />}
+                    Continue with Google
+                </Button>
+            )}
+            {google === "not-set-up" && (
+                <p className="border-l-2 border-attention pl-3 text-sm">
+                    Google sign-in is not set up on this installation. Whoever runs it has to add the Google client
+                    id and secret.
+                </p>
+            )}
+            {google === "unreachable" && (
+                <p role="alert" className="border-l-2 border-threat pl-3 text-sm">
+                    The server could not be reached. Reload the page to try again.
+                </p>
+            )}
+            {error && (
+                <p role="alert" className="border-l-2 border-threat pl-3 text-sm">
+                    {error}
+                </p>
+            )}
+
             {/* Full navigation so the server sees the new session cookie. */}
-            <DevLoginPanel onSignedIn={() => window.location.assign(callbackUrl.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : authRoutes.dashboard)} />
+            <DevLoginPanel onSignedIn={() => window.location.assign(callbackUrl)} />
         </div>
     );
 }

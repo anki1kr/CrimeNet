@@ -48,14 +48,14 @@ export function DevLoginPanel({ onSignedIn }: { onSignedIn: () => void }) {
     if (accounts.length === 0) return null;
 
     return (
-        <section aria-label="Sample accounts" className="flex flex-col gap-2 rounded-lg border p-4">
+        <section aria-label="Sample accounts" className="flex flex-col gap-3 border-t pt-4">
             <h2 className="text-sm font-medium">Sample accounts (local use only)</h2>
             <div className="grid grid-cols-2 gap-2">
                 {accounts.map((account) => (
                     <Button
                         key={account.role}
                         type="button"
-                        variant="secondary"
+                        variant="outline"
                         size="sm"
                         disabled={busy !== null}
                         onClick={() => void signIn(account.role)}
