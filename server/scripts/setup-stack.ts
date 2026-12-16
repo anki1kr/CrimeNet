@@ -34,4 +34,11 @@ if (env.AUTH_DEV_LOGIN && env.NODE_ENV !== 'production') {
   await prisma.$disconnect();
   console.log('Sample sign-in accounts ready.');
 }
+if (env.BOOTSTRAP_ADMIN_EMAIL) {
+  const { default: prisma } = await import('../src/lib/db.js');
+  const { inviteFirstAdmin } = await import('../src/auth/first-admin.js');
+  const outcome = await inviteFirstAdmin(prisma, env.BOOTSTRAP_ADMIN_EMAIL);
+  await prisma.$disconnect();
+  console.log(outcome === 'invited' ? 'Administrator invitation created.' : 'Administrator already invited.');
+}
 process.exit(0);
