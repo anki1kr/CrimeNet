@@ -81,6 +81,23 @@ export function createAnchorRouter(pool: Pool) {
     }
   });
 
+  // Every batch of one type, oldest first, so a verifier need not trust the caller's own records.
+  router.get('/batches', async (req, res) => {
+    const type = String(req.query['type'] ?? '');
+    if (!VALID_TYPES.has(type)) return res.status(400).json({ error: 'A known type is required' });
+    try {
+      const found = await pool.query(
+        'SELECT seq, resource_id, payload_hash FROM ledger_entry WHERE type = $1 ORDER BY seq ASC LIMIT 10000',
+        [type]
+      );
+      return res.json({
+        entries: found.rows.map((row) => ({ seq: Number(row.seq), resourceId: row.resource_id, payloadHash: row.payload_hash })),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
   router.get('/verify-chain', async (req, res) => {
     const fromSeq = parseInt(String(req.query['fromSeq'] ?? '1'), 10);
     const toSeq = parseInt(String(req.query['toSeq'] ?? fromSeq + 999), 10);

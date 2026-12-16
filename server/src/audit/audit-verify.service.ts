@@ -1,6 +1,7 @@
 /** Walks the whole audit log in batches and remembers the last result of this process. */
 import prisma from '../lib/db.js';
 import { checkRows, GENESIS, type ChainFailure, type ChainRow } from './audit-chain.js';
+import { verifyAnchoredBatches, type AnchoredCheck } from './audit-anchor.service.js';
 
 const BATCH = 1000;
 const MAX_REPORTED = 50;
@@ -11,6 +12,7 @@ export interface ChainCheck {
   invalidCount: number;
   failures: ChainFailure[];
   checkedAt: string;
+  anchored: AnchoredCheck;
 }
 
 let last: ChainCheck | null = null;
@@ -60,8 +62,13 @@ export async function verifyAuditLog(): Promise<ChainCheck> {
     if (rows.length < BATCH) break;
   }
 
+  const anchored = await verifyAnchoredBatches();
+  const sound = invalidCount === 0 && anchored.mismatched.length === 0;
+
   last = {
-    status: checkedCount === 0 ? 'empty' : invalidCount === 0 ? 'valid' : 'invalid',
+    // A batch that no longer matches the ledger is a broken log even when every row agrees with the next.
+    status: checkedCount === 0 && anchored.mismatched.length === 0 ? 'empty' : sound ? 'valid' : 'invalid',
+    anchored,
     checkedCount,
     invalidCount,
     failures,

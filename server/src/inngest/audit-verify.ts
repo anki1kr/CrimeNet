@@ -17,6 +17,7 @@ export const verifyAuditChain = inngest.createFunction(
       await raiseSystemAlert('AUDIT_CHAIN_BROKEN', 'CRITICAL', 'audit-log', {
         invalidCount: check.invalidCount,
         firstSeq: check.failures[0]?.seq ?? null,
+        anchoredMismatch: check.anchored.mismatched[0] ?? null,
       });
       return check;
     });

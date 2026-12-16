@@ -2,6 +2,7 @@ import { vectorReconciler } from './vector-reconciler.js';
 import { zoneRiskRecompute } from './zone-risk-recompute.js';
 import { auditThreatMonitor } from './audit-threat-monitor.js';
 import { verifyAuditChain } from './audit-verify.js';
+import { anchorAuditLog } from './audit-anchor.js';
 import { flagBreakGlassReviews } from './break-glass-review.js';
 import { retryLedgerAnchor } from './ledger-anchor-retry.js';
 import { processEvidence } from './functions/process-evidence.js';
@@ -20,6 +21,7 @@ export const functions = [
   zoneRiskRecompute,
   auditThreatMonitor,
   verifyAuditChain,
+  anchorAuditLog,
   flagBreakGlassReviews,
   retryLedgerAnchor,
   graphProjector,

@@ -128,6 +128,24 @@ export async function anchorOnLedger(payload: AnchorPayload): Promise<AnchorResp
   }
 }
 
+export interface LedgerBatch {
+  seq: number;
+  resourceId: string | null;
+  payloadHash: string;
+}
+
+/** Every anchored entry of one type, oldest first. null when the ledger cannot be asked. */
+export async function listLedgerBatches(type: AnchorPayload['type']): Promise<LedgerBatch[] | null> {
+  try {
+    const res = await fetchWithRetry(`${LEDGER_URL}/anchor/batches?type=${type}`, { headers: serviceHeaders() });
+    if (!res.ok) throw new Error(`Ledger answered ${res.status}`);
+    return ((await res.json()) as { entries: LedgerBatch[] }).entries;
+  } catch (err) {
+    logger.warn({ type, err: err instanceof Error ? err.message : String(err) }, '[ledger] batches not read');
+    return null;
+  }
+}
+
 export interface WarrantVerifyResult {
   hasAccess: boolean;
   warrantId?: string;
