@@ -89,6 +89,11 @@ export type RoamingPeriodsRequest = z.infer<typeof RoamingPeriodsRequestSchema>;
 
 // ── Response types (exported for OpenAPI) ───────────────────────────────────
 
+export interface CaseNumberRow {
+  number:    string;
+  callCount: number;
+}
+
 export interface CommonNumberRow {
   number:       string;
   targetCount:  number;   // how many of the supplied targets contacted this number

@@ -1,77 +1,84 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CasePicker } from '@/features/cases/components/case-picker';
+import { useCaseNumbers, type NumberRow } from '../api/use-cdr';
+import { BusyHours, Common, Contacts, Swaps } from './analysis-tables';
+
+function NumberSelect({ label, value, numbers, onChange }: {
+  label: string;
+  value: string;
+  numbers: NumberRow[];
+  onChange: (number: string) => void;
+}) {
+  return (
+    <NativeSelect aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <NativeSelectOption value="">{label}...</NativeSelectOption>
+      {numbers.map((row) => (
+        <NativeSelectOption key={row.number} value={row.number}>
+          {row.number} ({row.callCount} calls)
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
+}
+
+function Analyses({ caseId }: { caseId: string }) {
+  const numbers = useCaseNumbers(caseId);
+  const [target, setTarget] = useState('');
+  const [second, setSecond] = useState('');
+
+  if (numbers.error) return <p role="alert" className="text-destructive">{numbers.error.message}</p>;
+  if (!numbers.data) return <p role="status">Reading the call records...</p>;
+  if (numbers.data.rows.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        This case has no call records yet. Import a CDR file from the{' '}
+        <Link href={`/cases/${caseId}`} className="underline">case evidence</Link>.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <NumberSelect label="Choose a number" value={target} numbers={numbers.data.rows} onChange={setTarget} />
+      {!target ? (
+        <p className="text-muted-foreground">Choose a number to analyse its calls.</p>
+      ) : (
+        <Tabs defaultValue="contacts">
+          <TabsList>
+            <TabsTrigger value="contacts">Who it calls</TabsTrigger>
+            <TabsTrigger value="hours">Busy hours</TabsTrigger>
+            <TabsTrigger value="swaps">Handset and SIM</TabsTrigger>
+            <TabsTrigger value="common">Common contacts</TabsTrigger>
+          </TabsList>
+          <TabsContent value="contacts"><Contacts caseId={caseId} target={target} /></TabsContent>
+          <TabsContent value="hours"><BusyHours caseId={caseId} target={target} /></TabsContent>
+          <TabsContent value="swaps"><Swaps caseId={caseId} target={target} /></TabsContent>
+          <TabsContent value="common" className="space-y-3">
+            <NumberSelect label="Compare with" value={second}
+              numbers={numbers.data.rows.filter((row) => row.number !== target)} onChange={setSecond} />
+            <Common caseId={caseId} targets={second && second !== target ? [target, second] : [target]} />
+          </TabsContent>
+        </Tabs>
+      )}
+    </div>
+  );
+}
 
 export function CdrWorkspace() {
   const t = useTranslations('CDR');
+  const [caseId, setCaseId] = useState('');
 
   return (
-    <div className="flex flex-col gap-4 p-4 h-full">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">{t('title')}</h2>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
-        <div className="md:col-span-1 space-y-4 flex flex-col">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('towerDump')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* Form placeholder */}
-              <div className="space-y-2 text-sm">
-                <div>Warrant Status: <span className="text-green-600 font-semibold">APPROVED</span></div>
-                <button className="w-full border rounded p-2 bg-muted/50 hover:bg-muted">Request Dump</button>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="flex-1 overflow-hidden flex flex-col">
-            <CardHeader>
-              <CardTitle>{t('commonNumbers')}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 overflow-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Number</TableHead>
-                    <TableHead>Count</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow><TableCell>+919876543210</TableCell><TableCell>45</TableCell></TableRow>
-                  <TableRow><TableCell>+919876543211</TableCell><TableCell>32</TableCell></TableRow>
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
-        
-        <div className="md:col-span-2 space-y-4 flex flex-col">
-          <Card className="flex-1 flex flex-col">
-            <CardHeader>
-              <CardTitle>{t('coverageArea')} & {t('heatmap')}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 p-0 relative min-h-[400px]">
-              {/* deck.gl map placeholder */}
-              <div className="absolute inset-0 bg-muted flex items-center justify-center">
-                <span className="text-muted-foreground">[Deck.gl Map Rendered Here]</span>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('imeiImsiSwap')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-24 bg-muted/50 rounded flex items-center justify-center border-dashed border-2">
-                Timeline visualization
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4 p-4">
+      <h1 className="text-2xl font-bold">{t('title')}</h1>
+      <CasePicker value={caseId} onChange={setCaseId} />
+      {caseId ? <Analyses key={caseId} caseId={caseId} /> : null}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
   RoamingPeriodsRequestSchema,
 } from '../cdr/cdr.schemas.js';
 import { commonNumbers }      from '../cdr/common-numbers.service.js';
+import { caseNumbers }        from '../cdr/numbers.service.js';
 import { topContacts, firstLastContact } from '../cdr/top-contacts.service.js';
 import { imeiImsiMap, locationContinuityScore } from '../cdr/imei-imsi.service.js';
 import { towerDump }          from '../cdr/tower-dump.service.js';
@@ -71,6 +72,11 @@ async function auditTowerDump(req: Request, params: unknown) {
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────────────
+
+export async function getNumbers(req: Request, res: Response) {
+  await auditCdr(req, { analysis: 'numbers' });
+  AppResponse.ok(res, 'Numbers in this case', await caseNumbers(caseId(req)));
+}
 
 export async function getCommonNumbers(req: Request, res: Response) {
   const body = CommonNumbersRequestSchema.safeParse(req.body);

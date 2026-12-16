@@ -2326,6 +2326,32 @@
         }
       }
     },
+    "/api/cases/{caseId}/cdr/numbers": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{caseId}/cdr/common-numbers": {
       "post": {
         "parameters": [

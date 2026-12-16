@@ -15,6 +15,7 @@ const caseResolver = async (req: any) => req.params.caseId;
 // All endpoints require 'read' access to 'cdr' for the specific case
 cdrRouter.use(requirePermission('cdr', 'read', { caseResolver }));
 
+cdrRouter.get('/numbers', asyncHandler(cdrController.getNumbers));
 cdrRouter.post('/common-numbers', asyncHandler(cdrController.getCommonNumbers));
 cdrRouter.post('/top-contacts', asyncHandler(cdrController.getTopContacts));
 cdrRouter.post('/first-last', asyncHandler(cdrController.getFirstLast));

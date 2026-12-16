@@ -1,73 +1,63 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download } from 'lucide-react';
+import { CasePicker } from '@/features/cases/components/case-picker';
+import { useMoneyMap } from '../api/use-money';
+import { AccountDetail } from './account-detail';
+
+function Accounts({ caseId }: { caseId: string }) {
+  const map = useMoneyMap(caseId);
+  const [chosen, setChosen] = useState('');
+
+  if (map.error) return <p role="alert" className="text-destructive">{map.error.message}</p>;
+  if (!map.data) return <p role="status">Reading the transfers...</p>;
+
+  const accounts = map.data.nodes.filter((node) => node.type === 'ACCOUNT');
+  if (accounts.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        This case has no bank transfers yet. Import a bank statement from the{' '}
+        <Link href={`/cases/${caseId}`} className="underline">case evidence</Link>.
+      </p>
+    );
+  }
+  const names = new Map(accounts.map((account) => [account.id, account.label]));
+  const nameOf = (id: string) => names.get(id) ?? 'unknown account';
+
+  return (
+    <div className="space-y-4">
+      <ul className="flex flex-wrap gap-2" aria-label="Accounts in this case">
+        {accounts.map((account) => (
+          <li key={account.id}>
+            <Button variant={chosen === account.id ? 'default' : 'outline'} size="sm" aria-pressed={chosen === account.id}
+              onClick={() => setChosen(account.id)}>
+              {account.label}
+              {account.isCashOutPoint ? ' · passes money on' : ''}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {chosen ? (
+        <AccountDetail key={chosen} caseId={caseId} accountId={chosen} nameOf={nameOf} />
+      ) : (
+        <p className="text-muted-foreground">Choose an account to follow its money.</p>
+      )}
+    </div>
+  );
+}
 
 export function MoneyWorkspace() {
   const t = useTranslations('Money');
+  const [caseId, setCaseId] = useState('');
 
   return (
-    <div className="flex flex-col gap-4 p-4 h-full">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">{t('title')}</h2>
-        <Button variant="outline"><Download className="mr-2 h-4 w-4" /> {t('watchList')} Export</Button>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
-        <Card className="flex flex-col h-full">
-          <CardHeader>
-            <CardTitle>{t('muleScore')} & Fired Rules</CardTitle>
-          </CardHeader>
-          <CardContent className="flex-1 overflow-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Score</TableHead>
-                  <TableHead>Rules</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell>1234567890</TableCell>
-                  <TableCell className="text-red-600 font-bold">95</TableCell>
-                  <TableCell className="text-xs">Rapid Cash Out, High Frequency</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>0987654321</TableCell>
-                  <TableCell className="text-orange-500 font-bold">72</TableCell>
-                  <TableCell className="text-xs">Dormant Account Active</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-        
-        <div className="space-y-4 flex flex-col h-full">
-          <Card className="flex-1">
-            <CardHeader>
-              <CardTitle>Trail Explorer</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-full min-h-[200px] bg-muted/50 rounded border-dashed border-2 flex items-center justify-center">
-                Path search visualization
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card className="flex-1">
-            <CardHeader>
-              <CardTitle>{t('upiGraph')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-full min-h-[200px] bg-muted/50 rounded border-dashed border-2 flex items-center justify-center">
-                UPI Handle Graph
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4 p-4">
+      <h1 className="text-2xl font-bold">{t('title')}</h1>
+      <CasePicker value={caseId} onChange={setCaseId} />
+      {caseId ? <Accounts key={caseId} caseId={caseId} /> : null}
     </div>
   );
 }

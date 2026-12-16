@@ -118,6 +118,15 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/cases/{caseId}/cdr/numbers',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
   method: 'post',
   path: '/api/cases/{caseId}/cdr/common-numbers',
   request: { params: z.object({ caseId: z.string() }), body: { content: { 'application/json': { schema: CommonNumbersRequestSchema } } } },
