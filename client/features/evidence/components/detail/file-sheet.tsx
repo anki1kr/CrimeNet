@@ -2,6 +2,7 @@
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useEvidenceDetail } from '../../api/file';
+import { CustodyPanel } from '../integrity/custody-panel';
 import { Integrity, ReadDetails, Steps } from './file-facts';
 import { PageView } from './page-view';
 
@@ -34,9 +35,14 @@ function FileBody({ fileId, page }: { fileId: string; page?: number }) {
         <p className="text-sm text-muted-foreground">This kind of file has no page view.</p>
       )}
       <Section title="Integrity">
-        <p className="text-xs break-all text-muted-foreground">SHA-256 at upload: <span className="font-mono">{evidence.sha256Hash}</span></p>
         <Integrity fileId={fileId} />
       </Section>
+      {/* A grant to view one file carries no fingerprint, so there is no history to draw. */}
+      {evidence.sha256Hash && (
+        <Section title="Chain of custody">
+          <CustodyPanel evidence={evidence} />
+        </Section>
+      )}
       <Section title="Picked out of the file">
         <ReadDetails entities={entities} />
       </Section>

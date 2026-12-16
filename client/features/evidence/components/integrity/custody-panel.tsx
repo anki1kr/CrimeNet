@@ -1,101 +1,109 @@
-import React from "react";
-import { format } from "date-fns";
-import { Upload, FileKey, Shield, Eye, Download, Activity } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { HashBadge } from "@/components/sentinel/core/hash-badge";
+'use client';
 
-type CustodyEvent = {
-  id: string;
-  type: "upload" | "hash" | "anchor" | "view" | "download";
-  timestamp: string;
-  actor: string;
-  details?: string;
-  hash?: string;
-};
+import { HashBadge } from '@/components/sentinel/core/hash-badge';
+import { Button } from '@/components/ui/button';
+import { useCan } from '@/lib/hooks/use-can';
+import { useLedgerRecord, type EvidenceDetail } from '../../api/file';
 
-interface CustodyPanelProps {
-  evidenceId: string;
-  events: CustodyEvent[];
+const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+const ORIGINS = { UPLOAD: 'Uploaded to the case', CHAT: 'Attached in the case chat', BULK: 'Added in a bulk upload' };
+
+interface CustodyEvent {
+  key: string;
+  title: string;
+  at?: string;
+  details: string[];
+  hashes: Array<[label: string, value: string]>;
 }
 
-const EVENT_ICONS = {
-  upload: <Upload className="h-4 w-4 text-blue-500" />,
-  hash: <FileKey className="h-4 w-4 text-purple-500" />,
-  anchor: <Shield className="h-4 w-4 text-green-500" />,
-  view: <Eye className="h-4 w-4 text-gray-500" />,
-  download: <Download className="h-4 w-4 text-amber-500" />,
-};
+/** Only what the server recorded about this file, oldest first. */
+function eventsOf(evidence: EvidenceDetail['evidence']): CustodyEvent[] {
+  const received: CustodyEvent = {
+    key: 'received',
+    title: 'Received',
+    at: evidence.uploadedAt,
+    details: [
+      ...(evidence.origin ? [ORIGINS[evidence.origin]] : []),
+      evidence.uploadedById ? `By account ${evidence.uploadedById}` : 'The uploading account is not recorded',
+    ],
+    hashes: [
+      ['SHA-256', evidence.sha256Hash],
+      ...(evidence.sha512Hash ? [['SHA-512', evidence.sha512Hash] as [string, string]] : []),
+    ],
+  };
+  const copies = (evidence.artifacts ?? []).map((copy): CustodyEvent => ({
+    key: copy.id,
+    title: `Copy made: ${copy.kind.toLowerCase().replaceAll('_', ' ')}`,
+    at: copy.createdAt,
+    details: [`Made with ${copy.tool} ${copy.toolVersion}`],
+    hashes: [['SHA-256', copy.sha256]],
+  }));
+  const anchor: CustodyEvent = {
+    key: 'ledger',
+    title: evidence.ledgerTxId ? 'Fingerprint recorded on the ledger' : 'Not yet recorded on the ledger',
+    details: [],
+    hashes: [],
+  };
+  return [received, ...[...copies].sort((a, b) => Date.parse(a.at!) - Date.parse(b.at!)), anchor];
+}
 
-const EVENT_LABELS = {
-  upload: "Uploaded to Platform",
-  hash: "Cryptographic Hash Generated",
-  anchor: "Anchored to Ledger",
-  view: "Evidence Viewed",
-  download: "Evidence Downloaded",
-};
-
-export function CustodyPanel({ evidenceId, events }: CustodyPanelProps) {
-  // Sort events newest first
-  const sortedEvents = [...events].sort((a, b) => 
-    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-  );
+function LedgerRecord({ fileId, sha256 }: { fileId: string; sha256: string }) {
+  const record = useLedgerRecord(fileId, sha256);
+  const allowed = useCan('evidence', 'verify');
+  const found = record.data;
+  if (!allowed) return null;
 
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <Activity className="h-5 w-5 text-muted-foreground" />
-          <CardTitle>Chain of Custody</CardTitle>
-        </div>
-        <CardDescription>
-          Immutable audit log for evidence ID: {evidenceId}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="relative border-l border-muted ml-3 space-y-6">
-          {sortedEvents.map((event, index) => (
-            <div key={event.id} className="relative pl-6">
-              {/* Timeline dot/icon */}
-              <div className="absolute -left-3 top-0.5 bg-background border border-muted rounded-full p-1">
-                {EVENT_ICONS[event.type]}
-              </div>
-              
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm">
-                    {EVENT_LABELS[event.type]}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {format(new Date(event.timestamp), "PP p")}
-                  </span>
-                </div>
-                
-                <div className="text-sm text-muted-foreground">
-                  by <span className="font-medium text-foreground">{event.actor}</span>
-                </div>
-
-                {event.details && (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {event.details}
-                  </div>
-                )}
-
-                {event.hash && (
-                  <div className="mt-2">
-                    <HashBadge hash={event.hash} verified={event.type === "anchor"} />
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {sortedEvents.length === 0 && (
-            <div className="text-sm text-muted-foreground pl-4 py-2">
-              No custody events recorded yet.
-            </div>
+    <div className="space-y-2">
+      <Button size="sm" variant="outline" disabled={record.isPending} onClick={() => record.mutate()}>
+        {record.isPending ? 'Asking the ledger...' : 'Show ledger proof'}
+      </Button>
+      {record.error && <p role="alert" className="text-sm text-destructive">{record.error.message}</p>}
+      {found && found.seq === undefined && (
+        <p role="status" className="rounded-md border border-destructive p-3 text-sm text-destructive">
+          The ledger has no entry for this file.
+        </p>
+      )}
+      {found && found.seq !== undefined && (
+        <div role="status" className={`space-y-1 rounded-md border p-3 text-sm ${found.verified ? 'border-verified' : 'border-destructive text-destructive'}`}>
+          <p className="font-medium">
+            {found.verified
+              ? `Ledger entry ${found.seq} holds this fingerprint.`
+              : `Ledger entry ${found.seq} holds a different fingerprint.`}
+          </p>
+          {found.entryHash && (
+            <p className="flex flex-wrap items-center gap-2">Entry hash <HashBadge hash={found.entryHash} /></p>
           )}
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
+  );
+}
+
+/** Where a file has been, from receipt to the ledger. */
+export function CustodyPanel({ evidence }: { evidence: EvidenceDetail['evidence'] }) {
+  return (
+    <div className="space-y-3">
+      <ol className="space-y-3 border-l pl-4 text-sm">
+        {eventsOf(evidence).map((event) => (
+          <li key={event.key} className="space-y-1">
+            <p className="font-medium">{event.title}</p>
+            {event.at && <p className="text-xs text-muted-foreground">{when.format(new Date(event.at))}</p>}
+            {event.details.map((line) => (
+              <p key={line} className="text-xs break-all text-muted-foreground">{line}</p>
+            ))}
+            {event.hashes.map(([label, value]) => (
+              <p key={label} className="flex flex-wrap items-center gap-2 text-xs">
+                {label} <HashBadge hash={value} />
+              </p>
+            ))}
+          </li>
+        ))}
+      </ol>
+      <LedgerRecord fileId={evidence.id} sha256={evidence.sha256Hash} />
+      <p className="text-xs text-muted-foreground">
+        Views and downloads are written to the audit log. This panel cannot list them.
+      </p>
+    </div>
   );
 }

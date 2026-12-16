@@ -13,6 +13,11 @@ export interface EvidenceDetail {
     sha256Hash: string;
     sizeBytes: string | number;
     uploadedAt: string;
+    origin?: 'UPLOAD' | 'CHAT' | 'BULK';
+    uploadedById?: string | null;
+    sha512Hash?: string;
+    ledgerTxId?: string | null;
+    artifacts?: { id: string; kind: string; sha256: string; tool: string; toolVersion: string; createdAt: string }[];
   };
   entities: { id: string; label: string; text: string }[];
 }
@@ -67,6 +72,25 @@ export function useIntegrityCheck(id: string) {
         headers: INLINE_ERRORS,
       })) as ApiResult;
       return unwrap<IntegrityCheck>(result, (value) => typeof value.verified === 'boolean');
+    },
+  });
+}
+
+/** What the ledger holds for this file. No `seq` means it holds nothing. */
+export interface LedgerRecord {
+  verified: boolean;
+  seq?: number;
+  entryHash?: string;
+}
+
+export function useLedgerRecord(id: string, sha256: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const result = (await apiClient.POST('/api/ledger/verify-hash', {
+        body: { resourceType: 'EvidenceFile', resourceId: id, payloadHash: sha256 },
+        headers: INLINE_ERRORS,
+      })) as ApiResult;
+      return unwrap<LedgerRecord>(result, (value) => typeof value.verified === 'boolean');
     },
   });
 }
