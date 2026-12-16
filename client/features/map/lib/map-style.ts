@@ -67,6 +67,24 @@ const PALETTES: Record<MapTheme, ThemePalette> = {
   },
 };
 
+/** A blank background, for a server that has no street map tiles installed. */
+export function getPlainStyle(theme: MapTheme): StyleSpecification {
+  return {
+    version: 8,
+    sources: {},
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': PALETTES[theme].background } }],
+  };
+}
+
+export async function hasBasemap(tilesUrl: string): Promise<boolean> {
+  try {
+    const reply = await fetch(tilesUrl.replace(/^pmtiles:\/\//, ''), { method: 'HEAD' });
+    return reply.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function getMapStyle(
   tilesUrl: string,
   theme: MapTheme,

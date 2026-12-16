@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
 
 import { MAP_TILES_URL, MAP_STYLE_NAME, MAP_INITIAL_VIEW, MAP_ATTRIBUTION } from '../lib/map-config';
 import { registerPMTilesProtocol } from '../lib/pmtiles-protocol';
-import { getMapStyle } from '../lib/map-style';
+import { getMapStyle, getPlainStyle, hasBasemap } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
 import { useMapZones, useMapIncidents, type LocationTrail } from '../hooks/use-map-data';
 import { useMapLayers } from '../hooks/use-map-layers';
@@ -111,6 +111,12 @@ export function MapView() {
 
   const [webGLAvailable] = useState(detectWebGL);
   const [mapReady, setMapReady] = useState(false);
+  /** Unknown until the server has been asked for the tile file. */
+  const [basemap, setBasemap] = useState<boolean>();
+
+  useEffect(() => {
+    void hasBasemap(MAP_TILES_URL).then(setBasemap);
+  }, []);
   const [coordinate, setCoordinate] = useState<[number, number] | undefined>();
 
   // Layer state
@@ -203,7 +209,7 @@ export function MapView() {
 
     const map = new maplibregl.Map({
       container: mapContainer.current,
-      style: getMapStyle(MAP_TILES_URL, theme),
+      style: getPlainStyle(theme),
       center: [MAP_INITIAL_VIEW.longitude, MAP_INITIAL_VIEW.latitude],
       zoom: MAP_INITIAL_VIEW.zoom,
       bearing: MAP_INITIAL_VIEW.bearing,
@@ -240,6 +246,16 @@ export function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webGLAvailable]);
 
+  // Open on the recorded incidents, once; after that the view is the officer's.
+  const fittedRef = useRef(false);
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || fittedRef.current || incidents.length === 0) return;
+    const bounds = new maplibregl.LngLatBounds();
+    for (const incident of incidents) bounds.extend([incident.lng, incident.lat]);
+    mapRef.current.fitBounds(bounds, { padding: 120, maxZoom: 11, duration: 0 });
+    fittedRef.current = true;
+  }, [mapReady, incidents]);
+
   // Sync layers to overlay
   useEffect(() => {
     if (overlayRef.current) {
@@ -247,12 +263,12 @@ export function MapView() {
     }
   }, [layers]);
 
-  // Swap style on theme change
+  // Swap style on theme change, and once the basemap is known to exist
   useEffect(() => {
     if (mapReady && mapRef.current) {
-      mapRef.current.setStyle(getMapStyle(MAP_TILES_URL, theme));
+      mapRef.current.setStyle(basemap ? getMapStyle(MAP_TILES_URL, theme) : getPlainStyle(theme));
     }
-  }, [theme, mapReady]);
+  }, [theme, mapReady, basemap]);
 
   // Time playback
   useEffect(() => {
@@ -332,7 +348,15 @@ export function MapView() {
       <MapSrTableAlternative zones={zonesQuery.data} incidents={incidentsQuery.data} />
 
       {/* MapLibre canvas */}
-      <div ref={mapContainer} className="absolute inset-0" data-testid="map-canvas" />
+      {/* The library's stylesheet forces `position: relative` on its container, so the wrapper positions it. */}
+      <div className="absolute inset-0">
+        <div ref={mapContainer} className="h-full w-full" data-testid="map-canvas" />
+      </div>
+      {basemap === false && (
+        <p role="status" className="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+          No street map tiles are installed on this server. Incidents are plotted on a blank background.
+        </p>
+      )}
 
       {/* Layer Manager (left side, overlaid) */}
       <div className="absolute left-0 top-0 bottom-20 z-10 flex items-start pointer-events-none">

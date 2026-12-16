@@ -47,7 +47,7 @@ function parseTheme(raw: string | undefined): MapTheme {
 }
 
 export const MAP_TILES_URL: string =
-  process.env.NEXT_PUBLIC_MAP_TILES_URL ?? '/tiles/india.pmtiles';
+  process.env.NEXT_PUBLIC_MAP_TILES_URL || '/tiles/india.pmtiles';
 
 export const MAP_STYLE_NAME: MapTheme = parseTheme(
   process.env.NEXT_PUBLIC_MAP_STYLE,
