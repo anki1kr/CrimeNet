@@ -70,7 +70,7 @@ export const ENV_DOCS: Record<keyof Env, EnvDoc> = {
   OIDC_CLIENT_ID: optional('Identity provider client id.'),
   OIDC_CLIENT_SECRET: optional('Identity provider client secret.'),
   OIDC_SCOPES: optional('Identity provider scopes, comma separated.'),
-  AUTH_DEV_LOGIN: optional('true adds sample sign-in accounts. Local use only; refused in production.'),
+  AUTH_DEV_LOGIN: optional('true adds sample sign-in accounts. Local use only; refused in production.', 'true'),
   AUTH_PROVIDERS: optional('Enabled sign-in providers.'),
   BETTER_AUTH_COOKIE_PREFIX: optional('Cookie name prefix.'),
   REQUIRE_MFA: optional('Require a second factor.'),

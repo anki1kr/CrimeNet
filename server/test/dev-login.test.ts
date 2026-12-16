@@ -20,6 +20,11 @@ const LOCAL: Record<string, string> = {
 };
 
 describe('AUTH_DEV_LOGIN setting', () => {
+  it('is on in the local example file, or a new install would have no way to sign in', async () => {
+    const example = await Bun.file(new URL('../../.env.example', import.meta.url)).text();
+    expect(example.split(/\r?\n/)).toContain('AUTH_DEV_LOGIN=true');
+  });
+
   it('is off unless asked for', () => {
     const result = parseEnv(LOCAL);
     expect(result.success && result.data.AUTH_DEV_LOGIN).toBeFalse();
