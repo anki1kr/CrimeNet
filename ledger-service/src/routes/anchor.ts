@@ -9,6 +9,8 @@ const VALID_TYPES = new Set([
   'ER_DECISION', 'EXPORT_MANIFEST',
 ]);
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function createAnchorRouter(pool: Pool) {
   const router = express.Router();
   const chain = new PostgresChainProvider(pool);
@@ -49,6 +51,35 @@ export function createAnchorRouter(pool: Pool) {
     }
   });
 
+  router.get('/verify/:id', async (req, res) => {
+    if (!UUID.test(req.params.id as string)) return res.status(404).json({ error: 'Entry not found' });
+    try {
+      const result = await chain.verifyEntry(req.params.id as string);
+      if (!result) return res.status(404).json({ error: 'Entry not found' });
+      return res.json(result);
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  // The newest entry anchored for a resource.
+  router.get('/entry', async (req, res) => {
+    const resourceType = String(req.query['resourceType'] ?? '');
+    const resourceId = String(req.query['resourceId'] ?? '');
+    if (!resourceType || !resourceId) return res.status(400).json({ error: 'resourceType and resourceId are required' });
+    try {
+      const found = await pool.query(
+        'SELECT seq, id, payload_hash, entry_hash FROM ledger_entry WHERE resource_type = $1 AND resource_id = $2 ORDER BY seq DESC LIMIT 1',
+        [resourceType, resourceId]
+      );
+      const row = found.rows[0];
+      if (!row) return res.status(404).json({ error: 'Entry not found' });
+      return res.json({ seq: Number(row.seq), id: row.id, payloadHash: row.payload_hash, entryHash: row.entry_hash });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
   router.get('/verify-chain', async (req, res) => {
     const fromSeq = parseInt(String(req.query['fromSeq'] ?? '1'), 10);
     const toSeq = parseInt(String(req.query['toSeq'] ?? fromSeq + 999), 10);
@@ -72,7 +103,7 @@ export function createAnchorRouter(pool: Pool) {
     const offset = (page - 1) * limit;
     try {
       const result = await pool.query(
-        'SELECT seq, id, type, resource_type, resource_id, entry_hash, created_at FROM ledger_entry ORDER BY seq DESC LIMIT $1 OFFSET $2',
+        'SELECT seq, id, type, resource_type, resource_id, version, payload_hash, prev_hash, entry_hash, signature, signer_key_id, created_at FROM ledger_entry ORDER BY seq DESC LIMIT $1 OFFSET $2',
         [limit, offset]
       );
       const countResult = await pool.query('SELECT COUNT(*) FROM ledger_entry');

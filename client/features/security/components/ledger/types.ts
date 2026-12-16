@@ -1,33 +1,36 @@
-export type ObjectCategory = 'all' | 'evidence' | 'checkpoint' | 'export' | 'warrant';
+export type LedgerCategory = 'evidence' | 'checkpoint' | 'export' | 'warrant';
+export type ObjectCategory = 'all' | LedgerCategory;
 
-export interface MerkleProofStep {
-  hash: string;
-  direction: 'left' | 'right';
-  level: number;
-}
-
-export interface AnchoredObject {
+/** One row of the ledger, exactly as the ledger service stores it. */
+export interface LedgerRow {
   seq: number;
   id: string;
   type: string;
-  category: 'evidence' | 'checkpoint' | 'export' | 'warrant';
+  category: LedgerCategory;
   resourceType: string;
-  resourceId: string;
-  title: string;
+  resourceId: string | null;
   payloadHash: string;
   entryHash: string;
-  prevHash: string;
-  signature: string;
-  signerKeyId: string;
   createdAt: string;
-  verified: boolean;
-  caseId?: string;
-  checkpointRoot?: string;
-  merkleProof?: MerkleProofStep[];
 }
 
-export interface ChainStatusReport {
+export interface EntryCheck {
+  valid: boolean;
+  reason?: string;
+}
+
+/** The result of asking: an answer, or the fact that nothing could be checked. */
+export type Verification = EntryCheck | 'checking' | 'unavailable';
+
+export interface ChainCheck {
   intact: boolean;
   checkedCount: number;
-  timestamp: string;
+  reason?: string;
+  checkedAt: string;
+}
+
+export interface LedgerProof {
+  entry: { prevHash: string; entryHash: string; signature: string; signerKeyId: string };
+  merkleProof: string[] | null;
+  checkpointRoot: string | null;
 }

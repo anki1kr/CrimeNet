@@ -23,6 +23,12 @@ function buildFakePool(entries: any[] = []): Pool {
     if (s.includes('pg_advisory_xact_lock') || s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK') {
       return { rows: [], rowCount: 0 };
     }
+    // Entry before a sequence number (chain linkage)
+    if (s.includes('WHERE seq < $1')) {
+      const [seq] = params ?? [];
+      const before = entries.filter(e => e.seq < Number(seq)).sort((a, b) => b.seq - a.seq);
+      return { rows: before.slice(0, 1).map(e => ({ entry_hash: e.entry_hash })), rowCount: before.length };
+    }
     // Head (latest entry_hash)
     if (s.includes('ORDER BY seq DESC LIMIT 1') && s.includes('entry_hash')) {
       const sorted = [...entries].sort((a, b) => b.seq - a.seq);
@@ -57,6 +63,10 @@ function buildFakePool(entries: any[] = []): Pool {
       const [from, to] = params ?? [];
       const found = entries.filter(e => e.seq >= from && e.seq <= to).sort((a, b) => a.seq - b.seq);
       return { rows: found, rowCount: found.length };
+    }
+    if (s.includes('SELECT * FROM ledger_entry WHERE id = ')) {
+      const [id] = params ?? [];
+      return { rows: entries.filter(e => e.id === id), rowCount: 1 };
     }
     // Checkpoint lookup (proof)
     if (s.includes('FROM ledger_checkpoint')) {
@@ -139,6 +149,39 @@ describe('PostgresChainProvider', () => {
     const check = await provider.verifyChain(1, 1);
     expect(check.intact).toBe(false);
     expect(check.badSeq).toBe(1);
+  });
+
+  async function three() {
+    const entries: any[] = [];
+    const provider = new PostgresChainProvider(buildFakePool(entries));
+    for (const n of [1, 2, 3]) {
+      await provider.anchor({ type: 'EVIDENCE_HASH', resourceType: 'EvidenceFile', resourceId: `ev-${n}`, payloadHash: sha256hex(`f${n}`) });
+    }
+    return { entries, provider };
+  }
+
+  it('detects a deleted entry', async () => {
+    const { entries, provider } = await three();
+    entries.splice(1, 1);
+    expect(await provider.verifyChain(1, 3)).toMatchObject({ intact: false, badSeq: 3 });
+    expect(await provider.verifyEntry('id-3')).toMatchObject({ valid: false, checks: { hash: true, link: false, signature: true } });
+  });
+
+  it('detects a rewritten entry whose hash was recomputed, by its signature', async () => {
+    const { entries, provider } = await three();
+    const row = entries[2];
+    row.payload_hash = sha256hex('forged');
+    const fields = { type: row.type, resourceType: row.resource_type, resourceId: row.resource_id, version: row.version, payloadHash: row.payload_hash, prevHash: row.prev_hash };
+    row.entry_hash = sha256hex(canonicalJson(fields) + row.prev_hash);
+    expect(await provider.verifyChain(1, 3)).toMatchObject({ intact: false, badSeq: 3 });
+    expect(await provider.verifyEntry('id-3')).toMatchObject({ valid: false, checks: { hash: true, link: true, signature: false } });
+  });
+
+  it('accepts an untouched entry, and a range that starts in the middle of the chain', async () => {
+    const { provider } = await three();
+    expect(await provider.verifyEntry('id-2')).toMatchObject({ valid: true, checks: { hash: true, link: true, signature: true } });
+    expect(await provider.verifyChain(2, 3)).toMatchObject({ intact: true, checkedCount: 2 });
+    expect(await provider.verifyEntry('id-9')).toBeNull();
   });
 
   it('canonicalJson produces stable output regardless of key insertion order', () => {

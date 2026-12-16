@@ -55,6 +55,47 @@ async function signHex(entryHash: string): Promise<string> {
   return Buffer.from(sig).toString('base64');
 }
 
+async function verifySignature(entryHash: string, signature: string, signerKeyId: string): Promise<boolean> {
+  // A signature made with another key cannot be proved here, so it does not count.
+  if (signerKeyId !== getSignerKeyId()) return false;
+  try {
+    const publicKey = await ed.getPublicKeyAsync(getSigningKey());
+    return await ed.verifyAsync(Buffer.from(signature, 'base64'), Buffer.from(entryHash, 'hex'), publicKey);
+  } catch {
+    return false;
+  }
+}
+
+export interface EntryChecks {
+  /** The stored fields still produce the stored hash. */
+  hash: boolean;
+  /** It points at the entry that precedes it (fails when one was removed or reordered). */
+  link: boolean;
+  /** The ledger's key signed this hash (fails when a row was rewritten and re-hashed). */
+  signature: boolean;
+}
+
+const GENESIS = '0'.repeat(64);
+
+async function checkRow(row: any, expectedPrev: string): Promise<EntryChecks> {
+  const fields: Record<string, unknown> = {
+    type: row.type, resourceType: row.resource_type, resourceId: row.resource_id,
+    version: row.version, payloadHash: row.payload_hash, prevHash: row.prev_hash,
+  };
+  return {
+    hash: sha256hex(canonicalJson(fields) + row.prev_hash) === row.entry_hash,
+    link: row.prev_hash === expectedPrev,
+    signature: await verifySignature(row.entry_hash, row.signature, row.signer_key_id),
+  };
+}
+
+function failure(checks: EntryChecks): string | undefined {
+  if (!checks.hash) return 'the stored content no longer matches its hash';
+  if (!checks.link) return 'it does not follow the entry before it';
+  if (!checks.signature) return 'its signature does not verify';
+  return undefined;
+}
+
 export interface LedgerEntry {
   seq: number;
   id: string;
@@ -192,23 +233,35 @@ export class PostgresChainProvider {
     return result.rows.length > 0 ? result.rows[0].entry_hash : '0'.repeat(64);
   }
 
+  private async hashBefore(seq: number | string): Promise<string> {
+    const previous = await this.pool.query('SELECT entry_hash FROM ledger_entry WHERE seq < $1 ORDER BY seq DESC LIMIT 1', [seq]);
+    return previous.rows[0]?.entry_hash ?? GENESIS;
+  }
+
+  /** Verifies one entry. `null` when there is no such entry. */
+  async verifyEntry(id: string): Promise<{ valid: boolean; seq: number; checks: EntryChecks; reason?: string } | null> {
+    const result = await this.pool.query('SELECT * FROM ledger_entry WHERE id = $1::uuid', [id]);
+    const row = result.rows[0];
+    if (!row) return null;
+    const checks = await checkRow(row, await this.hashBefore(row.seq));
+    const reason = failure(checks);
+    return { valid: !reason, seq: Number(row.seq), checks, reason };
+  }
+
   async verifyChain(fromSeq: number, toSeq: number): Promise<{ intact: boolean; checkedCount: number; badSeq?: number; reason?: string }> {
     const result = await this.pool.query(
       'SELECT * FROM ledger_entry WHERE seq BETWEEN $1 AND $2 ORDER BY seq ASC',
       [fromSeq, toSeq]
     );
     if (result.rows.length === 0) return { intact: true, checkedCount: 0 };
+    let previous = await this.hashBefore(result.rows[0].seq);
     for (let i = 0; i < result.rows.length; i++) {
       const row = result.rows[i];
-      const canonicalFields: Record<string, unknown> = {
-        type: row.type, resourceType: row.resource_type, resourceId: row.resource_id,
-        version: row.version, payloadHash: row.payload_hash, prevHash: row.prev_hash,
-      };
-      const canonical = canonicalJson(canonicalFields);
-      const expected = sha256hex(canonical + row.prev_hash);
-      if (expected !== row.entry_hash) {
-        return { intact: false, checkedCount: i, badSeq: row.seq, reason: 'Hash mismatch at seq ' + row.seq };
+      const reason = failure(await checkRow(row, previous));
+      if (reason) {
+        return { intact: false, checkedCount: i, badSeq: Number(row.seq), reason: `Entry ${row.seq}: ${reason}` };
       }
+      previous = row.entry_hash;
     }
     return { intact: true, checkedCount: result.rows.length };
   }

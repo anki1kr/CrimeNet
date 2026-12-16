@@ -4,14 +4,13 @@ import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import { AppResponse } from '../types/app-response.js';
-import { env } from '../env.js';
-import { serviceHeaders } from '../utils/service-headers.js';
+import { ledgerRead } from '../ledger/ledger-read.js';
+import { AppError } from '../types/app-error.js';
+import { z } from 'zod';
 
 export const ledgerRouter = Router();
 
 ledgerRouter.use(requireAuth);
-
-const LEDGER_URL = env.LEDGER_SERVICE_URL;
 
 // GET /api/ledger/tx-history — paginated, never a full-table scan
 ledgerRouter.get('/tx-history',
@@ -21,11 +20,7 @@ ledgerRouter.get('/tx-history',
     const page = typeof req.query.page === 'string' ? req.query.page : '1';
     const limit = typeof req.query.limit === 'string' ? req.query.limit : '50';
     const params = new URLSearchParams({ page, limit });
-    const response = await fetch(`${LEDGER_URL}/anchor/tx-history?${params}`, {
-      headers: serviceHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to fetch ledger tx history');
-    const data = await response.json();
+    const data = await ledgerRead(`/anchor/tx-history?${params}`);
     AppResponse.ok(res, 'Ledger transactions fetched.', data);
   }),
 );
@@ -35,57 +30,57 @@ ledgerRouter.get('/proof/:id',
   withAudit('READ', 'ledger'),
   requirePermission('evidence', 'verify'),
   asyncHandler(async (req, res) => {
-    const response = await fetch(`${LEDGER_URL}/anchor/proof/${req.params.id as string}`, {
-      headers: serviceHeaders(),
-    });
-    if (response.status === 404) {
-      AppResponse.ok(res, 'No ledger entry found for this ID.', null);
-      return;
-    }
-    if (!response.ok) throw new Error('Failed to fetch ledger proof');
-    const data = await response.json();
-    AppResponse.ok(res, 'Ledger proof fetched.', data);
+    const proof = await ledgerRead(`/anchor/proof/${encodeURIComponent(req.params.id as string)}`);
+    AppResponse.ok(res, proof ? 'Ledger proof fetched.' : 'No ledger entry found for this ID.', proof);
   }),
 );
 
-// GET /api/ledger/verify-chain?fromSeq=&toSeq= — incremental verification
+// GET /api/ledger/verify-entry/:id — recompute one entry: content, link to the previous one, signature
+ledgerRouter.get('/verify-entry/:id',
+  withAudit('READ', 'ledger'),
+  requirePermission('evidence', 'verify'),
+  asyncHandler(async (req, res) => {
+    const result = await ledgerRead(`/anchor/verify/${encodeURIComponent(req.params.id as string)}`);
+    if (!result) throw AppError.notFound(404, 'No ledger entry found for this ID.');
+    AppResponse.ok(res, 'Entry checked.', result);
+  }),
+);
+
+// GET /api/ledger/verify-chain?fromSeq=&toSeq= — the ledger checks at most 10,000 entries at once
 ledgerRouter.get('/verify-chain',
   withAudit('READ', 'ledger'),
   requirePermission('audit', 'verify'),
   asyncHandler(async (req, res) => {
     const fromSeq = typeof req.query.fromSeq === 'string' ? req.query.fromSeq : '1';
-    const toSeq = typeof req.query.toSeq === 'string' ? req.query.toSeq : String(parseInt(fromSeq) + 999);
+    const toSeq = typeof req.query.toSeq === 'string' ? req.query.toSeq : String(parseInt(fromSeq, 10) + 9999);
     const params = new URLSearchParams({ fromSeq, toSeq });
-    const response = await fetch(`${LEDGER_URL}/anchor/verify-chain?${params}`, {
-      headers: serviceHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to verify chain');
-    const data = await response.json();
+    const data = await ledgerRead(`/anchor/verify-chain?${params}`);
     AppResponse.ok(res, 'Chain verification complete.', data);
   }),
 );
 
-// POST /api/ledger/verify-hash — verify a payload hash against the ledger
+const verifyHashSchema = z.object({
+  resourceType: z.string().min(1),
+  resourceId: z.string().min(1),
+  payloadHash: z.string().regex(/^[0-9a-f]{64}$/i),
+});
+
+// POST /api/ledger/verify-hash — is this the hash anchored for the resource?
 ledgerRouter.post('/verify-hash',
   withAudit('READ', 'ledger'),
   requirePermission('evidence', 'verify'),
   asyncHandler(async (req, res) => {
-    const { resourceType, resourceId, payloadHash } = req.body as Record<string, string>;
-    // Fetch proof from ledger service then verify against entry
-    const params = new URLSearchParams({ ...(resourceId ? { resourceId } : {}) });
-    const response = await fetch(`${LEDGER_URL}/anchor/proof/${resourceId}?${params}`, {
-      headers: serviceHeaders(),
-    });
-    if (!response.ok) {
+    const { resourceType, resourceId, payloadHash } = verifyHashSchema.parse(req.body);
+    const params = new URLSearchParams({ resourceType, resourceId });
+    const entry = await ledgerRead<{ seq: number; payloadHash: string; entryHash: string }>(`/anchor/entry?${params}`);
+    if (!entry) {
       AppResponse.ok(res, 'Verification complete.', { verified: false, reason: 'No ledger entry found' });
       return;
     }
-    const proof = await response.json() as any;
-    const verified = proof?.entry?.payloadHash === payloadHash && proof?.entry?.resourceType === resourceType;
     AppResponse.ok(res, 'Verification complete.', {
-      verified,
-      entryHash: proof?.entry?.entryHash,
-      seq: proof?.entry?.seq,
+      verified: entry.payloadHash.toLowerCase() === payloadHash.toLowerCase(),
+      entryHash: entry.entryHash,
+      seq: entry.seq,
     });
   }),
 );

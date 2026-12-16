@@ -594,6 +594,15 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/ledger/verify-entry/{id}',
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/ledger/verify-chain',
   request: { query: z.object({}).passthrough() },
   responses: {
