@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The whole gate. Every step runs, every failure is listed, and any failure fails the script.
 # Install dependencies first (`bun install` in server, client and ledger-service; `pip install -r
-# requirements.txt pytest "httpx<0.28"` per Python service). SKIP_PYTHON=1 leaves the Python tests out and says so.
+# requirements.txt pytest "httpx<0.28"` per Python service; the document service also needs qpdf and Tesseract
+# with the eng, hin, guj and mar languages). SKIP_PYTHON=1 leaves the Python tests out and says so.
 set -u
 cd "$(dirname "$0")/.."
 

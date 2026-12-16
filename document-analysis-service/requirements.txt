@@ -4,7 +4,9 @@ pydantic==2.6.3
 opencv-python-headless==4.9.0.80
 numpy==1.26.4
 python-multipart==0.0.34
-rapidocr-onnxruntime
+pytesseract==0.3.10
+invisible-watermark==0.2.0
+opencv-python==4.9.0.80
 cairosvg
 defusedxml
 pillow-heif

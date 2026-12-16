@@ -42,20 +42,18 @@ Tiled diagonally at ~24% opacity in red. A corner stamp identifies the copy as `
 ## 2. Forensic (Invisible) Watermark
 
 ### Library
-`invisible-watermark` (Apache-2.0) — DWT-DCT encoding, embeds 64 bits.
+`invisible-watermark` (Apache-2.0), DWT-DCT-SVD encoding, embeds 64 bits. Images only: other file types carry no
+invisible mark. The mark is read back before the file is handed out.
 
 ### Payload
 HMAC-SHA256 over `userId:sessionId:evidenceFileId:minuteEpoch`, using `WATERMARK_HMAC_SECRET`. First 64 bits (16 hex chars) embedded per delivery.
 
 **Deterministic**: given the inputs, the same watermark ID is always produced. This enables reverse lookup: find the user by computing HMAC for each candidate.
 
-### Robustness (measured, not guaranteed)
-| Transform | Decode success rate |
-|-----------|-------------------|
-| PNG → PNG (no change) | ~99% |
-| PNG → JPEG q70 | ~85% |
-| 50% resize | ~70% |
-| Screenshot-like blur | ~60% |
+### Robustness
+The mark survives a lossless copy. It does **not** reliably survive re-compression or resizing: in tests JPEG
+quality 70 kept it in 0 to 8 cases out of 10 depending on the picture (none for scanned documents), and resizing to
+half never did. A missing mark therefore says nothing about where a copy came from.
 
 Treat the invisible mark as **corroborating evidence** in an investigation, not as irrefutable proof. It identifies the likely recipient; court proceedings require additional evidence.
 

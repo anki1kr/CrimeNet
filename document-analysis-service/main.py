@@ -1,19 +1,20 @@
+import logging
 import os
 import cv2
 import numpy as np
 import subprocess
 import tempfile
-import hmac
-import json
-from fastapi import FastAPI, UploadFile, File, Form, Depends, Header, HTTPException, status, Request
+from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException
 from fastapi.responses import Response, JSONResponse
-import pdfplumber
-from rapidocr_onnxruntime import RapidOCR
 from defusedxml import ElementTree
 import cairosvg
+from cairosvg.parser import Tree
 from pillow_heif import register_heif_opener
-from PIL import Image
 
+import limits
+from analyze_ops import analyze_image, analyze_pdf
+from auth import verify_internal_key
+from limits import check_dimensions, open_image, read_upload
 # X2 DLP submodules
 from render import router as render_router
 from watermark_ops import router as watermark_router
@@ -25,97 +26,27 @@ app = FastAPI(title="Document Analysis Service")
 app.include_router(render_router)
 app.include_router(watermark_router)
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
-if not INTERNAL_SERVICE_KEY:
+if not os.environ.get("INTERNAL_SERVICE_KEY"):
     # No built-in fallback: a guessable key would open the service to anyone on the network.
     raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 
-async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):
-        raise HTTPException(status_code=401, detail="Invalid internal service key")
-    return x_internal_service_key
+logger = logging.getLogger(__name__)
 
 @app.get("/healthz")
 def healthz():
     return {"status": "ok"}
 
-def mean_score(ocr_result):
-    """How sure the reader was, 0 to 1; None when it found nothing."""
-    if not ocr_result:
-        return None
-    return sum(float(r[2]) for r in ocr_result) / len(ocr_result)
-
 @app.post("/analyze")
 def analyze(file: UploadFile = File(...), password: str = Form(None), key: str = Depends(verify_internal_key)):
-    contents = file.file.read()
-    
-    if file.filename.lower().endswith(".pdf") or file.content_type == "application/pdf":
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
-            f.write(contents)
-            tmp_path = f.name
-            
-        decrypted_path = tmp_path
-        try:
-            if password:
-                decrypted_path = tmp_path + "_dec.pdf"
-                subprocess.run(["qpdf", "--password=" + password, "--decrypt", tmp_path, decrypted_path], check=True)
-            
-            pages_data = []
-            ocr = RapidOCR()
-            
-            with pdfplumber.open(decrypted_path) as pdf:
-                for i, page in enumerate(pdf.pages):
-                    text = page.extract_text() or ""
-                    tables = page.extract_tables() or []
-                    
-                    page_class = "text" if len(text.strip()) > 50 else "scan"
-                    
-                    confidence = None
-
-                    # Page-level OCR if needed
-                    if page_class == "scan":
-                        pil_img = page.to_image(resolution=200).original
-                        img_arr = np.array(pil_img)
-                        ocr_result, _ = ocr(img_arr)
-                        if ocr_result:
-                            text = "\n".join([r[1] for r in ocr_result])
-                            confidence = mean_score(ocr_result)
-
-                    pages_data.append({
-                        "pageNumber": i + 1,
-                        "text": text,
-                        "tables": tables,
-                        "pageClass": page_class,
-                        "confidence": confidence,
-                        "quality": {"dpi": 200}
-                    })
-                    
-            return JSONResponse({"pages": pages_data, "totalPages": len(pages_data)})
-        except Exception as e:
-            raise HTTPException(500, str(e))
-        finally:
-            if os.path.exists(tmp_path): os.remove(tmp_path)
-            if decrypted_path != tmp_path and os.path.exists(decrypted_path): os.remove(decrypted_path)
-    else:
-        try:
-            img = Image.open(file.file)
-            ocr = RapidOCR()
-            ocr_result, _ = ocr(np.array(img))
-            text = "\n".join([r[1] for r in ocr_result]) if ocr_result else ""
-            return JSONResponse({"pages": [{
-                "pageNumber": 1,
-                "text": text,
-                "tables": [],
-                "pageClass": "scan",
-                "confidence": mean_score(ocr_result),
-                "quality": {}
-            }], "totalPages": 1})
-        except Exception as e:
-            raise HTTPException(400, "Could not process image")
+    contents = read_upload(file)
+    if (file.filename or "").lower().endswith(".pdf") or file.content_type == "application/pdf":
+        return JSONResponse(analyze_pdf(contents, password))
+    return JSONResponse(analyze_image(contents))
 
 @app.post("/enhance-image")
 def enhance_image(file: UploadFile = File(...), key: str = Depends(verify_internal_key)):
-    contents = file.file.read()
+    contents = read_upload(file)
+    open_image(contents)
     nparr = np.frombuffer(contents, np.uint8)
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
     
@@ -143,38 +74,56 @@ def enhance_image(file: UploadFile = File(...), key: str = Depends(verify_intern
 
 @app.post("/convert")
 def convert_document(file: UploadFile = File(...), key: str = Depends(verify_internal_key)):
-    with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as f:
-        f.write(file.file.read())
-        tmp_path = f.name
-        
-    out_dir = tempfile.mkdtemp()
-    try:
-        subprocess.run([
-            "libreoffice", "--headless", "--convert-to", "pdf", 
-            tmp_path, "--outdir", out_dir
-        ], check=True, timeout=60, capture_output=True)
-        
-        pdf_file = [f for f in os.listdir(out_dir) if f.endswith(".pdf")][0]
-        with open(os.path.join(out_dir, pdf_file), "rb") as pdf:
-            return Response(content=pdf.read(), media_type="application/pdf")
-    except Exception as e:
-        raise HTTPException(500, f"Conversion failed: {e}")
-    finally:
-        if os.path.exists(tmp_path): os.remove(tmp_path)
-        for f in os.listdir(out_dir): os.remove(os.path.join(out_dir, f))
-        os.rmdir(out_dir)
+    contents = read_upload(file)
+    with tempfile.TemporaryDirectory() as folder:
+        source = os.path.join(folder, "input" + os.path.splitext(file.filename or "")[1])
+        out_dir = os.path.join(folder, "out")
+        os.mkdir(out_dir)
+        with open(source, "wb") as out:
+            out.write(contents)
+        try:
+            subprocess.run([
+                "libreoffice", "--headless", "--convert-to", "pdf",
+                source, "--outdir", out_dir
+            ], check=True, timeout=limits.CONVERT_TIMEOUT_SECONDS, capture_output=True)
+            pdf_file = [f for f in os.listdir(out_dir) if f.endswith(".pdf")][0]
+            with open(os.path.join(out_dir, pdf_file), "rb") as pdf:
+                return Response(content=pdf.read(), media_type="application/pdf")
+        except FileNotFoundError:
+            raise HTTPException(503, "Conversion is not configured: LibreOffice is not installed")
+        except subprocess.TimeoutExpired:
+            raise HTTPException(504, "Conversion took too long")
+        except Exception as error:
+            logger.error("Conversion failed: %s", type(error).__name__)
+            raise HTTPException(500, "Conversion failed")
+
+def check_svg_size(svg: bytes) -> None:
+    """Reads the drawing's size as the rasteriser will, style sheets included."""
+    # Pixels per unit at 96 DPI; a bare number is already pixels.
+    units = {"": 1, "px": 1, "pt": 96 / 72, "pc": 16, "in": 96, "cm": 96 / 2.54, "mm": 96 / 25.4, "em": 16, "ex": 8}
+    root = Tree(bytestring=svg)
+    size = []
+    for name, parent in (("width", 300), ("height", 150)):
+        value = str(root.get(name, "100%")).strip()
+        number = value.rstrip("%abcdefghijklmnopqrstuvwxyz")
+        unit = value[len(number):]
+        size.append(float(number) * parent / 100 if unit == "%" else float(number) * units[unit])
+    check_dimensions(*size)
 
 @app.post("/rasterize-svg")
 def rasterize_svg(file: UploadFile = File(...), key: str = Depends(verify_internal_key)):
-    contents = file.file.read()
+    contents = read_upload(file)
     try:
         tree = ElementTree.fromstring(contents)
         for elem in tree.iter():
             if 'script' in elem.tag.lower() or 'foreignobject' in elem.tag.lower():
                 elem.clear()
         sanitized = ElementTree.tostring(tree)
+        check_svg_size(sanitized)
         # An SVG may declare no size; fall back to the 300x150 a browser would use.
         png_data = cairosvg.svg2png(bytestring=sanitized, parent_width=300, parent_height=150)
         return Response(content=png_data, media_type="image/png")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(400, "Invalid or hostile SVG")

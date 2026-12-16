@@ -14,7 +14,8 @@ During ingestion:
 
 ## document-analysis-service
 Replaces all local Tesseract.js and OpenAI Vision logic.
-Runs offline in a hardened Docker container, using `RapidOCR`, `pdfplumber`, `ocrmypdf`, and `LibreOffice`. 
+Runs offline in a hardened Docker container, using Tesseract (English, Hindi, Gujarati, Marathi), `pdfplumber` and
+`qpdf`. LibreOffice is not in the image, so `/convert` answers 503.
 Endpoints:
 - `POST /analyze`: Multilingual OCR and document structuring. Handles password-protected PDFs via `qpdf`.
 - `POST /enhance-image`: Safe image enhancement using classical computer vision operations (OpenCV).

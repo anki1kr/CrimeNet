@@ -14,21 +14,21 @@ simpler since this service already has Pillow.
 import os
 import io
 import math
-import hmac
 import json
 import boto3
 import tempfile
 import pdfplumber
-from fastapi import APIRouter, HTTPException, Depends, Header
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import Response
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+import limits
+from auth import verify_internal_key
 from text_page import render_text_page
 
 router = APIRouter()
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
-if not INTERNAL_SERVICE_KEY:
+if not os.environ.get("INTERNAL_SERVICE_KEY"):
     # No built-in fallback: a guessable key would open the service to anyone on the network.
     raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "http://localhost:9000")
@@ -53,20 +53,15 @@ def _s3_client():
     )
 
 
-async def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(
-        x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()
-    ):
-        raise HTTPException(status_code=401, detail="Invalid internal service key")
-    return x_internal_service_key
-
-
 def _fetch_from_s3(storage_key: str) -> bytes:
     """Download an object from the configured S3/R2 bucket."""
     try:
         s3 = _s3_client()
         obj = s3.get_object(Bucket=S3_BUCKET, Key=storage_key)
+        limits.check_bytes(obj.get("ContentLength", 0))
         return obj["Body"].read()
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"S3 fetch failed: {e}")
 
@@ -82,7 +77,9 @@ def _rasterize_page(file_bytes: bytes, mime_type: str, page: int, dpi: int) -> I
                 idx = max(0, page - 1)
                 if idx >= len(pdf.pages):
                     idx = len(pdf.pages) - 1
-                pil_page = pdf.pages[idx].to_image(resolution=dpi).original
+                sheet = pdf.pages[idx]
+                limits.check_dimensions(sheet.width * dpi / 72, sheet.height * dpi / 72)
+                pil_page = sheet.to_image(resolution=dpi).original
                 return pil_page.convert("RGBA")
         finally:
             if os.path.exists(tmp_path):
@@ -91,10 +88,10 @@ def _rasterize_page(file_bytes: bytes, mime_type: str, page: int, dpi: int) -> I
         return render_text_page(file_bytes, page, dpi)
     else:
         # Image file (PNG, JPEG, TIFF, etc.)
-        img = Image.open(io.BytesIO(file_bytes)).convert("RGBA")
-        # Scale to target DPI equivalent
+        img = limits.open_image(file_bytes).convert("RGBA")
+        # Scale to target DPI equivalent, without enlarging past the allowed size
         w, h = img.size
-        scale = dpi / 96.0
+        scale = min(dpi / 96.0, limits.MAX_IMAGE_DIM / max(w, h), math.sqrt(limits.MAX_IMAGE_PIXELS / (w * h)))
         img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
         return img
 
@@ -104,7 +101,7 @@ def _crop_photo(file_bytes: bytes, box: list) -> Image.Image:
     Cut one region out of a photograph, with a margin around it. The box is in the pixels of the
     picture as a viewer shows it, so the camera's rotation flag is applied first.
     """
-    img = ImageOps.exif_transpose(Image.open(io.BytesIO(file_bytes))).convert("RGBA")
+    img = ImageOps.exif_transpose(limits.open_image(file_bytes)).convert("RGBA")
     x1, y1, x2, y2 = [float(v) for v in box]
     pad = 0.35 * max(x2 - x1, y2 - y1)
     region = (
