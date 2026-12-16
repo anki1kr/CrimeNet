@@ -9,6 +9,7 @@ let updates: Array<Record<string, unknown>>;
 let accounts: Array<Record<string, unknown>>;
 let transactions: Array<Record<string, unknown>>;
 let linkedAccountIds: string[];
+let events: Array<Record<string, unknown>>;
 
 mock.module('../storage/object-store.js', () => ({ downloadAsBuffer: async () => Buffer.from(csv) }));
 mock.module('../lib/db.js', () => ({
@@ -31,6 +32,7 @@ mock.module('../lib/db.js', () => ({
       },
     },
     callRecord: { createMany: async () => ({ count: 1 }) },
+    outboxEvent: { create: async (args: { data: Record<string, unknown> }) => void events.push(args.data) },
     phone: { upsert: async () => ({ id: 'phone-1' }) },
     phoneDeviceHistory: { upsert: async () => ({}) },
   },
@@ -47,6 +49,7 @@ beforeEach(() => {
   accounts = [];
   transactions = [];
   linkedAccountIds = [];
+  events = [];
 });
 
 describe('commitImport: the holder account', () => {
@@ -54,6 +57,7 @@ describe('commitImport: the holder account', () => {
     const result = await commitImport('ev', undefined, null, 'u1', undefined, { holderAccount });
 
     expect(result.inserted).toBe(1);
+    expect(events).toEqual([{ topic: 'graph.project', payload: { caseId: 'case-1' } }]);
     expect(accounts[0]).toMatchObject(holderAccount);
     expect(accounts[1]).toMatchObject({ accountNumber: '998877665544', ifsc: 'SBIN0001234', bankName: 'SBIN' });
     expect(transactions[0]).toMatchObject({ direction: 'CREDIT', toAccountId: 'acc-112233445566', fromAccountId: 'acc-998877665544' });

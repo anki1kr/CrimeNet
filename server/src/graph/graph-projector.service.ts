@@ -5,9 +5,33 @@ import { logger } from '../utils/logger.js';
 
 const BATCH_SIZE = 5000;
 
+// Relationships recorded for one case. Ownership and association are facts about people and are
+// cleared by person instead.
+const CASE_EDGES = 'INVOLVED_IN|CALLED|TRANSACTS|TRANSFERRED_TO|CO_OCCURRED_WITH|MENTIONED_IN';
+
+/**
+ * Removes what a projection of this case wrote, so that a record deleted or moved to another
+ * person in the database does not stay in the graph.
+ */
+export async function clearCaseEdges(caseId: string) {
+    const links = await prisma.personCase.findMany({ where: { caseId }, select: { personId: true } });
+    const session = neo4jDriver.session({ defaultAccessMode: neo4j.session.WRITE });
+    try {
+        await session.run(`MATCH ()-[r:${CASE_EDGES}]->() WHERE r.caseId = $caseId DELETE r`, { caseId });
+        await session.run(
+            `MATCH (p:Person)-[r:OWNS|ASSOCIATED_WITH]-() WHERE p.id IN $personIds DELETE r`,
+            { personIds: links.map(l => l.personId) },
+        );
+    } finally {
+        await session.close();
+    }
+}
+
 export async function projectCaseGraph(caseId: string) {
     logger.info(`Starting graph projection for case ${caseId}`);
-    
+
+    await clearCaseEdges(caseId);
+
     // Nodes
     await projectPersons(caseId);
     await projectPhones(caseId);
@@ -197,7 +221,11 @@ async function projectCoOccurredWith(caseId: string) {
 
 async function projectAssociatedWith(caseId: string) {
     const assoc = await prisma.familyOrAssociate.findMany({ 
-        where: { personA: { caseLinks: { some: { caseId } } } } 
+        // Either end: the clearing above removed the ties of every person of this case.
+        where: { OR: [
+            { personA: { caseLinks: { some: { caseId } } } },
+            { personB: { caseLinks: { some: { caseId } } } },
+        ] },
     });
     const edges = assoc.map(a => ({ 
         id: a.id, caseId, aId: a.personAId, bId: a.personBId, 

@@ -9,6 +9,7 @@ const logs: Array<Record<string, unknown>> = [];
 let entities: Array<{ text: string; normalized: string | null; label: string }> = [];
 let resolved: { names: string[]; roles: Map<string, string> } | null = null;
 const embed = mock(async () => 0);
+const events: Array<Record<string, unknown>> = [];
 
 mock.module('../lib/db.js', () => ({
   default: {
@@ -21,6 +22,7 @@ mock.module('../lib/db.js', () => ({
       findMany: async ({ where }: { where: { label: { in: string[] } } }) =>
         entities.filter((e) => where.label.in.includes(e.label)),
     },
+    outboxEvent: { create: async ({ data }: { data: Record<string, unknown> }) => void events.push(data) },
   },
 }));
 mock.module('../services/entity-resolution.service.js', () => ({
@@ -59,5 +61,6 @@ describe('document pipeline without an embedding provider', () => {
     expect(resolved!.names.sort()).toEqual(['Ramesh Kumar', 'Vijay Singh']);
     expect(resolved!.roles.get('Ramesh Kumar')).toBe('SUSPECT');
     expect(resolved!.roles.get('Vijay Singh')).toBe('WITNESS');
+    expect(events).toEqual([{ topic: 'graph.project', payload: { caseId: 'c-1' } }]);
   });
 });

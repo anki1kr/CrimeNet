@@ -14,6 +14,7 @@ mock.module('../lib/db.js', () => ({
     callRecord: { createMany: async () => ({ count: 1 }) },
     phone: { upsert: async () => ({ id: 'phone-1' }) },
     phoneDeviceHistory: { upsert: async () => ({ id: 'hist-1' }) },
+    outboxEvent: { create: async () => ({}) },
     $transaction: async (cb: any) => cb()
   }
 }));

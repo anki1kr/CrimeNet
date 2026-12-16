@@ -2,6 +2,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 
 let mentionWhere: unknown;
+const statements: string[] = [];
 const none = async () => [];
 const table = { findMany: none, findUnique: async () => null, update: async () => ({}) };
 
@@ -10,6 +11,12 @@ mock.module('../src/lib/db.js', () => ({
     personCase: table, callRecord: table, ownership: table, transaction: table, coOccurrence: table,
     case: table, evidenceFile: table, familyOrAssociate: table,
     personEvidenceMention: { findMany: async (args: { where: unknown }) => ((mentionWhere = args.where), []) },
+  },
+}));
+
+mock.module('../src/graph/neo4j.client.js', () => ({
+  default: {
+    session: () => ({ run: async (cypher: string) => void statements.push(cypher), close: async () => {} }),
   },
 }));
 
@@ -22,5 +29,12 @@ describe('projectCaseGraph', () => {
       person: { caseLinks: { some: { caseId: 'case-1' } } },
       evidenceFile: { caseId: 'case-1' },
     });
+  });
+
+  it('removes the old edges of the case before writing it again', async () => {
+    statements.length = 0;
+    await projectCaseGraph('case-1');
+    expect(statements[0]).toContain('WHERE r.caseId = $caseId DELETE r');
+    expect(statements[1]).toContain('p.id IN $personIds DELETE r');
   });
 });

@@ -16,6 +16,7 @@ import type {
   ColumnMapping, RowError, NormalisedCdrRow, NormalisedTxRow,
 } from './types.js';
 import { AppError } from '../types/app-error.js';
+import { requestGraphProjection } from '../graph/request-projection.js';
 
 const MAX_PREVIEW_ROWS = 20;
 const SLICE_SIZE = 50000;
@@ -233,6 +234,7 @@ export async function commitImport(
       processingStatus: 'COMPLETED',
     },
   });
+  await requestGraphProjection([caseId]);
 
   return summary;
 }

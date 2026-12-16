@@ -1,5 +1,6 @@
 import prisma from '../../lib/db.js';
 import { resolveExtractedPersons } from '../../services/entity-resolution.service.js';
+import { requestGraphProjection } from '../../graph/request-projection.js';
 import type { PersonRoleInCase } from '../../generated/prisma/enums.js';
 
 /**
@@ -43,5 +44,6 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
     input.evidenceFileId,
     roles,
   );
+  if (resolvedPersons.length > 0) await requestGraphProjection([input.caseId]);
   return resolvedPersons.length;
 }

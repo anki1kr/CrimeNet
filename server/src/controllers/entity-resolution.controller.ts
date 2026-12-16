@@ -10,6 +10,7 @@ import { anchorOnLedger } from '../ledger/ledger-client.service.js';
 import { markedSensitive, readableCaseIds, REDACTED } from '../people/people.access.js';
 import { casesHoldingPerson, mergePeople, moveRecordSchema, toSnapshot, unmergePeople } from '../entity-resolution/merge.service.js';
 import { z } from 'zod';
+import { requestGraphProjection } from '../graph/request-projection.js';
 import crypto from 'node:crypto';
 
 const BULK_LIMIT = 100;
@@ -167,6 +168,7 @@ export async function confirmCandidate(req: Request, res: Response): Promise<voi
     await tx.outboxEvent.create({
       data: { topic: 'person.merged', payload: { mergeId: mergeRecord.id, sourceId, targetId } },
     });
+    await requestGraphProjection(await casesHoldingPerson(tx, targetId), tx);
     return mergeRecord;
   });
 
@@ -286,6 +288,8 @@ export async function undoMerge(req: Request, res: Response): Promise<void> {
     await tx.outboxEvent.create({
       data: { topic: 'person.unmerged', payload: { mergeId, sourceId: merge.sourceId, targetId: merge.targetId } },
     });
+    const restored = await Promise.all([merge.sourceId, merge.targetId].map((id) => casesHoldingPerson(tx, id)));
+    await requestGraphProjection(restored.flat(), tx);
   });
 
   AppResponse.ok(res, 'Merge undone', null);

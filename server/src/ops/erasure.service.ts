@@ -4,6 +4,7 @@ import { ErasureStatus } from '../generated/prisma/client.js';
 import { deleteCaseVectors } from '../vector/vector-deletion.service.js';
 import { env } from '../env.js';
 import neo4jDriver from '../graph/neo4j.client.js';
+import { clearCaseEdges } from '../graph/graph-projector.service.js';
 import { S3Client, DeleteObjectsCommand, ListObjectVersionsCommand } from '@aws-sdk/client-s3';
 import { anchorOnLedger, type AnchorPayload } from '../ledger/ledger-client.service.js';
 import { audit } from '../audit/audit.service.js';
@@ -89,6 +90,7 @@ export async function executeErasure(requestId: string) {
     }
 
     // 3. Graph (Neo4j)
+    await clearCaseEdges(caseId);
     const session = neo4jDriver.session();
     try {
       await session.run(`MATCH (n) WHERE n.caseId = $caseId DETACH DELETE n`, { caseId });
