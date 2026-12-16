@@ -110,7 +110,7 @@ export const ENV_DOCS: Record<keyof Env, EnvDoc> = {
   INNGEST_BASE_URL: optional('Background job server.'),
   INNGEST_EVENT_KEY: optional('Job event key; a real key in production.'),
   INNGEST_SIGNING_KEY: optional('Job signing key; a real key in production.'),
-  INNGEST_DEV: optional('true with the local job server.'),
+  INNGEST_DEV: optional('true with the local job server; refused in production.', 'true'),
 
   DB_POOL_MAX: optional('Database connections.'),
   DB_SSL: optional('true for a hosted database.'),

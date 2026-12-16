@@ -63,8 +63,8 @@ app.all('/api/auth/{*any}', toNodeHandler(auth));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// @ts-ignore
-app.use('/api/inngest', serve({ client: inngest, functions, signKey: env.INNGEST_SIGNING_KEY }));
+// The library reads INNGEST_SIGNING_KEY and checks each request against it outside dev mode.
+app.use('/api/inngest', serve({ client: inngest, functions }));
 
 import { sensitiveMaskMiddleware } from './sensitive/mask.middleware.js';
 

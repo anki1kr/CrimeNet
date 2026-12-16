@@ -70,6 +70,12 @@ describe('server settings: fail fast', () => {
     if (!result.success) expect(result.error.issues.some((i) => i.path[0] === 'BETTER_AUTH_SECRET')).toBeTrue();
   });
 
+  it('refuses the job runner dev mode in production', () => {
+    const result = parseEnv({ ...VALID, NODE_ENV: 'production', INNGEST_EVENT_KEY: 'k', INNGEST_SIGNING_KEY: 'k', INNGEST_DEV: 'true' });
+    expect(result.success).toBeFalse();
+    if (!result.success) expect(result.error.issues.some((i) => i.path[0] === 'INNGEST_DEV')).toBeTrue();
+  });
+
   it('formatEnvIssues names variables and never echoes input values', () => {
     const raw = { ...VALID, PORT: `x${SECRET}`, EGRESS_MODE: SECRET };
     const result = parseEnv(raw);

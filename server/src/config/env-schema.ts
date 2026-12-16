@@ -153,7 +153,7 @@ export const envSchema = z.object({
   INNGEST_BASE_URL: z.string().url().optional().default('http://localhost:8288'),
   INNGEST_EVENT_KEY: z.string().optional().default('local'),
   INNGEST_SIGNING_KEY: z.string().optional().default('local'),
-  INNGEST_DEV: stringbool().default(true),
+  INNGEST_DEV: stringbool().optional(),
 
   DB_POOL_MAX: z.coerce.number().int().default(10),
   DB_SSL: stringbool().default(false),
@@ -224,6 +224,13 @@ export const envSchema = z.object({
   if (data.NODE_ENV === 'production') {
     if (data.AUTH_DEV_LOGIN) {
       ctx.addIssue({ code: 'custom', message: 'AUTH_DEV_LOGIN cannot be on in production', path: ['AUTH_DEV_LOGIN'] });
+    }
+    if (data.INNGEST_DEV) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'INNGEST_DEV cannot be on in production: job requests would not be checked for a signature',
+        path: ['INNGEST_DEV'],
+      });
     }
     if (!data.INNGEST_EVENT_KEY || data.INNGEST_EVENT_KEY === 'local') {
       ctx.addIssue({
