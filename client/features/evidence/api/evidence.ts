@@ -12,6 +12,30 @@ interface EvidenceRow {
   processingStatus: string;
   classification?: string | null;
   uploadedAt: string;
+  sourceType?: string | null;
+  importSummary?: unknown;
+}
+
+export interface PendingImport {
+  id: string;
+  title: string;
+  /** What the officer said the file holds at upload, when it is something that can be imported. */
+  importType: 'CDR' | 'BANK_STATEMENT' | null;
+}
+
+const TABLE_TYPES = [
+  'text/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+];
+
+/** Null unless the file is a table that has been processed and not yet imported. */
+export function toPendingImport(row: EvidenceRow): PendingImport | null {
+  const mime = row.detectedMimeType || row.declaredMimeType || '';
+  if (!TABLE_TYPES.includes(mime) || row.processingStatus !== 'NEEDS_REVIEW' || row.importSummary) return null;
+  const stored = row.sourceType ?? null;
+  if (stored !== null && stored !== 'CDR' && stored !== 'BANK_STATEMENT') return null;
+  return { id: row.id, title: row.originalFileName, importType: stored };
 }
 
 const WAITING = ['UPLOADED', 'SCANNING', 'QUEUED', 'PROCESSING'];
@@ -49,10 +73,13 @@ export function useCaseEvidence(caseId: string) {
       };
       const items = res.data?.data?.items;
       if (res.error || !items) throw res.error ?? new Error('No answer');
-      return items.map(toEvidenceItem);
+      return {
+        items: items.map(toEvidenceItem),
+        pendingImports: items.map(toPendingImport).filter((file) => file !== null),
+      };
     },
     // Keep asking while any file is still being processed.
-    refetchInterval: (query) => (query.state.data?.some((item) => WAITING.some((s) => s.toLowerCase() === item.statusLabel)) ? 3000 : false),
+    refetchInterval: (query) => (query.state.data?.items.some((item) => WAITING.some((s) => s.toLowerCase() === item.statusLabel)) ? 3000 : false),
   });
 }
 
