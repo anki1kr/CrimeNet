@@ -16,8 +16,6 @@ export interface LayerVisibility {
   'incidents': boolean;
   'heatmap': boolean;
   'trails': boolean;
-  'tower-sectors': boolean;
-  'hotspots': boolean;
 }
 
 export interface LayerOpacity {

@@ -3,7 +3,6 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import { Slider } from '@/components/ui/slider';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui/select';
 import { Play, Pause, SkipForward } from 'lucide-react';
 import { format } from 'date-fns';
+import { humanise } from '@/features/cases/lib/format';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,25 +30,13 @@ export interface TimeControlsProps {
   onPlayPause: () => void;
   speed: number; // 1 | 2 | 5 | 10
   onSpeedChange: (speed: number) => void;
+  /** '' means every offence. */
   offenseType: string;
+  offenseOptions: string[];
   onOffenseTypeChange: (type: string) => void;
-  jurisdictionId: string;
-  onJurisdictionIdChange: (id: string) => void;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const OFFENSE_TYPES = [
-  { value: 'ALL', label: 'All offenses' },
-  { value: 'MURDER', label: 'Murder' },
-  { value: 'ROBBERY', label: 'Robbery' },
-  { value: 'THEFT', label: 'Theft' },
-  { value: 'ASSAULT', label: 'Assault' },
-  { value: 'FRAUD', label: 'Fraud' },
-  { value: 'CYBERCRIME', label: 'Cybercrime' },
-  { value: 'KIDNAPPING', label: 'Kidnapping' },
-  { value: 'DRUG_OFFENSE', label: 'Drug offense' },
-] as const;
 
 const SPEED_OPTIONS = [1, 2, 5, 10] as const;
 
@@ -157,9 +145,8 @@ export function TimeControls({
   speed,
   onSpeedChange,
   offenseType,
+  offenseOptions,
   onOffenseTypeChange,
-  jurisdictionId,
-  onJurisdictionIdChange,
 }: TimeControlsProps) {
   const scrubberPct = dateToPct(
     clampDate(currentTime, range.from, range.to),
@@ -193,36 +180,23 @@ export function TimeControls({
           min={range.from}
         />
 
-        {/* Offense type */}
         <div className="flex flex-col gap-0.5">
           <span className="text-[10px] text-muted-foreground font-semibold">
-            Offense
+            Offence
           </span>
-          <Select value={offenseType} onValueChange={(v: string | null) => onOffenseTypeChange(v ?? 'ALL')}>
-            <SelectTrigger size="sm" className="w-36 text-xs">
-              <SelectValue />
+          <Select value={offenseType || 'ALL'} onValueChange={(v: string | null) => onOffenseTypeChange(!v || v === 'ALL' ? '' : v)}>
+            <SelectTrigger size="sm" aria-label="Offence" className="w-36 text-xs">
+              <SelectValue>{offenseType ? humanise(offenseType) : 'All offences'}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {OFFENSE_TYPES.map((t) => (
-                <SelectItem key={t.value} value={t.value} className="text-xs">
-                  {t.label}
+              <SelectItem value="ALL" className="text-xs">All offences</SelectItem>
+              {offenseOptions.map((type) => (
+                <SelectItem key={type} value={type} className="text-xs">
+                  {humanise(type)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </div>
-
-        {/* Jurisdiction filter */}
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[10px] text-muted-foreground font-semibold">
-            Station ID
-          </span>
-          <Input
-            className="h-7 w-32 text-xs"
-            placeholder="e.g. PS-042"
-            value={jurisdictionId}
-            onChange={(e) => onJurisdictionIdChange(e.target.value)}
-          />
         </div>
       </div>
 

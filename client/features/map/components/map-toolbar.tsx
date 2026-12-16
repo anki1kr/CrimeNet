@@ -2,17 +2,11 @@
 
 import { cn } from '@/lib/utils';
 import {
-  Pentagon, Circle, Ruler, Download,
+  Download,
   Mountain, Sun, Moon, Monitor, Loader2,
 } from 'lucide-react';
 
-export type DrawMode = 'none' | 'polygon' | 'circle';
-
 export interface MapToolbarProps {
-  drawMode: DrawMode;
-  onDrawModeChange: (mode: DrawMode) => void;
-  onMeasureToggle: () => void;
-  isMeasuring: boolean;
   onExportSnapshot: () => void;
   isExporting: boolean;
   coordinate?: [number, number]; // [lng, lat]
@@ -55,39 +49,16 @@ function ThemeIcon({ theme }: { theme: 'dark' | 'light' | 'grayscale' }) {
 }
 
 export function MapToolbar({
-  drawMode, onDrawModeChange, onMeasureToggle, isMeasuring,
   onExportSnapshot, isExporting,
   coordinate,
   theme, onThemeChange, on3DToggle, is3D,
 }: MapToolbarProps) {
   const nextTheme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!;
-  const toggleDraw = (mode: DrawMode) =>
-    onDrawModeChange(drawMode === mode ? 'none' : mode);
 
   return (
     <div className="flex flex-col gap-2">
       {/* Vertical tool buttons */}
       <div className="flex flex-col gap-1 rounded-xl border border-border bg-background/90 backdrop-blur-md shadow-lg p-1.5">
-        <ToolButton
-          label="Draw polygon"
-          icon={<Pentagon className="size-4" />}
-          active={drawMode === 'polygon'}
-          onClick={() => toggleDraw('polygon')}
-        />
-        <ToolButton
-          label="Draw circle"
-          icon={<Circle className="size-4" />}
-          active={drawMode === 'circle'}
-          onClick={() => toggleDraw('circle')}
-        />
-        <div className="mx-1 h-px bg-border" />
-        <ToolButton
-          label="Measure distance"
-          icon={<Ruler className="size-4" />}
-          active={isMeasuring}
-          onClick={onMeasureToggle}
-        />
-        <div className="mx-1 h-px bg-border" />
         <ToolButton
           label={is3D ? 'Disable 3D' : 'Enable 3D'}
           icon={<Mountain className="size-4" />}

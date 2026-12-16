@@ -9,8 +9,6 @@ import {
   Layers,
   Activity,
   Navigation,
-  Radio,
-  TrendingUp,
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -44,8 +42,6 @@ export const DEFAULT_LAYER_IDS = [
   'incidents',
   'heatmap',
   'trails',
-  'tower-sectors',
-  'hotspots',
 ] as const;
 
 export type LayerId = (typeof DEFAULT_LAYER_IDS)[number];
@@ -60,10 +56,6 @@ export function defaultIconForLayer(id: LayerId): React.ReactNode {
       return <Activity className="size-3.5" />;
     case 'trails':
       return <Navigation className="size-3.5" />;
-    case 'tower-sectors':
-      return <Radio className="size-3.5" />;
-    case 'hotspots':
-      return <TrendingUp className="size-3.5" />;
     default:
       return <Layers className="size-3.5" />;
   }
@@ -140,7 +132,7 @@ function Legend({ items }: { items: LegendItem[] }) {
   return (
     <div className="mt-2 border-t border-border pt-2 px-2">
       <p className="text-[10px] text-muted-foreground mb-1.5 font-semibold">
-        Legend
+        Incident score per cell
       </p>
       <ul className="space-y-1">
         {items.map((item) => (
@@ -150,11 +142,6 @@ function Legend({ items }: { items: LegendItem[] }) {
               style={{ backgroundColor: item.color }}
             />
             <span className="flex-1 truncate">{item.label}</span>
-            {item.range && (
-              <span className="text-[10px] text-muted-foreground shrink-0">
-                {item.range}
-              </span>
-            )}
           </li>
         ))}
       </ul>
@@ -182,7 +169,7 @@ export function LayerManager({
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Layers className="size-3.5 text-muted-foreground" />
         <span className="text-xs font-semibold text-foreground">
-          Map Layers
+          Map layers
         </span>
       </div>
 

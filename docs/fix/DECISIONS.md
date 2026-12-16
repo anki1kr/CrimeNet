@@ -64,3 +64,5 @@
 | D-060 | An alert the system raises about itself names no user, and is not raised again while one is open for the same thing | Ledger and face-index alerts had named a user that does not exist and were never saved |
 | D-061 | Reading a file again replaces what was read before; if an officer has decided about a face in it, its faces are not looked at again | A second run had added everything twice |
 | D-062 | A spreadsheet date is read as the clock time the sheet shows, and taken as Indian time | Excel stores no time zone |
+| D-063 | The map's draw, circle and measure buttons, the tower and hotspot switches and the typed station id are removed; playback shows incidents in the order they happened | The buttons and switches changed nothing, and nobody knows a station by its database id |
+| D-064 | A map snapshot is saved only after the audit log has accepted the record of it | An export that was not written down must not leave the system |

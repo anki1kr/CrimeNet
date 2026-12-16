@@ -27,13 +27,7 @@ const CLASS_COLORS: [number, number, number, number][] = [
   [239, 68, 68, 200],  // red-500    — most recorded incidents
 ];
 
-const CLASS_LABELS = [
-  'Very Low recorded incidents',
-  'Low recorded incidents',
-  'Moderate recorded incidents',
-  'High recorded incidents',
-  'Very High recorded incidents',
-];
+const CLASS_LABELS = ['Lowest', 'Low', 'Middle', 'High', 'Highest'];
 
 function toHex(rgba: [number, number, number, number]): string {
   const [r, g, b] = rgba;

@@ -27,6 +27,8 @@ if (typeof window !== 'undefined') {
 }
 
 import { MAP_TILES_URL, MAP_STYLE_NAME, MAP_INITIAL_VIEW, MAP_ATTRIBUTION } from '../lib/map-config';
+import { apiClient } from '@/lib/api/client';
+import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 import { registerPMTilesProtocol } from '../lib/pmtiles-protocol';
 import { getMapStyle, getPlainStyle, hasBasemap } from '../lib/map-style';
 import { computeColorRamp } from '../lib/color-ramp';
@@ -87,8 +89,6 @@ const DEFAULT_VISIBILITY: LayerVisibility = {
   'incidents': true,
   'heatmap': false,
   'trails': false,
-  'tower-sectors': false,
-  'hotspots': false,
 };
 
 const DEFAULT_OPACITY: LayerOpacity = {
@@ -97,6 +97,25 @@ const DEFAULT_OPACITY: LayerOpacity = {
   'heatmap': 0.6,
   'trails': 0.8,
 };
+
+/** The base map and the data drawn over it are separate canvases; copy both while they are fresh. */
+function composeSnapshot(map: maplibregl.Map, overlay: MapboxOverlay | null): Promise<string> {
+  return new Promise((resolve, reject) => {
+    map.once('render', () => {
+      const base = map.getCanvas();
+      const out = document.createElement('canvas');
+      out.width = base.width;
+      out.height = base.height;
+      const context = out.getContext('2d');
+      if (!context) return reject(new Error('This browser cannot draw the image.'));
+      context.drawImage(base, 0, 0);
+      const top = overlay?.getCanvas();
+      if (top) context.drawImage(top, 0, 0, out.width, out.height);
+      resolve(out.toDataURL('image/png'));
+    });
+    map.triggerRepaint();
+  });
+}
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -127,11 +146,10 @@ export function MapView() {
 
   // Time controls
   const [timeRange, setTimeRange] = useState(DEFAULT_TIME_RANGE);
-  const [currentTime, setCurrentTime] = useState<Date>(new Date());
+  const [currentTime, setCurrentTime] = useState<Date>(DEFAULT_TIME_RANGE.to);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playSpeed, setPlaySpeed] = useState(1);
   const [offenseType, setOffenseType] = useState('');
-  const [jurisdictionId, setJurisdictionId] = useState('');
 
   // Panel state
   const [panelOpen, setPanelOpen] = useState(false);
@@ -141,23 +159,29 @@ export function MapView() {
   const [panelSample, setPanelSample] = useState<number | undefined>();
 
   // Toolbar state
-  const [drawMode, setDrawMode] = useState<'none' | 'polygon' | 'circle'>('none');
-  const [isMeasuring, setIsMeasuring] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [snapshotError, setSnapshotError] = useState<string>();
 
   // Data queries
-  const zonesQuery = useMapZones({
-    offenseType: offenseType || undefined,
-    jurisdictionId: jurisdictionId || undefined,
-    windowDays: 30,
-  });
-  const incidentsQuery = useMapIncidents(timeRange, {
-    offenseType: offenseType || undefined,
-    jurisdictionId: jurisdictionId || undefined,
-  });
+  const zonesQuery = useMapZones({ offenseType: offenseType || undefined, windowDays: 30 });
+  const incidentsQuery = useMapIncidents(timeRange, {});
 
   const zones = React.useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);
-  const incidents = React.useMemo(() => incidentsQuery.data ?? [], [incidentsQuery.data]);
+  const allIncidents = React.useMemo(() => incidentsQuery.data ?? [], [incidentsQuery.data]);
+  const offenseOptions = React.useMemo(
+    () => [...new Set(allIncidents.map((incident) => incident.offenseType))].sort(),
+    [allIncidents],
+  );
+  // The offence filter, then everything that had happened by the point the slider shows.
+  const incidents = React.useMemo(
+    () =>
+      allIncidents.filter(
+        (incident) =>
+          (!offenseType || incident.offenseType === offenseType) &&
+          Date.parse(incident.occurredAt) <= currentTime.getTime(),
+      ),
+    [allIncidents, offenseType, currentTime],
+  );
 
   // Colour ramp computed from live data
   const colorRamp = useMemo(
@@ -225,7 +249,7 @@ export function MapView() {
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     map.on('load', () => {
-      const overlay = new MapboxOverlay({ layers: [] });
+      const overlay = new MapboxOverlay({ layers: [], deviceProps: { webgl: { preserveDrawingBuffer: true } } });
       map.addControl(overlay as any);
       overlayRef.current = overlay;
       setMapReady(true);
@@ -270,6 +294,11 @@ export function MapView() {
     }
   }, [theme, mapReady, basemap]);
 
+  // Raised cells are only visible from an angle.
+  useEffect(() => {
+    if (mapReady) mapRef.current?.easeTo({ pitch: is3D ? 45 : 0, duration: 0 });
+  }, [is3D, mapReady]);
+
   // Time playback
   useEffect(() => {
     if (!isPlaying) {
@@ -298,32 +327,30 @@ export function MapView() {
     return () => { if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current); };
   }, [isPlaying, playSpeed, timeRange.to]);
 
-  // Snapshot export
+  // Snapshot export. The export is written to the audit log first; no record, no file.
   const handleExportSnapshot = useCallback(async () => {
-    if (!mapRef.current) return;
+    const map = mapRef.current;
+    if (!map) return;
     setIsExporting(true);
+    setSnapshotError(undefined);
     try {
-      const canvas = mapRef.current.getCanvas();
-      const dataUrl = canvas.toDataURL('image/png');
+      const dataUrl = await composeSnapshot(map, overlayRef.current);
+      const buffer = await (await fetch(dataUrl)).arrayBuffer();
+      const hash = await crypto.subtle.digest('SHA-256', buffer);
+      const sha256 = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
 
-      // SHA-256 of canvas pixel data
-      const blob = await fetch(dataUrl).then((r) => r.blob());
-      const buffer = await blob.arrayBuffer();
-      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+      const res = await apiClient.POST('/api/audit/snapshot', {
+        body: { sha256, exportedAt: new Date().toISOString() },
+        headers: INLINE_ERRORS,
+      });
+      if (res.error) throw new Error(res.error.message);
 
       const link = document.createElement('a');
       link.href = dataUrl;
       link.download = `crimenet-map-${Date.now()}.png`;
       link.click();
-
-      // Audit the export — fire-and-forget POST
-      fetch('/api/audit/snapshot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sha256: hashHex, exportedAt: new Date().toISOString() }),
-      }).catch(() => { /* non-critical */ });
+    } catch (error) {
+      setSnapshotError(error instanceof Error && error.message ? error.message : 'The request failed.');
     } finally {
       setIsExporting(false);
     }
@@ -358,16 +385,20 @@ export function MapView() {
         </p>
       )}
 
+      {snapshotError && (
+        <p role="alert" className="absolute top-14 left-1/2 z-20 -translate-x-1/2 rounded-md border border-destructive bg-card px-3 py-1.5 text-xs text-destructive">
+          The snapshot was not saved: {snapshotError}
+        </p>
+      )}
+
       {/* Layer Manager (left side, overlaid) */}
       <div className="absolute left-0 top-0 bottom-20 z-10 flex items-start pointer-events-none">
         <div className="pointer-events-auto m-2 mt-14">
           <LayerManager
             layers={[
-              { id: 'h3-risk', label: 'H3 Risk Cells', visible: visibility['h3-risk'], opacity: opacity['h3-risk'], icon: null },
+              { id: 'h3-risk', label: 'Incident cells', visible: visibility['h3-risk'], opacity: opacity['h3-risk'], icon: null },
               { id: 'incidents', label: 'Incidents', visible: visibility['incidents'], opacity: opacity['incidents'], icon: null },
-              { id: 'heatmap', label: 'Density Heatmap', visible: visibility['heatmap'], opacity: opacity['heatmap'], icon: null },
-              { id: 'tower-sectors', label: 'Tower Sectors', visible: visibility['tower-sectors'], opacity: 1, icon: null },
-              { id: 'hotspots', label: 'Hotspots', visible: visibility['hotspots'], opacity: 1, icon: null },
+              { id: 'heatmap', label: 'Heat map', visible: visibility['heatmap'], opacity: opacity['heatmap'], icon: null },
             ]}
             legendItems={colorRamp.legendItems.map((li) => ({
               label: li.label,
@@ -392,10 +423,6 @@ export function MapView() {
         )}
       >
         <MapToolbar
-          drawMode={drawMode}
-          onDrawModeChange={setDrawMode}
-          onMeasureToggle={() => setIsMeasuring((p) => !p)}
-          isMeasuring={isMeasuring}
           onExportSnapshot={handleExportSnapshot}
           isExporting={isExporting}
           coordinate={coordinate}
@@ -410,17 +437,24 @@ export function MapView() {
       <div className="absolute bottom-0 left-0 right-0 z-10">
         <TimeControls
           range={timeRange}
-          onRangeChange={setTimeRange}
+          onRangeChange={(range) => {
+            setTimeRange(range);
+            setCurrentTime(range.to);
+            setIsPlaying(false);
+          }}
           currentTime={currentTime}
           onTimeChange={setCurrentTime}
           isPlaying={isPlaying}
-          onPlayPause={() => setIsPlaying((p) => !p)}
+          onPlayPause={() => {
+            // Playing from the end starts again from the beginning.
+            if (!isPlaying && currentTime >= timeRange.to) setCurrentTime(timeRange.from);
+            setIsPlaying((p) => !p);
+          }}
           speed={playSpeed}
           onSpeedChange={setPlaySpeed}
           offenseType={offenseType}
+          offenseOptions={offenseOptions}
           onOffenseTypeChange={setOffenseType}
-          jurisdictionId={jurisdictionId}
-          onJurisdictionIdChange={setJurisdictionId}
         />
       </div>
 
