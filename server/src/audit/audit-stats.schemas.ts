@@ -5,9 +5,11 @@ extendZodWithOpenApi(z);
 /** Response shape of GET /api/audit/stats (`data` of the AppResponse envelope). */
 export const auditStatsSchema = z.object({
   chainIntegrity: z.object({
-    verifiedThroughSeq: z.number(),
-    lastVerificationTime: z.string(),
-    lastExternalCheckpoint: z.string(),
+    latestSeq: z.number(),
+    /** null until a check has run since the server started. */
+    lastCheck: z
+      .object({ status: z.enum(['valid', 'invalid', 'empty']), checkedCount: z.number(), checkedAt: z.string() })
+      .nullable(),
   }),
   eventsPerHour: z.array(z.object({ hour: z.string(), count: z.number() })),
   outcomes: z.object({ allowed: z.number(), denied: z.number() }),

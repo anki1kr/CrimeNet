@@ -13,6 +13,10 @@ describe('graph-write-executor', () => {
         prisma.familyOrAssociate.create = mock(async () => ({ id: 'fa1' })) as any;
         prisma.ownership.create = mock(async () => ({ id: 'ow1' })) as any;
         prisma.auditLog.create = mock(async () => ({})) as any;
+        // The audit writer appends to the hash chain inside a transaction.
+        prisma.auditLog.findFirst = mock(async () => null) as any;
+        prisma.$transaction = mock(async (work: (tx: unknown) => unknown) =>
+            work({ $executeRaw: async () => 0, auditLog: prisma.auditLog })) as any;
         (prisma.personEvidenceMention as any).create = mock(async () => ({ id: 'pm1' })) as any;
     });
 

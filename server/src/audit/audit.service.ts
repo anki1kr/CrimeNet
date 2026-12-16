@@ -1,8 +1,8 @@
 import { logger } from '../utils/logger.js';
 import prisma from '../lib/db.js';
-import { inngest } from '../inngest/client.js';
 import { auditContextStorage } from '../middleware/audit-context.middleware.js';
-import type { AuditAction, ActorType, Outcome } from '../generated/prisma/client.js';
+import type { AuditAction, ActorType, Outcome, Prisma } from '../generated/prisma/client.js';
+import { entryHash, GENESIS } from './audit-chain.js';
 import crypto from 'node:crypto';
 
 export interface AuditEvent {
@@ -19,75 +19,71 @@ export interface AuditEvent {
   metadata?: Record<string, unknown> | null;
 }
 
-export const audit = {
-  async record(event: AuditEvent): Promise<void> {
-    const ctx = auditContextStorage.getStore();
-    const requestId = ctx?.requestId ?? crypto.randomUUID();
-    const sessionId = ctx?.sessionId ?? null;
-    const ipAddress = ctx?.ipAddress ?? null;
-    const userAgent = ctx?.userAgent ?? null;
+/** Serialises chain writers across every API instance. */
+const CHAIN_LOCK = 0x41554454;
 
-    try {
-      await prisma.auditLog.create({
+async function append(event: AuditEvent): Promise<void> {
+  const ctx = auditContextStorage.getStore();
+  const row = {
+    action: event.action,
+    actorType: event.actorType,
+    outcome: event.outcome,
+    userId: event.userId,
+    caseId: event.caseId,
+    purpose: event.purpose,
+    resourceType: event.resourceType,
+    resourceId: event.resourceId,
+    before: event.before ?? undefined,
+    after: event.after ?? undefined,
+    metadata: event.metadata ?? undefined,
+    requestId: ctx?.requestId ?? crypto.randomUUID(),
+    sessionId: ctx?.sessionId ?? null,
+    ipAddress: ctx?.ipAddress ?? null,
+    userAgent: ctx?.userAgent ?? null,
+  };
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CHAIN_LOCK}::bigint)`;
+      const last = await tx.auditLog.findFirst({ orderBy: { seq: 'desc' }, select: { entryHash: true } });
+      const prevHash = last?.entryHash ?? GENESIS;
+      const createdAt = new Date();
+      await tx.auditLog.create({
         data: {
-          action: event.action,
-          actorType: event.actorType,
-          outcome: event.outcome,
-          userId: event.userId,
-          caseId: event.caseId,
-          purpose: event.purpose,
-          resourceType: event.resourceType,
-          resourceId: event.resourceId,
-          before: event.before as any,
-          after: event.after as any,
-          metadata: event.metadata as any,
-          requestId,
-          sessionId,
-          ipAddress,
-          userAgent,
+          ...row,
+          before: row.before as Prisma.InputJsonValue | undefined,
+          after: row.after as Prisma.InputJsonValue | undefined,
+          metadata: row.metadata as Prisma.InputJsonValue | undefined,
+          createdAt,
+          prevHash,
+          entryHash: entryHash({ ...row, createdAt }, prevHash),
         },
       });
-    } catch (err) {
-      logger.error(err, '[audit] Failed to write audit log:');
-      throw err; // FAILS CLOSED
-    }
-  },
-
-  async recordRead(event: AuditEvent): Promise<void> {
-    const ctx = auditContextStorage.getStore();
-    const requestId = ctx?.requestId ?? crypto.randomUUID();
-    // Dispatch to Inngest outbox
-    await inngest.send({
-      name: 'audit/log.read',
-      data: {
-        ...event,
-        requestId,
-        sessionId: ctx?.sessionId,
-        ipAddress: ctx?.ipAddress,
-        userAgent: ctx?.userAgent,
-      },
     });
+  } catch (err) {
+    logger.error(err, '[audit] Failed to write audit log:');
+    throw err; // FAILS CLOSED
   }
+}
+
+export const audit = {
+  record: append,
+  /** Reads are written directly too: an event nobody consumed used to lose every one of them. */
+  recordRead: append,
 };
 
 // Also keep logAuditAction for backwards compatibility with the existing codebase (we'll migrate it soon)
 export async function logAuditAction(input: any): Promise<void> {
-  const isRead = ['READ', 'GRAPH_QUERY', 'NL_QUERY', 'FACE_MATCH_QUERY', 'SEARCH', 'RAG_QUERY'].includes(input.action);
-  const event: AuditEvent = {
+  await audit.record({
     action: input.action,
     actorType: 'USER',
-    outcome: 'SUCCESS',
+    outcome: input.outcome ?? (input.action === 'PERMISSION_DENIED' ? 'DENIED' : 'SUCCESS'),
     userId: input.userId,
+    caseId: input.caseId ?? input.metadata?.caseId,
     resourceType: input.resourceType,
     resourceId: input.resourceId,
     metadata: input.metadata,
-  };
-
-  if (isRead) {
-    await audit.recordRead(event);
-  } else {
-    await audit.record(event);
-  }
+  });
 }
 
 export interface GetAuditLogsParams {
@@ -127,5 +123,5 @@ export async function getAuditLogs(params: GetAuditLogsParams) {
     }),
   ]);
 
-  return { data, total, page, pageSize };
+  return { data: data.map((row) => ({ ...row, seq: Number(row.seq) })), total, page, pageSize };
 }

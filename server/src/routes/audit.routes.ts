@@ -6,6 +6,7 @@ import { requirePermission } from '../auth/rbac.middleware.js';
 import { AppResponse } from '../types/app-response.js';
 import { getAuditLogs } from '../audit/audit.service.js';
 import { getAuditStats } from '../audit/audit-stats.service.js';
+import { verifyAuditLog } from '../audit/audit-verify.service.js';
 import { z } from 'zod';
 import { parsePagination } from '../validations/pagination.validation.js';
 
@@ -45,7 +46,7 @@ auditRouter.get(
         
         if (newLogs.length > 0 && newLogs[0]) {
           lastSeq = Number(newLogs[0].seq);
-          res.write(`data: ${JSON.stringify(newLogs)}\n\n`);
+          res.write(`data: ${JSON.stringify(newLogs.map((log) => ({ ...log, seq: Number(log.seq) })))}\n\n`);
         } else {
           res.write(': keepalive\n\n');
         }
@@ -91,63 +92,9 @@ auditRouter.get(
   withAudit('READ', 'audit-log'),
   requirePermission('auditLog', 'read'),
   asyncHandler(async (req, res) => {
-    // Manually trigger the verify logic
-    const { verifyAuditChain } = await import('../inngest/audit-verify.js');
-    const inngest = (await import('../inngest/client.js')).inngest;
-    
-    // We can either trigger the job, or run the logic synchronously.
-    // For the API, we'll run a quick synchronous check like the CLI.
-    const prisma = (await import('../lib/db.js')).default;
-    const crypto = await import('node:crypto');
-    const { logger } = await import('../utils/logger.js');
-
-    const logs = await prisma.auditLog.findMany({ orderBy: { seq: 'asc' } });
-    if (logs.length === 0) {
-      AppResponse.ok(res, 'Audit chain is empty.', { status: 'empty' });
-      return;
-    }
-
-    let prevHash = 'GENESIS';
-    let invalidCount = 0;
-    const failures = [];
-
-    for (const log of logs) {
-      if (log.prevHash !== prevHash) {
-        failures.push({ seq: log.seq, type: 'prevHash_mismatch', expected: prevHash, found: log.prevHash });
-        invalidCount++;
-      }
-
-      const payload = JSON.stringify({
-        actorType: log.actorType,
-        userId: log.userId,
-        action: log.action,
-        outcome: log.outcome,
-        requestId: log.requestId,
-        sessionId: log.sessionId,
-        userAgent: log.userAgent,
-        caseId: log.caseId,
-        purpose: log.purpose,
-        resourceType: log.resourceType,
-        resourceId: log.resourceId,
-        ipAddress: log.ipAddress,
-        createdAt: log.createdAt.getTime() / 1000
-      });
-
-      const computedHash = crypto.createHash('sha256').update(payload + log.prevHash).digest('hex');
-
-      if (computedHash !== log.entryHash) {
-        failures.push({ seq: log.seq, type: 'entryHash_mismatch', expected: computedHash, found: log.entryHash });
-        invalidCount++;
-      }
-
-      prevHash = log.entryHash;
-    }
-
-    if (invalidCount > 0) {
-      res.status(500).json({ success: false, message: 'Audit chain is INVALID', invalidCount, failures });
-      return;
-    }
-
-    AppResponse.ok(res, 'Audit chain is valid.', { status: 'valid', checkedCount: logs.length });
+    // A broken chain is a result, not a server error: the caller must be able to tell it
+    // apart from "the check could not run".
+    const check = await verifyAuditLog();
+    AppResponse.ok(res, check.status === 'invalid' ? 'Audit chain is INVALID' : 'Audit chain checked.', check);
   })
 );

@@ -520,20 +520,38 @@
           "chainIntegrity": {
             "type": "object",
             "properties": {
-              "verifiedThroughSeq": {
+              "latestSeq": {
                 "type": "number"
               },
-              "lastVerificationTime": {
-                "type": "string"
-              },
-              "lastExternalCheckpoint": {
-                "type": "string"
+              "lastCheck": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "empty"
+                    ]
+                  },
+                  "checkedCount": {
+                    "type": "number"
+                  },
+                  "checkedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "checkedCount",
+                  "checkedAt"
+                ]
               }
             },
             "required": [
-              "verifiedThroughSeq",
-              "lastVerificationTime",
-              "lastExternalCheckpoint"
+              "latestSeq",
+              "lastCheck"
             ]
           },
           "eventsPerHour": {
@@ -3750,6 +3768,32 @@
       }
     },
     "/api/ledger/proof/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ledger/verify-entry/{id}": {
       "get": {
         "parameters": [
           {

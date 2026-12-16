@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
 import type { AuditStats } from './audit-stats.schemas.js';
+import { lastChainCheck } from './audit-verify.service.js';
 
 export async function getAuditStats(): Promise<AuditStats> {
   const [
@@ -32,11 +33,12 @@ export async function getAuditStats(): Promise<AuditStats> {
     ORDER BY hour ASC;
   ` as { hour: Date; count: bigint | number }[];
 
+  const lastCheck = lastChainCheck();
+
   return {
     chainIntegrity: {
-      verifiedThroughSeq: lastLog ? Number(lastLog.seq) : 0,
-      lastVerificationTime: new Date().toISOString(),
-      lastExternalCheckpoint: new Date(Date.now() - 3600000).toISOString()
+      latestSeq: lastLog ? Number(lastLog.seq) : 0,
+      lastCheck: lastCheck && { status: lastCheck.status, checkedCount: lastCheck.checkedCount, checkedAt: lastCheck.checkedAt }
     },
     eventsPerHour: hourly.map(h => ({ hour: new Date(h.hour).toISOString(), count: Number(h.count) })),
     outcomes: {
