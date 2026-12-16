@@ -3,6 +3,10 @@ import { env } from '../env.js';
 import crypto from 'node:crypto';
 import { logAuditAction } from '../audit/audit.service.js';
 import { AppError } from '../types/app-error.js';
+import { Prisma } from '../generated/prisma/client.js';
+
+/** The same words are also kept outside the messages: the model's saved state, a waiting change, the title and the summary. */
+const copiesCleared = { checkpointData: Prisma.DbNull, pendingChange: Prisma.DbNull, title: null, metadata: {} };
 
 export async function eraseThread(threadId: string, userId: string): Promise<void> {
   const thread = await prisma.chatThread.findUnique({
@@ -36,11 +40,11 @@ export async function eraseThread(threadId: string, userId: string): Promise<voi
     metadata: { erasedHash },
   });
 
-  // Redact messages
-  await prisma.chatMessage.updateMany({
-    where: { threadId },
-    data: { redactedAt: new Date(), content: '[REDACTED]' }
-  });
+  await prisma.$transaction([
+    prisma.chatMessage.updateMany({ where: { threadId }, data: { redactedAt: new Date(), content: '[REDACTED]' } }),
+    prisma.chatThread.update({ where: { id: threadId }, data: copiesCleared }),
+    prisma.threadSummary.deleteMany({ where: { threadId } }),
+  ]);
 }
 
 export async function cleanupExpiredThreads(): Promise<void> {
@@ -49,13 +53,11 @@ export async function cleanupExpiredThreads(): Promise<void> {
   cutoff.setDate(cutoff.getDate() - days);
 
   // We should only delete if not on legal hold.
-  await prisma.chatMessage.updateMany({
-    where: {
-      createdAt: { lt: cutoff },
-      redactedAt: null
-    },
-    data: { redactedAt: new Date(), content: '[EXPIRED]' }
-  });
+  await prisma.$transaction([
+    prisma.chatMessage.updateMany({ where: { createdAt: { lt: cutoff }, redactedAt: null }, data: { redactedAt: new Date(), content: '[EXPIRED]' } }),
+    prisma.chatThread.updateMany({ where: { createdAt: { lt: cutoff } }, data: copiesCleared }),
+    prisma.threadSummary.deleteMany({ where: { thread: { createdAt: { lt: cutoff } } } }),
+  ]);
 }
 
 export async function exportCaseMemory(caseId: string, userId: string) {
