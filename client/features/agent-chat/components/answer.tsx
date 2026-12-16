@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { AnswerSource, ChatMessage } from '../types';
 
-const CITATION = /(\[\s*C\d+(?:\s*,\s*C\d+)*\s*\])/g;
+// C: a passage of a file. G: a link on the case chart.
+const CITATION = /(\[\s*[CG]\d+(?:\s*,\s*[CG]\d+)*\s*\])/g;
 
 function checkNote(score: number | null | undefined): string | null {
   if (score === null) return 'This answer could not be checked against its sources. Read them before relying on it.';
@@ -25,7 +26,7 @@ export function Answer({ message, onOpenFile }: { message: ChatMessage; onOpenFi
       <p className="whitespace-pre-wrap break-words text-sm leading-6">
         {message.content.split(CITATION).map((part, i) => {
           if (i % 2 === 0) return <span key={i}>{part}</span>;
-          return (part.match(/C\d+/g) ?? []).map((label) =>
+          return (part.match(/[CG]\d+/g) ?? []).map((label) =>
             known.has(label) ? (
               <button
                 key={`${i}-${label}`}
@@ -72,7 +73,7 @@ function Source({
     <li>
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-baseline gap-2 px-2 py-1.5 text-left hover:bg-muted">
         <span className="font-mono text-primary">{source.label}</span>
-        <span className="min-w-0 flex-1 truncate">{source.fileName ?? 'Case record'}</span>
+        <span className="min-w-0 flex-1 truncate">{source.fileName ?? (source.label.startsWith('G') ? 'Case chart' : 'Case record')}</span>
         {source.page !== null && <span className="text-muted-foreground">page {source.page}</span>}
       </button>
       {open && (
