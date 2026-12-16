@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 FACE_MODEL_LICENSE_ACK = os.environ.get("FACE_MODEL_LICENSE_ACK", "").lower()
-if FACE_MODEL_LICENSE_ACK != "true":
+# The InsightFace models are for non-commercial research only; the default OpenCV engine is not restricted.
+if os.environ.get("FACE_MATCH_ENGINE", "opencv_sface").lower() == "insightface" and FACE_MODEL_LICENSE_ACK != "true":
     raise RuntimeError(
         "FACE_MODEL_LICENSE_ACK=true is required. "
         "The insightface buffalo_l model used by this engine is for NON-COMMERCIAL RESEARCH PURPOSES ONLY. "

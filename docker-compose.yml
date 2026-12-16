@@ -1,157 +1,229 @@
-networks:
-  crime_net:
-    driver: bridge
+# The whole product on one machine, no third-party keys needed.
+# Start with: make up   (or: bash scripts/dev-up.sh)
+name: crimenet
+
+x-restart: &restart
+  restart: unless-stopped
+
+# Settings every service that talks to the API's infrastructure shares.
+x-server-env: &server-env
+  DATABASE_URL: postgresql://crimenet:${POSTGRES_PASSWORD:?run scripts/setup-env.ts first}@postgres:5432/crimenet
+  DIRECT_URL: postgresql://crimenet:${POSTGRES_PASSWORD}@postgres:5432/crimenet
+  NEO4J_URI: bolt://neo4j:7687
+  NEO4J_USER: neo4j
+  S3_ENDPOINT: http://objectstore:9000
+  S3_FORCE_PATH_STYLE: "true"
+  # Must match the region the local gateway signs for.
+  S3_REGION: us-east-1
+  LEDGER_SERVICE_URL: http://ledger-service:3002
+  NER_SERVICE_URL: http://ner-service:8000
+  FACE_RECOGNITION_SERVICE_URL: http://face-recognition-service:8000
+  DOCUMENT_ANALYSIS_SERVICE_URL: http://document-analysis-service:8000
+  INNGEST_BASE_URL: http://inngest:8288
+  INNGEST_DEV: "true"
+  CLIENT_URL: http://localhost:${CLIENT_PORT:-3000}
+  BETTER_AUTH_URL: http://localhost:${CLIENT_PORT:-3000}
+  CORS_ORIGINS: http://localhost:${CLIENT_PORT:-3000}
+  NODE_ENV: development
+  # Sample accounts on the local stack; set AUTH_DEV_LOGIN=false to turn them off.
+  AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-true}
+  # Hosts inside this network that outbound calls are expected to reach.
+  EGRESS_ALLOWLIST: objectstore,ledger-service,ner-service,face-recognition-service,document-analysis-service,inngest
 
 services:
-  # ======== Client (Next.js) ========
-  client:
-    build:
-      context: ./client
-      dockerfile: Dockerfile
-    container_name: crimenet-client
-    networks:
-      - crime_net
-    env_file:
-      - .env
+  postgres:
+    <<: *restart
+    image: pgvector/pgvector:pg17
     environment:
-      INNGEST_BASE_URL: http://host.docker.internal:8288
-    ports:
-      - "3000:3000"
-    restart: on-failure:3
-    read_only: true
-    tmpfs:
-      - /tmp
-    deploy:
-      resources:
-        limits:
-          memory: 512M
+      POSTGRES_USER: crimenet
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: crimenet
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crimenet -d crimenet"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
-  # ======== Server (Bun/Express) ========
-  server:
+  ledger-db:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ledger
+    volumes:
+      - ledgerdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  neo4j:
+    <<: *restart
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?run scripts/setup-env.ts first}
+      NEO4J_PLUGINS: '["graph-data-science","apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: gds.*
+      NEO4J_dbms_security_procedures_allowlist: gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.louvain.stream,gds.graph.project,gds.graph.drop,gds.util.asNode,apoc.merge.node
+    volumes:
+      - neo4jdata:/data
+      - neo4jplugins:/plugins
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"${NEO4J_PASSWORD}\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      start_period: 40s
+      retries: 30
+
+  objectstore:
+    <<: *restart
+    image: versity/versitygw:v1.12.0
+    command: ["--port", ":9000", "--region", "us-east-1", "--health", "/health", "posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?run scripts/setup-env.ts first}
+      ROOT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?run scripts/setup-env.ts first}
+    volumes:
+      - objectdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  inngest:
+    <<: *restart
+    image: inngest/inngest:v1.56.0
+    command: ["inngest", "dev", "--no-discovery", "-u", "http://server:4000/api/inngest"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8288 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ledger-service:
+    <<: *restart
+    build: ./ledger-service
+    image: crimenet/ledger:local
+    environment:
+      NODE_ENV: development
+      LEDGER_DATABASE_URL: postgresql://ledger:${POSTGRES_PASSWORD}@ledger-db:5432/ledger
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?run scripts/setup-env.ts first}
+      ALLOWED_ORIGIN: http://server:4000
+      LEDGER_KEY_FILE: /keys/ledger-signing.key
+      LEDGER_EXTERNAL: ${LEDGER_EXTERNAL:-none}
+      TSA_URL: ${TSA_URL:-}
+    volumes:
+      - ledgerkeys:/keys
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+
+  ner-service:
+    <<: *restart
+    build: ./ner-service
+    image: crimenet/ner:local
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - nermodels:/models
+
+  face-recognition-service:
+    <<: *restart
+    build: ./face-recognition-service
+    image: crimenet/face:local
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      FACE_MATCH_ENGINE: ${FACE_MATCH_ENGINE:-opencv_sface}
+      FACE_MODEL_LICENSE_ACK: ${FACE_MODEL_LICENSE_ACK:-false}
+      FACE_RESTORE: ${FACE_RESTORE:-off}
+
+  document-analysis-service:
+    <<: *restart
+    build: ./document-analysis-service
+    image: crimenet/documents:local
+    environment:
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY}
+      S3_ENDPOINT: http://objectstore:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_BUCKET: ${S3_BUCKET:-crimenet-evidence}
+
+  # Runs once: database migrations, graph constraints, the evidence bucket.
+  setup:
     build:
       context: ./server
-      dockerfile: Dockerfile
-    container_name: crimenet-server
-    networks:
-      - crime_net
-    env_file:
-      - .env
+      target: tools
+    image: crimenet/server-tools:local
+    env_file: .env
+    environment: *server-env
+    command: ["bun", "run", "scripts/setup-stack.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      objectstore:
+        condition: service_healthy
+
+  server:
+    <<: *restart
+    build:
+      context: ./server
+      target: runtime
+    image: crimenet/server:local
+    env_file: .env
+    environment: *server-env
     ports:
-      - "4000:4000"
-    restart: on-failure:3
+      - "127.0.0.1:${API_PORT:-4000}:4000"
     read_only: true
     tmpfs:
       - /tmp
     depends_on:
-      neo4j:
+      setup:
+        condition: service_completed_successfully
+      ledger-service:
         condition: service_healthy
-      minio:
+      inngest:
+        condition: service_started
+      ner-service:
         condition: service_healthy
-    deploy:
-      resources:
-        limits:
-          memory: 1G
+      face-recognition-service:
+        condition: service_healthy
+      document-analysis-service:
+        condition: service_healthy
 
-  # ======== Ledger Service ========
-  ledger-service:
+  client:
+    <<: *restart
     build:
-      context: ./ledger-service
-      dockerfile: Dockerfile
-    container_name: crimenet-ledger
-    networks:
-      - crime_net
-    env_file:
-      - .env
+      context: ./client
+      args:
+        BACKEND_URL: http://server:4000
+        NEXT_PUBLIC_APP_URL: http://localhost:${CLIENT_PORT:-3000}
+    image: crimenet/client:local
     environment:
-      - LEDGER_EXTERNAL=rfc3161
-      - TSA_URL=${TSA_URL:-}
-      - LEDGER_KEY_FILE=/tmp/ledger-signing.key
-    restart: unless-stopped
+      BACKEND_URL: http://server:4000
+      BETTER_AUTH_COOKIE_PREFIX: ${BETTER_AUTH_COOKIE_PREFIX:-crimenet}
+    ports:
+      - "127.0.0.1:${CLIENT_PORT:-3000}:3000"
     read_only: true
     tmpfs:
       - /tmp
-
-  # ======== Python Microservices ========
-  ner-service:
-    build:
-      context: ./ner-service
-      dockerfile: Dockerfile
-    container_name: crimenet-ner-service
-    networks:
-      - crime_net
-    env_file:
-      - .env
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-
-  face-recognition-service:
-    build:
-      context: ./face-recognition-service
-      dockerfile: Dockerfile
-    container_name: crimenet-face-recognition-service
-    networks:
-      - crime_net
-    env_file:
-      - .env
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-
-  document-analysis-service:
-    build:
-      context: ./document-analysis-service
-      dockerfile: Dockerfile
-    container_name: crimenet-document-analysis-service
-    networks:
-      - crime_net
-    env_file:
-      - .env
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-
-  neo4j:
-    image: neo4j:5-community
-    container_name: crimenet-neo4j
-    networks:
-      - crime_net
-    environment:
-      - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:?required}
-      - NEO4J_PLUGINS=["graph-data-science"]
-      - NEO4J_dbms_security_procedures_allowlist=gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.graph.drop,gds.louvain.stream
-      - NEO4J_dbms_security_procedures_unrestricted=
-    volumes:
-      - neo4jdata:/data
-    restart: always
-    healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:7474 || exit 1"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-
-  minio:
-    image: bitnamilegacy/minio:latest
-    container_name: crimenet-minio
-    command: server /bitnami/minio/data --console-address ":9001"
-    networks:
-      - crime_net
-    environment:
-      - MINIO_ROOT_USER=${S3_ACCESS_KEY_ID:-minioadmin}
-      - MINIO_ROOT_PASSWORD=${S3_SECRET_ACCESS_KEY:-minioadmin}
-    volumes:
-      - miniodata:/bitnami/minio/data
-    restart: always
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
+      - /app/.next/cache
+    depends_on:
+      server:
+        condition: service_healthy
 
 volumes:
+  pgdata:
+  ledgerdata:
+  ledgerkeys:
   neo4jdata:
-  miniodata:
+  neo4jplugins:
+  objectdata:
+  nermodels:

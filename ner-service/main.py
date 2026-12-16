@@ -9,7 +9,10 @@ import hmac
 from rules import extract_rules
 from models import extract_models, merge_spans
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "test-key")
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    # No built-in fallback: a guessable key would open the service to anyone on the network.
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 
 app = FastAPI()
 

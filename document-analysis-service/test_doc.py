@@ -1,11 +1,11 @@
 from fastapi.testclient import TestClient
-from main import app
 import os
 from io import BytesIO
 from PIL import Image
 
-# Setup key
+# The service reads the key when it is imported.
 os.environ["INTERNAL_SERVICE_KEY"] = "test-key"
+from main import app
 
 client = TestClient(app)
 HEADERS = {"x-internal-service-key": "test-key"}

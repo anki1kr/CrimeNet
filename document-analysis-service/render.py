@@ -25,7 +25,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 router = APIRouter()
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "fallback")
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    # No built-in fallback: a guessable key would open the service to anyone on the network.
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "http://localhost:9000")
 S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY_ID", "dummy")
 S3_SECRET_KEY = os.environ.get("S3_SECRET_ACCESS_KEY", "dummy")

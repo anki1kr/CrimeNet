@@ -25,7 +25,10 @@ app = FastAPI(title="Document Analysis Service")
 app.include_router(render_router)
 app.include_router(watermark_router)
 
-INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY", "fallback")
+INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
+if not INTERNAL_SERVICE_KEY:
+    # No built-in fallback: a guessable key would open the service to anyone on the network.
+    raise RuntimeError("INTERNAL_SERVICE_KEY environment variable is required")
 
 async def verify_internal_key(x_internal_service_key: str = Header(...)):
     if not hmac.compare_digest(x_internal_service_key.encode(), INTERNAL_SERVICE_KEY.encode()):

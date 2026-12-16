@@ -24,22 +24,21 @@ import { createPool } from './src/db.js';
 const settings = loadLedgerSettings();
 const INTERNAL_SERVICE_KEY = settings.internalServiceKey;
 
-let keyFile = settings.keyFile;
-if (!keyFile) {
-  // Only reachable outside production (config.ts requires LEDGER_KEY_FILE in production).
-  const devKeyPath = path.join(process.cwd(), '.dev-signing.key');
-  if (!fs.existsSync(devKeyPath)) {
-    const seed = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(devKeyPath, seed, { mode: 0o600 });
-    console.log(`[ledger] Generated dev signing key at ${devKeyPath}`);
-  }
-  keyFile = devKeyPath;
+// Outside production a missing key is created once, at LEDGER_KEY_FILE when set, so that signatures
+// still verify after a restart. In production the file must already exist (config.ts).
+const keyFile = settings.keyFile ?? path.join(process.cwd(), '.dev-signing.key');
+if (settings.nodeEnv !== 'production' && !fs.existsSync(keyFile)) {
+  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+  console.log(`[ledger] Generated dev signing key at ${keyFile}`);
 }
 configureSigner({ keyFile, keyId: settings.keyId });
 
 const app = express();
 app.use(cors({ origin: settings.allowedOrigin }));
 app.use(express.json());
+
+// Before authentication: the container health check carries no key and learns nothing.
+app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.use((req, res, next) => {
   const key = req.headers['x-internal-service-key'] as string;
@@ -56,7 +55,7 @@ const pool = createPool(settings);
 
 async function runMigrations() {
   const migrationsDir = path.join(import.meta.dir ?? process.cwd(), 'migrations');
-  if (!fs.existsSync(migrationsDir)) return;
+  if (!fs.existsSync(migrationsDir)) throw new Error(`Migrations folder not found: ${migrationsDir}`);
   const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
   for (const file of files) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
@@ -77,8 +76,6 @@ import { createWarrantRouter } from './src/routes/warrant.js';
 
 app.use('/anchor', createAnchorRouter(pool));
 app.use('/warrant', createWarrantRouter(pool));
-
-app.get('/health', (_req, res) => res.json({ ok: true }));
 
 const PORT = settings.port;
 runMigrations()

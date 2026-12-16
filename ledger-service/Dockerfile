@@ -1,15 +1,18 @@
-FROM oven/bun:1.3.14 AS builder
+FROM oven/bun:1.3.14 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
-COPY . .
-RUN bun build ./index.ts --target=bun --outfile=dist/index.js
+RUN bun install --frozen-lockfile --ignore-scripts --production
+RUN mkdir -p /keys && chown 1001:1001 /keys
 
-FROM oven/bun:1.3.14-distroless AS runner
+FROM oven/bun:1.3.14-distroless AS runtime
 WORKDIR /app
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/migrations ./migrations
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps --chown=1001:1001 /keys /keys
+COPY package.json tsconfig.json index.ts ./
+COPY src ./src
+COPY migrations ./migrations
 USER 1001:1001
-ENV NODE_ENV=production
-CMD ["dist/index.js"]
+EXPOSE 3002
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=12 \
+  CMD ["/usr/local/bin/bun", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+CMD ["index.ts"]
