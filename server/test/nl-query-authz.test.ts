@@ -151,4 +151,30 @@ describe('POST /api/nl-query/chat/:threadId/resume', () => {
     expect(resume).toHaveBeenCalledTimes(1);
     expect(audits.some((a) => a.action === 'GRAPH_WRITE' && a.caseId === 'case-mine')).toBeTrue();
   });
+
+  it('lets a supervisor decide what an inspector asked for, and records who asked', async () => {
+    session = supervisor();
+    graphState = { values: { userId: 'insp-1', caseId: 'case-mine' }, next: ['proposeWrite'] };
+    const res = await post('/chat/thread-x/resume', { decision: 'approve' });
+    expect(res.status).toBe(200);
+    const audit = audits.find((a) => a.action === 'GRAPH_WRITE');
+    expect(audit?.userId).toBe('sup-1');
+    expect((audit?.metadata as { requestedById?: string }).requestedById).toBe('insp-1');
+  });
+
+  it('does not let the inspector who asked approve it', async () => {
+    graphState = { values: { userId: 'insp-1', caseId: 'case-mine' }, next: ['proposeWrite'] };
+    const res = await post('/chat/thread-x/resume', { decision: 'approve' });
+    expect(res.status).toBe(403);
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it('refuses a supervisor of another station', async () => {
+    session = fakeSession({ id: 'sup-2', role: 'SUPERVISOR', policeStationId: 'ps-2' });
+    assignedCases = new Set();
+    graphState = { values: { userId: 'insp-1', caseId: 'case-mine' }, next: ['proposeWrite'] };
+    const res = await post('/chat/thread-x/resume', { decision: 'approve' });
+    expect(res.status).toBe(403);
+    expect(resume).not.toHaveBeenCalled();
+  });
 });

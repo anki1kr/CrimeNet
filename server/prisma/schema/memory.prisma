@@ -10,6 +10,7 @@ model ChatThread {
   userId         String
   title          String?
   checkpointData Json? // serialized LangGraph checkpoint
+  pendingChange  Json? // a proposed graph change waiting for a decision
   metadata       Json             @default("{}")
   status         ChatThreadStatus @default(ACTIVE)
   createdAt      DateTime         @default(now())

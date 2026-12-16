@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { runStructuredLlm } from '../lib/llm-harness.js';
 import { resolveMentionsInCase, type ResolvedMention } from '../nl-query/cypher-generator.service.js';
-import { WriteProposalSchema, type WriteProposal } from './state.js';
+import type { ChangeRequest } from '../nl-query/resolve-change.js';
 
 export const IntentSchema = z.object({
   intent: z.enum(['LOOKUP', 'NARRATIVE', 'GRAPH', 'HYBRID', 'WRITE', 'SMALLTALK']),
@@ -12,11 +12,14 @@ export const IntentSchema = z.object({
   language: z.string().optional(),
   standaloneQuestion: z.string(),
   reasoning: z.string(),
-  proposal: WriteProposalSchema.optional(),
+  // Names as the officer wrote them. Record ids are never asked of the model.
+  change: z
+    .object({ kind: z.enum(['associate', 'mentioned_in', 'owns']), person: z.string(), other: z.string() })
+    .nullish(),
 });
 
-export type AnalyzedQuery = Omit<z.infer<typeof IntentSchema>, 'proposal'> & {
-  writeProposal: WriteProposal | null;
+export type AnalyzedQuery = Omit<z.infer<typeof IntentSchema>, 'change'> & {
+  change: ChangeRequest | null;
   extractedEntities: ResolvedMention[];
 };
 
@@ -31,6 +34,10 @@ Determine the intent:
 - HYBRID: Combines NARRATIVE and GRAPH (e.g. "Who did he call before the robbery?").
 - WRITE: Query proposes adding/editing data (e.g. "Link John to Jane").
 - SMALLTALK: General greeting or out-of-domain chat.
+
+For WRITE only, fill 'change': kind 'associate' (two people know or work with each other), 'mentioned_in' (a person
+appears in a file) or 'owns' (a person holds or uses a phone, account or vehicle); 'person' is the person's name and
+'other' is the second name, the file name or the number, copied exactly as written.
 
 Provide a 'standaloneQuestion' which rewrites the latest question so it makes sense on its own, resolving any pronouns (he, she, it) using the thread context.
 
@@ -66,7 +73,7 @@ export async function analyzeQuery(
 
   return {
     ...llmResult,
-    writeProposal: (llmResult as any).proposal || null,
+    change: llmResult.change ?? null,
     extractedEntities: resolved || [],
   };
 }

@@ -4511,6 +4511,22 @@
         }
       }
     },
+    "/api/nl-query/changes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Proposed graph changes waiting for a decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/nl-query/chat": {
       "post": {
         "requestBody": {

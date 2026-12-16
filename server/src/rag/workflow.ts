@@ -7,6 +7,8 @@ import { evaluateRetrieval, type CragEvaluation } from './crag.js';
 import { synthesizeAnswer } from './synthesizer.js';
 import { checkGroundedness } from './grounding.js';
 import { citedLabels, describeSources } from './sources.js';
+import { resolveChange } from '../nl-query/resolve-change.js';
+import { savePending } from '../nl-query/pending-changes.js';
 import { PrismaCheckpointer } from '../nl-query/prisma-checkpointer.js';
 import * as legacyNodes from '../nl-query/graph/nodes.js';
 
@@ -18,12 +20,17 @@ const cancelWrite = (state: RagGraphState) => legacyNodes.cancelWrite(state as a
 export async function analyze(state: RagGraphState) {
   const context = state.recentMessages?.map(m => m.content).join('\n') || '';
   const analysis = await analyzeQuery(state.question, context, state.caseId);
-  return {
+  const update = {
     intent: analysis.intent,
-    writeProposal: (analysis as any).writeProposal,
+    writeProposal: null as RagGraphState['writeProposal'],
     standaloneQuestion: analysis.standaloneQuestion,
-    extractedEntities: analysis.extractedEntities
+    extractedEntities: analysis.extractedEntities as unknown as Record<string, unknown>[],
   };
+  if (analysis.intent !== 'WRITE') return update;
+
+  const resolved = await resolveChange(state.caseId, state.question, analysis.change);
+  if ('problem' in resolved) return { ...update, results: [{ answer: resolved.problem, citations: {} }] };
+  return { ...update, writeProposal: resolved.proposal };
 }
 
 export async function retrieveNodes(state: RagGraphState) {
@@ -84,7 +91,8 @@ export async function verify(state: RagGraphState) {
 }
 
 export function routeIntentNode(state: RagGraphState) {
-  if (state.intent === 'WRITE') return 'validateProposal';
+  // A change that could not be matched to records has already been answered.
+  if (state.intent === 'WRITE') return state.writeProposal ? 'validateProposal' : END;
   return 'retrieveNodes';
 }
 
@@ -111,6 +119,7 @@ export const ragWorkflow = new StateGraph(RagGraphAnnotation)
   .addConditionalEdges('analyze', routeIntentNode, {
     'retrieveNodes': 'retrieveNodes',
     'validateProposal': 'validateProposal',
+    [END]: END,
   })
   
   .addEdge('retrieveNodes', 'gradeChunks')
@@ -173,7 +182,14 @@ export async function submitChatQuery(
 
   const snapshot = await agenticRagApp.getState(config);
   if (snapshot.next && snapshot.next.length > 0) {
-    return { threadId, pendingApproval: snapshot.tasks[0]?.interrupts[0]?.value };
+    const pendingApproval = snapshot.tasks[0]?.interrupts[0]?.value as {
+      proposal: unknown; proposalType: string; reasoning: string; resolvedNames: Record<string, string>;
+    };
+    const { proposal, proposalType, reasoning, resolvedNames } = pendingApproval;
+    await savePending(threadId, caseId, {
+      proposal, proposalType, reasoning, resolvedNames, requestedById: userId, requestedAt: new Date().toISOString(),
+    });
+    return { threadId, pendingApproval };
   }
 
   const finalState = snapshot.values as RagGraphState;
@@ -197,53 +213,34 @@ export async function submitChatQuery(
     threadId,
     results: finalState.results,
     sources: await describeSources(caseId, (finalState.results?.[0]?.citations ?? {}) as Record<string, string>),
-    // null when the answer could not be checked against its sources.
-    groundednessScore: finalState.groundednessScore ?? null,
+    // null when the answer could not be checked; absent where there was nothing to check.
+    groundednessScore: finalState.intent === 'WRITE' ? undefined : (finalState.groundednessScore ?? null),
     ragGrade: finalState.ragGrade,
     ragContextUsed: finalState.ragContextUsed,
     mode: 'llm',
   };
 }
 
-export async function resumeChatQuery(
-  threadId: string,
-  decision: 'approve' | 'reject',
-  user: { id: string; role: string; policeStationId?: string },
-) {
+/** Threads whose decision is being applied, so that a second click cannot apply it again. */
+const deciding = new Set<string>();
+
+/** The caller has already checked that `approverId` may approve changes on the thread's case. */
+export async function resumeChatQuery(threadId: string, decision: 'approve' | 'reject', approverId: string) {
   const config = { configurable: { thread_id: threadId } };
   const snapshot = await agenticRagApp.getState(config);
-
   if (!snapshot.next || snapshot.next.length === 0) {
-    throw AppError.conflict(409, 'Thread is not waiting for approval');
+    throw AppError.conflict(409, 'This change is no longer waiting for a decision.');
   }
 
-  const currentState = snapshot.values as RagGraphState;
-
-  if (currentState.userId && currentState.userId !== user.id) {
-    throw AppError.forbidden(403, 'You can only resume threads you submitted.');
-  }
-
-  if (user.role === 'INSPECTOR') {
-    const prisma = (await import('../lib/db.js')).default;
-    const caseRec = await prisma.case.findUnique({ where: { id: currentState.caseId } });
-    if (!caseRec || caseRec.policeStationId !== user.policeStationId) {
-      throw AppError.forbidden(403, 'You can only approve proposals for cases in your own police station.');
-    }
-  }
-
-  await agenticRagApp.invoke(new Command({ resume: decision }), config);
-
-  const newSnapshot = await agenticRagApp.getState(config);
-  const finalState = newSnapshot.values as RagGraphState;
-
+  if (deciding.has(threadId)) throw AppError.conflict(409, 'This change is already being decided.');
+  deciding.add(threadId);
   try {
-    const prisma = (await import('../lib/db.js')).default;
-    await prisma.chatThread.update({
-      where: { id: threadId },
-      data: { status: 'RESOLVED' },
-    });
-  } catch { /* non-fatal */ }
+    await agenticRagApp.invoke(new Command({ resume: { decision, by: approverId } }), config);
+  } finally {
+    deciding.delete(threadId);
+  }
 
+  const finalState = (await agenticRagApp.getState(config)).values as RagGraphState;
   return { results: finalState.results };
 }
 

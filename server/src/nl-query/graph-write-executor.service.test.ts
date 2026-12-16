@@ -18,6 +18,10 @@ describe('graph-write-executor', () => {
         prisma.$transaction = mock(async (work: (tx: unknown) => unknown) =>
             work({ $executeRaw: async () => 0, auditLog: prisma.auditLog })) as any;
         (prisma.personEvidenceMention as any).create = mock(async () => ({ id: 'pm1' })) as any;
+        (prisma.personEvidenceMention as any).findFirst = mock(async () => null) as any;
+        prisma.familyOrAssociate.findFirst = mock(async () => null) as any;
+        prisma.ownership.findFirst = mock(async () => null) as any;
+        prisma.ownership.update = mock(async () => ({ id: 'ow1' })) as any;
     });
 
     test('executes LinkPersonToEvidence by creating outbox event', async () => {
@@ -60,6 +64,38 @@ describe('graph-write-executor', () => {
         expect(result).toEqual({ relationshipType: 'OWNS' });
         expect(prisma.ownership.create).toHaveBeenCalled();
         expect(prisma.outboxEvent.create).toHaveBeenCalled();
+    });
+
+    test('does not record a pair of associates twice, in either order', async () => {
+        prisma.person.findUnique = mock(async () => ({ isMinor: false })) as any;
+        prisma.familyOrAssociate.findFirst = mock(async () => ({ id: 'fa1' })) as any;
+
+        const result = await executeGraphWriteProposal({
+            type: 'LinkPersonToPerson',
+            personAId: 'p2',
+            personBId: 'p1',
+            relationshipType: 'ASSOCIATED_WITH',
+            reasoning: 'test'
+        }, 'user1', 'case1');
+
+        expect(result).toEqual({ relationshipType: 'ASSOCIATED_WITH', alreadyRecorded: true });
+        expect(prisma.familyOrAssociate.create).not.toHaveBeenCalled();
+        expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+    });
+
+    test('confirms an unconfirmed holding and does not add a second row', async () => {
+        prisma.ownership.findFirst = mock(async () => ({ id: 'ow1', confirmed: false })) as any;
+
+        await executeGraphWriteProposal({
+            type: 'LinkPersonToAsset',
+            personId: 'p1',
+            assetId: 'a1',
+            assetType: 'Phone',
+            reasoning: 'test'
+        }, 'user1', 'case1');
+
+        expect(prisma.ownership.update).toHaveBeenCalled();
+        expect(prisma.ownership.create).not.toHaveBeenCalled();
     });
 
     test('fails cleanly if Postgres MATCH returns no rows', async () => {

@@ -48,3 +48,6 @@
 | D-044 | Structured answers are requested from the model as tool calls, not as a JSON-schema response format | Compatible endpoints differ in what schema they accept; tool calls work on all of them |
 | D-045 | A case whose text fits the model's context is read whole; only a longer one is searched | Exact-phrase and meaning search both missed facts that were in a short file, and meaning search needs a second provider |
 | D-046 | Answers do not use graph facts yet; a question about links is answered from the files' text | The graph lookup in the chat was an empty placeholder |
+| D-047 | A change proposed in the case chat can be decided by anyone whose role grants graph approval on that case, not only by the officer who asked; no role gained a permission | The permission matrix gives approval to supervisors only, so an inspector's proposal could never be decided |
+| D-048 | The model names the people and things in a proposed change; the server finds their records inside the case | A model cannot know database ids, and any id it produced would be invented |
+| D-049 | Approving a link that is already on record writes nothing and says so | The same change can be asked for twice, and two rows would read as two sources |

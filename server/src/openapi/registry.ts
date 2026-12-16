@@ -807,6 +807,14 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: 'get',
+  path: '/api/nl-query/changes',
+  responses: {
+    200: { description: 'Proposed graph changes waiting for a decision', content: { 'application/json': { schema: z.any() } } }
+  }
+});
+
+registry.registerPath({
   method: 'post',
   path: '/api/nl-query/chat',
   request: { body: { content: { 'application/json': { schema: z.any() } } } },

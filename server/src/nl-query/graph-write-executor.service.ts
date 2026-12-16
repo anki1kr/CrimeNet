@@ -5,12 +5,20 @@ import { commitImport } from '../importers/import.service.js';
 import { SourceReliabilityTier, AssociationType, OwnedAssetType } from '../generated/prisma/client.js';
 import { AppError } from '../types/app-error.js';
 
+/** Nothing is written, projected or audited as a write when the link is already on record. */
+const alreadyRecorded = (relationshipType: string) => ({ relationshipType, alreadyRecorded: true as const });
+
 export async function executeGraphWriteProposal(proposal: WriteProposal, approvedByUserId: string, caseId: string) {
     if (proposal.type === 'LinkPersonToEvidence') {
         const p = await prisma.personCase.findFirst({ where: { personId: proposal.personId, caseId } });
         if (!p) throw AppError.badRequest(400, `Validation failed: Person ${proposal.personId} does not belong to case ${caseId} or does not exist.`);
         const e = await prisma.evidenceFile.findFirst({ where: { id: proposal.evidenceFileId, caseId } });
         if (!e) throw AppError.badRequest(400, `Validation failed: EvidenceFile ${proposal.evidenceFileId} does not belong to case ${caseId} or does not exist.`);
+
+        const mention = await prisma.personEvidenceMention.findFirst({
+            where: { personId: proposal.personId, evidenceFileId: proposal.evidenceFileId },
+        });
+        if (mention) return alreadyRecorded(proposal.relationshipType);
 
         // Persist the mention to Postgres so it can be re-projected
         await prisma.personEvidenceMention.create({
@@ -34,6 +42,7 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
             action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
+            caseId,
             metadata: { proposal, outboxId: outbox.id },
         });
 
@@ -62,6 +71,17 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
             if (pAFull?.isMinor || pBFull?.isMinor) {
                 throw AppError.badRequest(400, 'Validation failed: Minors cannot be linked via automatic associate edges.');
             }
+            // Associates are recorded once, whichever of the two was named first.
+            const known = await prisma.familyOrAssociate.findFirst({
+                where: {
+                    associationType: 'ASSOCIATE',
+                    OR: [
+                        { personAId: proposal.personAId, personBId: proposal.personBId },
+                        { personAId: proposal.personBId, personBId: proposal.personAId },
+                    ],
+                },
+            });
+            if (known) return alreadyRecorded(proposal.relationshipType);
             await prisma.familyOrAssociate.create({
                 data: {
                     personAId: proposal.personAId,
@@ -87,6 +107,7 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
             action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
+            caseId,
             metadata: { proposal },
         });
 
@@ -110,18 +131,25 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
             bankAccountId = proposal.assetId;
         }
 
-        await prisma.ownership.create({
-            data: {
+        // The unique index cannot stop repeats here: the unused asset columns are NULL.
+        const held = await prisma.ownership.findFirst({
+            where: {
                 personId: proposal.personId,
                 assetType,
-                phoneId,
-                vehicleId,
-                bankAccountId,
-                reliability: SourceReliabilityTier.CORROBORATED,
-                confidenceScore: 1.0,
-                confirmed: true,
-            }
+                phoneId: phoneId ?? null,
+                vehicleId: vehicleId ?? null,
+                bankAccountId: bankAccountId ?? null,
+            },
         });
+        if (held?.confirmed) return alreadyRecorded('OWNS');
+        const confirmed = { reliability: SourceReliabilityTier.CORROBORATED, confidenceScore: 1.0, confirmed: true };
+        if (held) {
+            await prisma.ownership.update({ where: { id: held.id }, data: confirmed });
+        } else {
+            await prisma.ownership.create({
+                data: { personId: proposal.personId, assetType, phoneId, vehicleId, bankAccountId, ...confirmed },
+            });
+        }
 
         await prisma.outboxEvent.create({
             data: {
@@ -135,6 +163,7 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
             action: 'GRAPH_WRITE',
             resourceType: 'graph',
             resourceId: caseId,
+            caseId,
             metadata: { proposal },
         });
 

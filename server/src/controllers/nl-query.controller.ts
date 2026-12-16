@@ -7,6 +7,9 @@ import { AppError } from '../types/app-error.js';
 import { AppResponse } from '../types/app-response.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import { authoriseCase } from '../auth/case-guard.js';
+import { requireCaseAccess } from '../auth/case-access.service.js';
+import { hasPermission, type Role } from '../auth/policy/index.js';
+import { clearPending, findPending, listPending } from '../nl-query/pending-changes.js';
 import { sessionUser, type SessionUser } from '../auth/session-user.js';
 import { assertThreadOwner, findStoredThread, type ThreadOwner } from '../auth/thread-guard.js';
 import { agenticRagApp, executeAgenticNlQuery, submitChatQuery, resumeChatQuery } from '../rag/workflow.js';
@@ -49,6 +52,20 @@ async function pausedState(threadId: string) {
 async function assertUsableThread(threadId: string, userId: string, caseId: string): Promise<void> {
   const [stored, paused] = await Promise.all([findStoredThread(threadId), pausedState(threadId)]);
   assertThreadOwner([stored, paused.owner], userId, caseId);
+  // A new question on a paused conversation would silently drop the change being decided.
+  if (paused.waiting) throw AppError.conflict(409, 'This conversation is waiting for a decision. Start a new one.');
+}
+
+/** The role must grant approval, and the case must be one the user may act on. */
+async function mayApprove(user: SessionUser, caseId: string): Promise<boolean> {
+  if (!hasPermission(user.role as Role, 'graph', 'approveWrite')) return false;
+  try {
+    await requireCaseAccess(user, caseId, 'approveWrite');
+    return true;
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 403) return false;
+    throw error;
+  }
 }
 
 interface ChatForm {
@@ -139,7 +156,7 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   });
 
   if ('pendingApproval' in result) {
-    AppResponse.ok(res, 'Query requires human approval.', result);
+    AppResponse.ok(res, 'Query requires human approval.', { ...result, canApprove: await mayApprove(user, caseId) });
     return;
   }
   AppResponse.ok(res, 'Chat query executed.', result);
@@ -151,32 +168,36 @@ export async function handleResumeQuery(req: Request, res: Response): Promise<vo
   const { decision } = resumeSchema.parse(req.body ?? {});
 
   const { owner, waiting } = await pausedState(threadId);
-  if (!waiting) {
-    throw AppError.badRequest(400, 'Thread is not waiting for approval or does not exist.');
-  }
+  if (!waiting) throw AppError.badRequest(400, 'Thread is not waiting for approval or does not exist.');
   // A paused write with no recorded owner or case cannot be authorised, so nobody resumes it.
   if (!owner.userId || !owner.caseId) {
     throw AppError.forbidden(403, 'This thread has no recorded owner and case.');
   }
-  if (owner.userId !== user.id) {
-    throw AppError.forbidden(403, 'You can only resume threads you submitted.');
-  }
+  // The officer who asked need not be the one who decides; the right is checked on the case
+  // the write will land in.
   await authoriseCase(user, owner.caseId, 'approveWrite');
 
-  const result = await resumeChatQuery(threadId, decision, {
-    id: user.id,
-    role: user.role,
-    policeStationId: user.policeStationId ?? undefined,
-  });
+  const pending = await findPending(threadId);
+  const result = await resumeChatQuery(threadId, decision, user.id);
+  if (pending) await clearPending(threadId);
   await logAuditAction({
     userId: user.id,
     action: 'GRAPH_WRITE',
     caseId: owner.caseId,
     resourceType: 'case',
     resourceId: owner.caseId,
-    metadata: { threadId, decision, action: 'resume' },
+    metadata: {
+      threadId,
+      decision,
+      requestedById: owner.userId,
+      ...(pending ? { proposal: pending.change.proposal as object } : {}),
+    },
     ipAddress: req.ip,
   });
 
-  AppResponse.ok(res, 'Chat query resumed.', result);
+  AppResponse.ok(res, 'Decision recorded.', result);
+}
+
+export async function handleListChanges(req: Request, res: Response): Promise<void> {
+  AppResponse.ok(res, 'Changes waiting for a decision.', await listPending(sessionUser(req)));
 }

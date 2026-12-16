@@ -1,3 +1,5 @@
+import type { WriteProposal } from '@/features/agent-chat/types';
+
 import type { components } from '@/lib/api/generated-types';
 
 export type AccessRequest = components['schemas']['AccessRequestView'];
@@ -17,4 +19,16 @@ export interface EmergencyRecord {
   overdue: boolean;
   officer: { name: string; stationName: string | null };
   case: { firNumber: string; firYear: number; classification: 'ROUTINE' | 'SENSITIVE' | 'RESTRICTED' };
+}
+
+/** A graph change proposed from a case chat, waiting for a decision. */
+export interface GraphChange {
+  threadId: string;
+  caseId: string;
+  firNumber: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  proposal: WriteProposal;
+  resolvedNames: Record<string, string>;
+  reasoning: string;
 }

@@ -14,7 +14,7 @@ const DECIDE = '/api/access-requests/{id}/items/{itemId}/decide';
 const ok = (data: unknown) => ({ data: { success: true, message: 'ok', data }, response: { status: 200 } });
 const refused = (status: number, message: string) => ({ error: { success: false, message }, response: { status } });
 
-type Overrides = Partial<Record<'inbox' | 'mine' | 'grants' | 'emergencies', unknown>>;
+type Overrides = Partial<Record<'inbox' | 'mine' | 'grants' | 'emergencies' | 'changes', unknown>>;
 
 function serve(overrides: Overrides = {}) {
   api.GET.mockImplementation(async (path: string, options?: { params?: { query?: { box: string } } }) => {
@@ -25,6 +25,7 @@ function serve(overrides: Overrides = {}) {
     }
     if (path === '/api/access-requests/grants/mine') return overrides.grants ?? ok({ grants: [grant] });
     if (path === '/api/access/break-glass') return overrides.emergencies ?? ok({ reviews: [emergency] });
+    if (path === '/api/nl-query/changes') return overrides.changes ?? ok([]);
     throw new Error(`unexpected GET ${path}`);
   });
 }
@@ -136,5 +137,34 @@ describe('Access requests screen', () => {
     expect(await screen.findByText('Nothing is waiting for your decision.')).toBeInTheDocument();
     openTab(/My requests/);
     expect(await screen.findByText('You have not asked for any file.')).toBeInTheDocument();
+  });
+
+  it('lets an approver decide a change to the graph that an officer proposed', async () => {
+    serve({
+      changes: ok([
+        {
+          threadId: 't-1',
+          caseId: 'case-1',
+          firNumber: 'FIR-9',
+          requestedBy: 'Insp. Vikram Sharma',
+          requestedAt: '2026-12-16T05:00:00.000Z',
+          proposal: { type: 'LinkPersonToPerson', personAId: 'a', personBId: 'b', reasoning: 'r' },
+          resolvedNames: { a: 'Person One', b: 'Person Two' },
+          reasoning: 'Asked in the case chat: "record them as associates"',
+        },
+      ]),
+    });
+    api.POST.mockResolvedValue(ok({ results: [{ message: 'The change was saved.' }] }));
+    show();
+
+    openTab(/Graph changes/);
+    expect(await screen.findByText('Record Person One and Person Two as associates.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve change' }));
+
+    expect(await screen.findByText('The change was saved.')).toBeInTheDocument();
+    expect(api.POST).toHaveBeenCalledWith(
+      '/api/nl-query/chat/{threadId}/resume',
+      expect.objectContaining({ params: { path: { threadId: 't-1' } }, body: { decision: 'approve' } }),
+    );
   });
 });

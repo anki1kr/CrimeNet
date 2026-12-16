@@ -17,7 +17,7 @@ export function AgentChatPanel({ caseId }: { caseId: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [openFile, setOpenFile] = useState<{ id: string; page: number | null } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const canProposeWrite = useCan('graphWrite', 'write', caseId);
+  const canProposeWrite = useCan('graph', 'proposeWrite', caseId);
   const blocked = isAwaitingApproval || isLoading;
 
   const send = (e: React.FormEvent) => {

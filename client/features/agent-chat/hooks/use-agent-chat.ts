@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { describeChange } from '../describe-change';
 import type { ChatMessage } from '../types';
 
 export type { ChatMessage, WriteProposal, AnswerSource } from '../types';
@@ -15,7 +16,7 @@ function reply(message: Omit<ChatMessage, 'id' | 'role'>): ChatMessage {
 }
 
 export function useAgentChat(caseId: string) {
-  const [threadId] = useState<string>(() => crypto.randomUUID());
+  const [threadId, setThreadId] = useState<string>(() => crypto.randomUUID());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAwaitingApproval, setIsAwaitingApproval] = useState(false);
   const add = (message: ChatMessage) => setMessages((prev) => [...prev, message]);
@@ -35,6 +36,12 @@ export function useAgentChat(caseId: string) {
     onSuccess: ({ data }) => {
       if (data.pendingApproval) {
         const { proposal, proposalType, resolvedNames } = data.pendingApproval;
+        if (data.canApprove === false) {
+          // It now waits for someone else, so the next question starts a new conversation.
+          setThreadId(crypto.randomUUID());
+          add(reply({ content: `Sent to your supervisor for approval. Nothing changes until it is approved.\n\n${describeChange(proposal, resolvedNames)}` }));
+          return;
+        }
         add(reply({ content: '', isPendingApproval: true, proposal, proposalType, resolvedNames }));
         setIsAwaitingApproval(true);
         return;
@@ -61,10 +68,13 @@ export function useAgentChat(caseId: string) {
       if (!res.ok) throw await refusal(res, `The change could not be ${decision === 'approve' ? 'approved' : 'rejected'}.`);
       return res.json();
     },
-    onSuccess: (_data, decision) => {
+    onSuccess: (body, decision) => {
       setIsAwaitingApproval(false);
       setMessages((prev) => prev.filter((m) => !m.isPendingApproval));
-      add(reply({ content: decision === 'approve' ? 'Change approved.' : 'Change rejected.' }));
+      // An approval can still fail to save, and then it must not read as saved.
+      const outcome = body?.data?.results?.[0];
+      if (outcome?.error) return add(reply({ content: `${outcome.message} ${outcome.error}`, isError: true }));
+      add(reply({ content: outcome?.message ?? (decision === 'approve' ? 'Change approved.' : 'Change rejected.') }));
     },
     // The proposal stays on screen: nothing was decided.
     onError: (error) => add(reply({ content: (error as Error).message, isError: true })),

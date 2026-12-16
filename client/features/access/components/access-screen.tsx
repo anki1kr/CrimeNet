@@ -6,14 +6,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCan } from '@/lib/hooks/use-can';
 import {
   decideFile,
+  decideGraphChange,
   endGrant,
   fetchEmergencyRecords,
   fetchGrants,
+  fetchGraphChanges,
   fetchRequests,
   recordVerdict,
   withdrawRequest,
 } from '../api/access';
 import { EmergencyRecords } from './emergency-records';
+import { GraphChanges } from './graph-changes';
 import { MyGrants } from './my-grants';
 import { MyRequests } from './my-requests';
 import { ToDecide } from './to-decide';
@@ -23,6 +26,7 @@ export function AccessScreen() {
   const [notice, setNotice] = useState<{ failed: boolean; text: string } | null>(null);
   const mayReadEmergencies = useCan('auditLog', 'read');
   const mayDecide = useCan('accessRequest', 'write');
+  const mayApproveChanges = useCan('graph', 'approveWrite');
 
   const inbox = useQuery({ queryKey: ['access', 'inbox'], queryFn: () => fetchRequests('inbox') });
   const mine = useQuery({ queryKey: ['access', 'mine'], queryFn: () => fetchRequests('mine') });
@@ -31,6 +35,12 @@ export function AccessScreen() {
     queryKey: ['access', 'emergencies'],
     queryFn: fetchEmergencyRecords,
     enabled: mayReadEmergencies,
+  });
+
+  const changes = useQuery({
+    queryKey: ['access', 'graph-changes'],
+    queryFn: fetchGraphChanges,
+    enabled: mayApproveChanges,
   });
 
   // Every change is shown only after the server accepts it, and the lists are read again.
@@ -65,6 +75,7 @@ export function AccessScreen() {
       <Tabs defaultValue="decide" className="gap-4">
         <TabsList variant="line" className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="decide">To decide{count(inbox.data)}</TabsTrigger>
+          {mayApproveChanges && <TabsTrigger value="changes">Graph changes{count(changes.data)}</TabsTrigger>}
           <TabsTrigger value="mine">My requests{count(mine.data)}</TabsTrigger>
           <TabsTrigger value="grants">Open to me{count(grants.data)}</TabsTrigger>
           {mayReadEmergencies && <TabsTrigger value="emergencies">Emergency access</TabsTrigger>}
@@ -86,6 +97,15 @@ export function AccessScreen() {
             }
           />
         </TabsContent>
+        {mayApproveChanges && (
+          <TabsContent value="changes">
+            <GraphChanges
+              query={changes}
+              busy={busy}
+              onDecide={(threadId, decision) => change.mutate(() => decideGraphChange(threadId, decision))}
+            />
+          </TabsContent>
+        )}
         <TabsContent value="mine">
           <MyRequests
             query={mine}

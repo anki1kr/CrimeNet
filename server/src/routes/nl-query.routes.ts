@@ -3,12 +3,15 @@ import { Router } from 'express';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
-import { handleNlQuery, handleChatQuery, handleResumeQuery } from '../controllers/nl-query.controller.js';
+import { handleNlQuery, handleChatQuery, handleResumeQuery, handleListChanges } from '../controllers/nl-query.controller.js';
 import { uploadSingleFile } from '../middleware/upload.middleware.js';
 
 export const nlQueryRouter = Router();
 
 nlQueryRouter.use(requireAuth);
+
+// GET /api/nl-query/changes — proposed changes this user may decide
+nlQueryRouter.get('/changes', requirePermission('graph', 'approveWrite'), asyncHandler(handleListChanges));
 
 // POST /api/nl-query — case access checked in controller (caseId in body)
 nlQueryRouter.post('/',
@@ -23,7 +26,7 @@ nlQueryRouter.post('/chat',
 );
 
 // POST /api/nl-query/chat/:threadId/resume — requires graph:approveWrite
-// Thread ownership + case access checked in controller.
+// The right to approve is checked against the thread's case in the controller.
 nlQueryRouter.post('/chat/:threadId/resume',
   withAudit('RAG_QUERY', 'nl-query'),requirePermission('graph', 'approveWrite'),
   asyncHandler(handleResumeQuery),

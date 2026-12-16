@@ -1,3 +1,4 @@
+import { AppError } from '../../types/app-error.js';
 /**
  * LangGraph nodes for the agentic NL-query pipeline.
  *
@@ -93,8 +94,8 @@ export async function proposeWrite(state: QueryGraphState) {
 
   if (proposal.type === 'LinkPersonToEvidence') {
     resolvedNames[proposal.personId] = await fetchPersonName(proposal.personId);
-    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { storageKey: true } });
-    resolvedNames[proposal.evidenceFileId] = ef?.storageKey?.split('/').pop() ?? 'Unknown File';
+    const ef = await prisma.evidenceFile.findUnique({ where: { id: proposal.evidenceFileId }, select: { originalFileName: true } });
+    resolvedNames[proposal.evidenceFileId] = ef?.originalFileName ?? 'Unknown File';
   } else if (proposal.type === 'LinkPersonToPerson') {
     resolvedNames[proposal.personAId] = await fetchPersonName(proposal.personAId);
     resolvedNames[proposal.personBId] = await fetchPersonName(proposal.personBId);
@@ -123,8 +124,9 @@ export async function proposeWrite(state: QueryGraphState) {
     resolvedNames,
   });
 
-  if (decision === 'approve') {
-    return { proposalStatus: 'approved' as const };
+  const { decision: verdict, by } = decision as { decision: 'approve' | 'reject'; by: string };
+  if (verdict === 'approve') {
+    return { proposalStatus: 'approved' as const, approvedById: by };
   }
   return { proposalStatus: 'rejected' as const };
 }
@@ -133,16 +135,21 @@ export async function executeWrite(state: QueryGraphState) {
   const proposal = state.writeProposal;
   if (!proposal) throw new Error('No proposal to execute');
   try {
-    const result = await executeGraphWriteProposal(proposal, state.userId, state.caseId);
-    return { results: [{ message: 'Write proposal executed successfully.', details: result }] };
-  } catch (error: any) {
-    return { results: [{ message: 'Write proposal execution failed.', error: error.message }] };
+    if (!state.approvedById) throw new Error('No approver recorded for this change');
+    const result = await executeGraphWriteProposal(proposal, state.approvedById, state.caseId);
+    const repeat = 'alreadyRecorded' in result;
+    const message = repeat ? 'This was already recorded. Nothing new was saved.' : 'The change was saved.';
+    return { results: [{ message, details: result }] };
+  } catch (error) {
+    logger.error(error, '[query-graph] approved change could not be saved');
+    const reason = error instanceof AppError ? error.message : 'Try again, or ask your administrator to check the server log.';
+    return { results: [{ message: 'The change could not be saved.', error: reason }] };
   }
 }
 
 export async function cancelWrite(state: QueryGraphState) {
   logger.info(state.writeProposal, '[query-graph] Write proposal REJECTED:');
-  return { results: [{ message: 'Write proposal rejected. No changes were made.' }] };
+  return { results: [{ message: 'Rejected. Nothing was changed.' }] };
 }
 
 // ── Router functions ─────────────────────────────────────────────────────────

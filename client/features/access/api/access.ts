@@ -1,7 +1,7 @@
 import { typedApiClient } from '@/lib/api/client';
 import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 import { unwrap, type ApiResult } from '@/lib/api/unwrap';
-import type { AccessGrant, AccessRequest, Decision, EmergencyRecord, Verdict } from '../types';
+import type { AccessGrant, AccessRequest, Decision, EmergencyRecord, GraphChange, Verdict } from '../types';
 
 const isList = (key: string) => (value: Record<string, unknown>) => Array.isArray(value[key]);
 
@@ -66,4 +66,21 @@ export async function recordVerdict(id: string, verdict: Verdict, reason: string
       headers: INLINE_ERRORS,
     })) as ApiResult,
   );
+}
+
+export async function fetchGraphChanges(): Promise<GraphChange[]> {
+  const result = await typedApiClient.GET('/api/nl-query/changes', { headers: INLINE_ERRORS });
+  return unwrap<GraphChange[]>(result as ApiResult, Array.isArray);
+}
+
+export async function decideGraphChange(threadId: string, decision: 'approve' | 'reject'): Promise<string> {
+  const result = await typedApiClient.POST('/api/nl-query/chat/{threadId}/resume', {
+    params: { path: { threadId } },
+    body: { decision },
+    headers: INLINE_ERRORS,
+  });
+  const body = checked(result as ApiResult) as { data?: { results?: { message?: string; error?: string }[] } } | undefined;
+  const outcome = body?.data?.results?.[0];
+  if (outcome?.error) throw new Error(`${outcome.message} ${outcome.error}`);
+  return outcome?.message ?? 'Decision recorded.';
 }

@@ -12,6 +12,7 @@
 import { z } from 'zod';
 import prisma from '../../lib/db.js';
 import { AppError } from '../../types/app-error.js';
+import { caseAssets } from '../../nl-query/case-assets.js';
 
 // Relationship types the LLM is allowed to propose.
 const ALLOWED_PERSON_PERSON_RELS = ['ASSOCIATED_WITH', 'CO_OCCURRED_WITH'] as const;
@@ -77,6 +78,12 @@ async function assertEvidenceInCase(evidenceFileId: string, caseId: string): Pro
   }
 }
 
+async function assertAssetInCase(assetId: string, caseId: string): Promise<void> {
+  if (!(await caseAssets(caseId)).some((asset) => asset.id === assetId)) {
+    throw AppError.forbidden(403, `That phone, account or vehicle does not appear in case ${caseId}.`);
+  }
+}
+
 /**
  * Validates the proposal and returns it (validated); the LangGraph interrupt
  * mechanism will present it to the human approver.
@@ -103,8 +110,7 @@ export async function validateProposeLinkInput(
 
     case 'LinkPersonToAsset':
       await assertPersonInCase(validated.personId, caseId);
-      // Asset membership in case is not directly enforced at DB level; the
-      // asset is implied by the data already in the graph for this case.
+      await assertAssetInCase(validated.assetId, caseId);
       break;
   }
 

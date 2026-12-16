@@ -67,6 +67,8 @@ export const RagGraphAnnotation = Annotation.Root({
   // Legacy write outputs
   writeProposal: Annotation<WriteProposal | null>(),
   proposalStatus: Annotation<'pending' | 'approved' | 'rejected' | null>(),
+  /** Who decided; not always the officer who asked. */
+  approvedById: Annotation<string | null>(),
 });
 
 export type RagGraphState = typeof RagGraphAnnotation.State;

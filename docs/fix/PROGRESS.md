@@ -79,7 +79,7 @@ list are kept outside the repository history.
 - [ ] P4.2 entity review, merge, unmerge, projection, analytics (review, merge, undo and projection seen working; analytics answers empty until an ownership link is confirmed)
 - [x] P4.3 CDR and bank import with a dry run that writes nothing (both imported from the case screen, `427e41d`; record counts unchanged after a preview)
 - [x] P4.4 chat with citations that open the right page; says so when unsupported (seen with a live model: cited passage and file name, a two-page PDF opened on page 2, an unanswerable question said not found. Graph facts are not used in answers yet; long cases need an embedding provider)
-- [ ] P4.5 graph write proposed, approved, applied once, audited
+- [x] P4.5 graph write proposed, approved, applied once, audited (seen with a live model: inspector asked in the case chat, the change waited through a server restart, a supervisor approved it, one row and one graph edge, a second approval wrote nothing, a rejection wrote nothing)
 - [ ] P4.6 face match with human decision
 - [ ] P4.7 access request, approval, watermarked view (inbox, own requests, grants and emergency review screen done; no screen to send a request yet)
 - [ ] P4.8 case team: add and remove investigators (no route or screen exists, so a file needing two approvers can be stuck with one)
