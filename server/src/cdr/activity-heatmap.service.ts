@@ -6,6 +6,7 @@
 import { cdrQuery, dateRangeClause } from './cdr.db.js';
 import type { CdrPage } from './cdr.db.js';
 import type { ActivityHeatmapCell } from './cdr.schemas.js';
+import { istSql } from '../utils/ist.js';
 
 export async function activityHeatmap(
   caseId: string,
@@ -18,8 +19,8 @@ export async function activityHeatmap(
 
   const sql = `
     SELECT
-      EXTRACT(HOUR FROM (cr."occurredAt" AT TIME ZONE 'Asia/Kolkata'))::int  AS hour,
-      EXTRACT(DOW  FROM (cr."occurredAt" AT TIME ZONE 'Asia/Kolkata'))::int  AS weekday,
+      EXTRACT(HOUR FROM ${istSql('cr."occurredAt"')})::int AS hour,
+      EXTRACT(DOW  FROM ${istSql('cr."occurredAt"')})::int AS weekday,
       COUNT(*)::int                                                           AS count
     FROM call_record cr
     JOIN phone ph ON ph.id = cr."callerPhoneId"

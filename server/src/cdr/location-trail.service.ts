@@ -12,6 +12,7 @@ import { cdrQuery, dateRangeClause } from './cdr.db.js';
 import { SUBJECT_JOINS, SUBJECT_NUMBER } from './subject.js';
 import type { CdrPage } from './cdr.db.js';
 import type { LocationTrailStep } from './cdr.schemas.js';
+import { isIstNight } from '../utils/ist.js';
 
 const LOCATION_NOTE = 'COVERAGE AREA (INFERENCE) — tower sector wedge, not a GPS point';
 
@@ -68,13 +69,6 @@ function dbscan(points: TowerPoint[]): Map<number, number> {
     clusterId++;
   }
   return labels;
-}
-
-// IST night: 22:00–06:00 = UTC 16:30–00:30
-function isNight(d: Date): boolean {
-  const h = d.getUTCHours();
-  const m = d.getUTCMinutes();
-  return h > 16 || (h === 16 && m >= 30) || h < 1;
 }
 
 interface RawStep {
@@ -162,7 +156,7 @@ export async function locationTrail(
       startTime:    r.occurredAt,
       dwellMinutes: Math.max(0, dwellMinutes),
       placeLabel,
-      period:       isNight(startTime) ? 'NIGHT' : 'DAY',
+      period:       isIstNight(startTime) ? 'NIGHT' : 'DAY',
       locationNote: LOCATION_NOTE,
     });
   }

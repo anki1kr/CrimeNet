@@ -1,21 +1,15 @@
 /**
  * topContacts — frequency, total duration, and night-call ratio for a target.
  *
- * Night hours: 22:00–06:00 IST (UTC+5:30 = UTC 16:30–00:30 previous day).
- * We store timestamps in UTC, so night window in UTC: 16:30–00:30.
+ * Night hours: 22:00 to 06:00 in India.
  */
 import { cdrQuery, dateRangeClause } from './cdr.db.js';
 import type { CdrPage } from './cdr.db.js';
 import type { TopContactRow } from './cdr.schemas.js';
+import { istSql } from '../utils/ist.js';
 
-// IST night: 22:00–06:00 = UTC 16:30–00:30
-// A call is "night" if its UTC hour is >= 16 (and minute >= 30) OR hour < 1 (or hour=0 always)
-const NIGHT_SQL = `(
-  EXTRACT(HOUR FROM cr."occurredAt" AT TIME ZONE 'UTC') > 16
-  OR (EXTRACT(HOUR FROM cr."occurredAt" AT TIME ZONE 'UTC') = 16
-      AND EXTRACT(MINUTE FROM cr."occurredAt" AT TIME ZONE 'UTC') >= 30)
-  OR EXTRACT(HOUR FROM cr."occurredAt" AT TIME ZONE 'UTC') < 1
-)`;
+const HOUR = `EXTRACT(HOUR FROM ${istSql('cr."occurredAt"')})`;
+const NIGHT_SQL = `(${HOUR} >= 22 OR ${HOUR} < 6)`;
 
 export async function topContacts(
   caseId: string,

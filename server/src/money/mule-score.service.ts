@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
 import type { MuleScoreRequest, MuleScore, MuleFiredRule } from './money.schemas.js';
+import { hasTimeOfDay, isIstNight } from '../utils/ist.js';
 
 export async function scoreMuleAccount(
   caseId: string,
@@ -25,6 +26,7 @@ export async function scoreMuleAccount(
   const uniqueSenders = new Set<string>();
   const uniqueReceivers = new Set<string>();
   let nightTxCount = 0;
+  let timedTxCount = 0;
   let roundAmountCount = 0;
   let structuringCount = 0;
   
@@ -40,11 +42,9 @@ export async function scoreMuleAccount(
       if (gap > maxGapMs) maxGapMs = gap;
     }
 
-    // IST is UTC+5:30
-    const hour = tx.occurredAt.getUTCHours() + 5.5;
-    const localHour = hour >= 24 ? hour - 24 : hour;
-    if (localHour >= 22 || localHour < 6) {
-      nightTxCount++;
+    if (hasTimeOfDay(tx.occurredAt)) {
+      timedTxCount++;
+      if (isIstNight(tx.occurredAt)) nightTxCount++;
     }
 
     if (amount % 1000 === 0 && amount >= 5000) {
@@ -102,8 +102,8 @@ export async function scoreMuleAccount(
     }
   }
 
-  // 4. Night activity
-  const nightRatio = nightTxCount / txs.length;
+  // 4. Night activity, among the transfers whose time is known
+  const nightRatio = timedTxCount ? nightTxCount / timedTxCount : 0;
   if (nightRatio >= config.thresholdNightRatio) {
     addRule('NIGHT_ACTIVITY', nightRatio, config.thresholdNightRatio, 10);
   }
