@@ -6,19 +6,23 @@ import { useAgentChat } from '../hooks/use-agent-chat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useCan } from '@/lib/hooks/use-can';
+import { useCan, usePermissions } from '@/lib/hooks/use-can';
 import { Answer } from './answer';
 import { CitedFile } from './cited-file';
 import { ProposalCard } from './proposal-card';
 
 export function AgentChatPanel({ caseId }: { caseId: string }) {
-  const { messages, sendMessage, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId);
+  const canRead = useCan('graph', 'read', caseId);
+  const canProposeWrite = useCan('graph', 'proposeWrite', caseId);
+  const checking = usePermissions().isPending;
+  const readOnly = !canProposeWrite;
+  const canAsk = canRead || canProposeWrite;
+  const { messages, sendMessage, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId, { readOnly });
   const [input, setInput] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [openFile, setOpenFile] = useState<{ id: string; page: number | null } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const canProposeWrite = useCan('graph', 'proposeWrite', caseId);
-  const blocked = isAwaitingApproval || isLoading;
+  const blocked = isAwaitingApproval || isLoading || !canAsk;
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +38,16 @@ export function AgentChatPanel({ caseId }: { caseId: string }) {
         <h3 className="font-semibold">Ask about this case</h3>
         <p className="text-xs text-muted-foreground">
           Answers come only from this case&apos;s files and show where each fact was read.
-          {!canProposeWrite && ' You cannot propose changes to the graph.'}
+          {!checking && canAsk && readOnly && ' You cannot propose changes to the graph. Each question is answered on its own.'}
         </p>
+        {!checking && !canAsk && (
+          <p role="alert" className="mt-2 border-l-2 border-attention pl-2 text-xs">Your role cannot ask about cases.</p>
+        )}
       </div>
 
       <ScrollArea className="min-h-0 flex-1 p-4">
         <div className="space-y-4" aria-live="polite">
-          {messages.length === 0 && (
+          {messages.length === 0 && canAsk && (
             <p className="mt-8 text-center text-sm text-muted-foreground">
               Try &quot;Who is named in the complaint?&quot; or &quot;Which phone numbers appear in the statements?&quot;
             </p>
@@ -83,16 +90,20 @@ export function AgentChatPanel({ caseId }: { caseId: string }) {
           </div>
         )}
         <form onSubmit={send} className="flex gap-2">
-          <input
-            type="file"
-            className="hidden"
-            ref={fileInput}
-            accept=".pdf,.doc,.docx,.csv,.txt,image/*"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          <Button type="button" variant="outline" size="icon" aria-label="Attach a file" onClick={() => fileInput.current?.click()} disabled={blocked}>
-            <Paperclip className="h-4 w-4" />
-          </Button>
+          {canProposeWrite && (
+            <>
+              <input
+                type="file"
+                className="hidden"
+                ref={fileInput}
+                accept=".pdf,.doc,.docx,.csv,.txt,image/*"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+              <Button type="button" variant="outline" size="icon" aria-label="Attach a file" onClick={() => fileInput.current?.click()} disabled={blocked}>
+                <Paperclip className="h-4 w-4" />
+              </Button>
+            </>
+          )}
           <Input
             aria-label="Your question"
             value={input}

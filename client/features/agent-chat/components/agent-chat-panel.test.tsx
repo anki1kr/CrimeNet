@@ -22,7 +22,7 @@ vi.mock('../hooks/use-agent-chat', () => ({
   }),
 }));
 
-vi.mock('@/lib/hooks/use-can', () => ({ useCan: () => true }));
+vi.mock('@/lib/hooks/use-can', () => ({ useCan: () => true, usePermissions: () => ({ isPending: false }) }));
 vi.mock('./cited-file', () => ({ CitedFile: ({ evidenceFileId, page }: { evidenceFileId: string; page: number }) => <p>file {evidenceFileId} page {page}</p> }));
 
 describe('AgentChatPanel answers', () => {

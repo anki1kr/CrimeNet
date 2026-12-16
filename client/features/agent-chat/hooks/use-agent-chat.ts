@@ -15,7 +15,23 @@ function reply(message: Omit<ChatMessage, 'id' | 'role'>): ChatMessage {
   return { id: crypto.randomUUID(), role: 'agent', ...message };
 }
 
-export function useAgentChat(caseId: string) {
+/**
+ * Roles that may not propose changes ask through POST /api/nl-query: one question at a time,
+ * with no attachment and nothing to approve.
+ */
+async function askOnly(caseId: string, question: string) {
+  const res = await fetch('/api/nl-query', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ caseId, question }),
+  });
+  // 409 is the server's answer to a question that reads as a change to the chart.
+  if (res.status === 409) throw new Error('That asks for a change to the link chart, which your role cannot make.');
+  if (!res.ok) throw await refusal(res, 'The question could not be answered.');
+  return res.json();
+}
+
+export function useAgentChat(caseId: string, { readOnly = false }: { readOnly?: boolean } = {}) {
   const [threadId, setThreadId] = useState<string>(() => crypto.randomUUID());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAwaitingApproval, setIsAwaitingApproval] = useState(false);
@@ -23,6 +39,7 @@ export function useAgentChat(caseId: string) {
 
   const chatMutation = useMutation({
     mutationFn: async ({ question, file }: { question: string; file?: File | null }) => {
+      if (readOnly) return askOnly(caseId, question);
       const formData = new FormData();
       formData.append('caseId', caseId);
       formData.append('question', question);
