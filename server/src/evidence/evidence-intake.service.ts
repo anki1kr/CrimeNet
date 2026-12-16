@@ -41,53 +41,80 @@ const ALLOWED_MIMES = [
   'image/svg+xml'
 ];
 
-async function scanStreamWithClamAV(stream: Readable): Promise<{ isInfected: boolean, details?: string }> {
-  if (!env.CLAMAV_HOST) {
-    return { isInfected: false };
-  }
-  
-  return new Promise((resolve, reject) => {
-    const socket = net.createConnection({ host: env.CLAMAV_HOST, port: 3310 });
-    let response = '';
-    
-    socket.on('connect', () => {
-      socket.write('zINSTREAM\0');
-    });
+/** How much of a file is read to work out what it really is. */
+const HEAD_BYTES = 4100;
 
+interface ScanResult {
+  isInfected: boolean;
+  details?: string;
+}
+
+/**
+ * Feeds bytes to ClamAV as they arrive. A scanner that is configured but cannot answer is a
+ * failure: a file nobody scanned must not be accepted as clean.
+ */
+function startVirusScan(host: string): { write(chunk: Buffer): void; end(): void; result: Promise<ScanResult> } {
+  const socket = net.createConnection({ host, port: 3310 });
+  // Queued before any data, so the command is always the first thing the scanner reads.
+  socket.write('zINSTREAM\0');
+  const frame = (length: number) => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(length, 0);
+    return size;
+  };
+  const result = new Promise<ScanResult>((resolve, reject) => {
+    let response = '';
     socket.on('data', (chunk) => {
       response += chunk.toString();
     });
-
     socket.on('end', () => {
-      if (response.includes('OK')) {
-        resolve({ isInfected: false });
-      } else {
-        resolve({ isInfected: true, details: response.trim() });
-      }
+      if (response.includes('FOUND')) resolve({ isInfected: true, details: response.trim() });
+      else if (response.includes('OK')) resolve({ isInfected: false });
+      else reject(AppError.serviceUnavailable(503, 'The virus scanner could not check this file'));
     });
-
     socket.on('error', (err) => {
       logger.error({ err }, 'ClamAV scan failed');
-      resolve({ isInfected: false }); // Skip on error if optional
+      reject(AppError.serviceUnavailable(503, 'The virus scanner is not reachable'));
     });
-
-    stream.on('data', (chunk) => {
-      const sizeBuffer = Buffer.alloc(4);
-      sizeBuffer.writeUInt32BE(chunk.length, 0);
-      socket.write(sizeBuffer);
+  });
+  return {
+    write(chunk) {
+      socket.write(frame(chunk.length));
       socket.write(chunk);
-    });
+    },
+    end() {
+      socket.write(frame(0));
+    },
+    result,
+  };
+}
 
-    stream.on('end', () => {
-      const sizeBuffer = Buffer.alloc(4);
-      sizeBuffer.writeUInt32BE(0, 0);
-      socket.write(sizeBuffer);
-    });
-    
-    stream.on('error', (err) => {
-      socket.destroy();
-      reject(err);
-    });
+/**
+ * The first bytes of a stream. `ended` says the whole file is already in `head`: a short file
+ * finishes while it is being read, and its `end` event will not fire a second time.
+ */
+function readHead(stream: Readable, want: number): Promise<{ head: Buffer; ended: boolean }> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const done = (ended: boolean) => {
+      stream.off('data', onData);
+      stream.off('end', onEnd);
+      stream.off('error', reject);
+      resolve({ head: Buffer.concat(chunks), ended });
+    };
+    const onEnd = () => done(true);
+    const onData = (chunk: Buffer) => {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size >= want) {
+        stream.pause();
+        done(false);
+      }
+    };
+    stream.on('data', onData);
+    stream.once('end', onEnd);
+    stream.once('error', reject);
   });
 }
 
@@ -101,32 +128,10 @@ export async function ingest({
   sourceType
 }: IngestArgs) {
   
-  // 1. Sniff magic bytes dynamically using peek logic
-  const peekBuffer: Buffer[] = [];
-  let bytesRead = 0;
-  
-  // Buffer first 4100 bytes for file-type detection (it usually needs ~4KB)
-  const magicBytesPromise = new Promise<Buffer>((resolve, reject) => {
-    const onData = (chunk: Buffer) => {
-      peekBuffer.push(chunk);
-      bytesRead += chunk.length;
-      if (bytesRead >= 4100) {
-        stream.removeListener('data', onData);
-        stream.pause();
-        resolve(Buffer.concat(peekBuffer));
-      }
-    };
-    stream.on('data', onData);
-    stream.on('end', () => {
-      stream.removeListener('data', onData);
-      resolve(Buffer.concat(peekBuffer));
-    });
-    stream.on('error', reject);
-  });
-
-  const headBuffer = await magicBytesPromise;
+  // 1. Sniff magic bytes from the start of the file
+  const { head: headBuffer, ended } = await readHead(stream, HEAD_BYTES);
   let detectedMime = 'application/octet-stream';
-  
+
   if (headBuffer.length > 0) {
     const typeInfo = await fileTypeFromBuffer(headBuffer);
     if (typeInfo) {
@@ -135,6 +140,11 @@ export async function ingest({
   }
 
   // Allow SVG text detection fallback
+  const isText = !headBuffer.includes(0x00) && detectedMime === 'application/octet-stream';
+  // Windows browsers report a .csv file as an Excel sheet.
+  if (declaredMime === 'application/vnd.ms-excel' && extname(fileName).toLowerCase() === '.csv' && isText) {
+    declaredMime = 'text/csv';
+  }
   if (declaredMime === 'image/svg+xml' && headBuffer.toString().includes('<svg')) {
     detectedMime = 'image/svg+xml';
   } else if (declaredMime === 'text/csv' || declaredMime === 'text/plain') {
@@ -154,45 +164,44 @@ export async function ingest({
     throw AppError.badRequest(400, `File type not allowed: ${detectedMime} (${ext})`);
   }
 
-  // We paused the stream; now we unshift the read chunks back to the stream so it's fully readable
-  if (headBuffer.length > 0) {
-    stream.unshift(headBuffer);
-  }
-  stream.resume();
-
-  // Create branches for the stream
   const hash256Stream = createHash('sha256');
   const hash512Stream = createHash('sha512');
   const s3UploadStream = new PassThrough();
-  const clamAvStream = new PassThrough();
+  const scan = env.CLAMAV_HOST ? startVirusScan(env.CLAMAV_HOST) : null;
   let totalBytes = 0;
 
-  stream.on('data', (chunk) => {
+  const consume = (chunk: Buffer) => {
     totalBytes += chunk.length;
     hash256Stream.update(chunk);
     hash512Stream.update(chunk);
     s3UploadStream.write(chunk);
-    clamAvStream.write(chunk);
-  });
-
-  stream.on('end', () => {
+    scan?.write(chunk);
+  };
+  const finish = () => {
     s3UploadStream.end();
-    clamAvStream.end();
-  });
-  
-  stream.on('error', (err) => {
-    s3UploadStream.destroy(err);
-    clamAvStream.destroy(err);
-  });
+    scan?.end();
+  };
 
   const evidenceFileId = randomUUID();
   const storageKey = `cases/${caseId}/evidence/${evidenceFileId}/original${ext}`;
 
-  // Execute in parallel: ClamAV and S3 upload
-  const [scanResult, uploadedKey] = await Promise.all([
-    scanStreamWithClamAV(clamAvStream),
+  // Both readers start before any byte is written, so neither misses the beginning.
+  const stored = Promise.all([
+    scan ? scan.result : Promise.resolve<ScanResult>({ isInfected: false }),
     uploadStream(storageKey, s3UploadStream, detectedMime)
   ]);
+
+  if (headBuffer.length > 0) consume(headBuffer);
+  if (ended) {
+    finish();
+  } else {
+    stream.on('data', consume);
+    stream.on('end', finish);
+    stream.on('error', (err) => s3UploadStream.destroy(err));
+    stream.resume();
+  }
+
+  const [scanResult] = await stored;
 
   const sha256 = hash256Stream.digest('hex');
   const sha512 = hash512Stream.digest('hex');
