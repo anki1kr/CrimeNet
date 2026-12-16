@@ -1,4 +1,11 @@
 import type { Metadata } from "next";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-sans-devanagari/400.css";
+import "@fontsource/ibm-plex-sans-devanagari/500.css";
+import "@fontsource/ibm-plex-sans-devanagari/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
 import "./globals.css";
 import "@/styles/print.css";
 import { cn } from "@/lib/utils";
@@ -9,7 +16,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { SandboxRibbon } from "@/features/core/components/sandbox-ribbon";
-import { SentinelShell } from "@/components/sentinel/shell/shell";
 import { WebVitalsReporter } from "@/features/core/components/web-vitals-reporter";
 
 export const metadata: Metadata = {
@@ -38,9 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <WebVitalsReporter />
               <SandboxRibbon />
               <OfflineBanner />
-              <SentinelShell>
-                {children}
-              </SentinelShell>
+              {children}
             </ThemeProvider>
           </QueryProvider>
         </NextIntlClientProvider>

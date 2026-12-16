@@ -9,6 +9,9 @@
         "@deck.gl/aggregation-layers": "^9.4.0",
         "@deck.gl/geo-layers": "^9.4.0",
         "@deck.gl/mapbox": "^9.4.0",
+        "@fontsource/ibm-plex-mono": "5",
+        "@fontsource/ibm-plex-sans": "5",
+        "@fontsource/ibm-plex-sans-devanagari": "5",
         "@remixicon/react": "^4.9.0",
         "@shadcn/react": "^0.3.0",
         "@tanstack/react-query": "^5.102.8",
@@ -273,6 +276,12 @@
     "@foliojs-fork/pdfkit": ["@foliojs-fork/pdfkit@0.15.3", "", { "dependencies": { "@foliojs-fork/fontkit": "^1.9.2", "@foliojs-fork/linebreak": "^1.1.1", "crypto-js": "^4.2.0", "jpeg-exif": "^1.1.4", "png-js": "^1.0.0" } }, "sha512-Obc0Wmy3bm7BINFVvPhcl2rnSSK61DQrlHU8aXnAqDk9LCjWdUOPwhgD8Ywz5VtuFjRxmVOM/kQ/XLIBjDvltw=="],
 
     "@foliojs-fork/restructure": ["@foliojs-fork/restructure@2.0.2", "", {}, "sha512-59SgoZ3EXbkfSX7b63tsou/SDGzwUEK6MuB5sKqgVK1/XE0fxmpsOb9DQI8LXW3KfGnAjImCGhhEb7uPPAUVNA=="],
+
+    "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.2", "", {}, "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w=="],
+
+    "@fontsource/ibm-plex-sans": ["@fontsource/ibm-plex-sans@5.3.1", "", {}, "sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA=="],
+
+    "@fontsource/ibm-plex-sans-devanagari": ["@fontsource/ibm-plex-sans-devanagari@5.3.1", "", {}, "sha512-Dn/4xZ91tGA2z+yMOg3wwzlQ2IVALlvFYyOZH7d9/I2AIRmIas/oPU3BeGC/3zgbj1IHlwgPuZkOK9dSDBTeHw=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.7", "", {}, "sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA=="],
 
