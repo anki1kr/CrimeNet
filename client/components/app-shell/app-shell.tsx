@@ -22,7 +22,7 @@ import {
 import { ThemeToggle } from "@/features/core/components/theme-toggle";
 import { signOut, useSession } from "@/features/auth/lib/auth-client";
 import { usePermissions } from "@/lib/hooks/use-can";
-import { adminItems, workItems, type NavItem } from "./nav-items";
+import { adminItems, oversightItems, workItems, type NavItem } from "./nav-items";
 
 function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
     const pathname = usePathname();
@@ -65,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <SidebarHeader className="px-4 py-3 text-base font-semibold">CrimeNet</SidebarHeader>
                 <SidebarContent>
                     <NavGroup label="Investigation" items={workItems} />
+                    <NavGroup label="Oversight" items={oversightItems} />
                     <NavGroup label="Administration" items={adminItems} />
                 </SidebarContent>
                 <SidebarFooter>

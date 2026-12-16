@@ -99,6 +99,7 @@ describe('listAccessRequests shape', () => {
           decidedByName: null,
           requiresTwoApprovers: true,
           approvedBy: [],
+          needsAnotherApprover: true,
           canDecide: true,
         },
       ],

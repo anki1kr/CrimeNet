@@ -584,6 +584,9 @@
                     "type": "string"
                   }
                 },
+                "needsAnotherApprover": {
+                  "type": "boolean"
+                },
                 "canDecide": {
                   "type": "boolean"
                 }
@@ -603,6 +606,7 @@
                 "decidedByName",
                 "requiresTwoApprovers",
                 "approvedBy",
+                "needsAnotherApprover",
                 "canDecide"
               ]
             }

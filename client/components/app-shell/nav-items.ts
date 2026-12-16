@@ -1,4 +1,4 @@
-import { Briefcase, Home, IndianRupee, Map as MapIcon, Network, Phone, ScrollText, ShieldCheck, UserCog, Users, Vault } from "lucide-react";
+import { Briefcase, FileKey, Home, IndianRupee, Map as MapIcon, Network, Phone, ScrollText, ShieldCheck, UserCog, Users, Vault } from "lucide-react";
 
 export interface NavItem {
     title: string;
@@ -17,11 +17,15 @@ export const workItems: NavItem[] = [
     { title: "Map", href: "/map", icon: MapIcon, resource: "map" },
     { title: "Phone records", href: "/cdr", icon: Phone, resource: "cdr" },
     { title: "Money trail", href: "/money", icon: IndianRupee, resource: "money" },
-    { title: "Ledger", href: "/ledger", icon: Vault, resource: "audit" },
     { title: "Verify a file", href: "/verify", icon: ShieldCheck, resource: "evidence" },
+];
+
+export const oversightItems: NavItem[] = [
+    { title: "Access requests", href: "/approvals", icon: FileKey, resource: "accessRequest" },
+    { title: "Audit log", href: "/admin/audit-log", icon: ScrollText, resource: "auditLog" },
+    { title: "Ledger", href: "/ledger", icon: Vault, resource: "audit" },
 ];
 
 export const adminItems: NavItem[] = [
     { title: "Users", href: "/admin/users", icon: UserCog, resource: "userManagement" },
-    { title: "Audit log", href: "/admin/audit-log", icon: ScrollText, resource: "auditLog" },
 ];

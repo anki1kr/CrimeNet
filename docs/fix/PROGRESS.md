@@ -81,7 +81,8 @@ list are kept outside the repository history.
 - [ ] P4.4 chat with citations that open the right page; says so when unsupported
 - [ ] P4.5 graph write proposed, approved, applied once, audited
 - [ ] P4.6 face match with human decision
-- [ ] P4.7 access request, approval, watermarked view
+- [ ] P4.7 access request, approval, watermarked view (inbox, own requests, grants and emergency review screen done; no screen to send a request yet)
+- [ ] P4.8 case team: add and remove investigators (no route or screen exists, so a file needing two approvers can be stuck with one)
 - [x] P4.8 ledger verification; tampered row visibly fails (seen through the API: a changed stored file, ledger entry and audit row were each reported, and passed again once restored)
 
 ## Phase 5: gaps

@@ -6,7 +6,6 @@ import { ChainIntegrityCard } from '@/features/security/components/overview/chai
 import { SecurityStats } from '@/features/security/components/overview/security-stats';
 import { AuditExplorer } from '@/features/security/components/explorer/audit-explorer';
 import { InsiderInbox } from '@/features/security/components/alerts/insider-inbox';
-import { ApprovalsInbox } from '@/features/security/components/approvals/approvals-inbox';
 import { RandomReviewQueue } from '@/features/security/components/review/random-review-queue';
 import { LedgerExplorer } from '@/features/security/components/ledger/ledger-explorer';
 import { Shield } from 'lucide-react';
@@ -31,7 +30,6 @@ export default function SecurityAndAuditCenter() {
           <TabsTrigger value="overview" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Overview</TabsTrigger>
           <TabsTrigger value="explorer" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Audit Explorer</TabsTrigger>
           <TabsTrigger value="alerts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Insider Alerts (X3)</TabsTrigger>
-          <TabsTrigger value="approvals" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Approvals Inbox</TabsTrigger>
           <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Review Queue</TabsTrigger>
           <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent">Ledger Verification</TabsTrigger>
         </TabsList>
@@ -53,10 +51,6 @@ export default function SecurityAndAuditCenter() {
 
         <TabsContent value="alerts" className="mt-6">
           <InsiderInbox />
-        </TabsContent>
-
-        <TabsContent value="approvals" className="mt-6">
-          <ApprovalsInbox />
         </TabsContent>
 
         <TabsContent value="reviews" className="mt-6">

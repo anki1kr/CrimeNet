@@ -29,6 +29,8 @@ export const accessRequestItemViewSchema = z.object({
   /** Only evaluated for the inbox; null elsewhere. */
   requiresTwoApprovers: z.boolean().nullable(),
   approvedBy: z.array(z.string()),
+  /** Two approvals are needed and fewer than two people can give one. */
+  needsAnotherApprover: z.boolean(),
   /** True when the caller may decide this file now. */
   canDecide: z.boolean(),
 });

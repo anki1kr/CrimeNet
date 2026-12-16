@@ -62,6 +62,7 @@ function standing(row: RequestRow, itemId: string, open: boolean, policy?: { res
   return {
     requiresTwoApprovers: rule ? rule.requireTwoApprovers : null,
     approvedBy: approvals.map((step) => step.approver.name),
+    needsAnotherApprover: Boolean(open && rule?.requireTwoApprovers && rule.approverIds.length < 2),
     canDecide: Boolean(
       open && policy && rule?.approverIds.includes(policy.userId) && !approvals.some((s) => s.approverId === policy.userId),
     ),

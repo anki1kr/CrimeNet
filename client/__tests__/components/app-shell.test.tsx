@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
-import { adminItems, workItems } from '@/components/app-shell/nav-items';
+import { adminItems, oversightItems, workItems } from '@/components/app-shell/nav-items';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/cases' }));
 vi.mock('@/features/auth/lib/auth-client', () => ({
@@ -16,7 +16,7 @@ vi.mock('@/features/core/components/theme-toggle', () => ({ ThemeToggle: () => n
 
 describe('AppShell', () => {
   it('only links to pages that exist', () => {
-    for (const item of [...workItems, ...adminItems]) {
+    for (const item of [...workItems, ...oversightItems, ...adminItems]) {
       expect(existsSync(resolve(process.cwd(), `app/(protected)${item.href}/page.tsx`)), item.href).toBe(true);
     }
   });

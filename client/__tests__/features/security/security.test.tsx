@@ -34,10 +34,6 @@ vi.mock('@/features/security/components/alerts/insider-inbox', () => ({
   InsiderInbox: () => <div data-testid="insider-inbox">Insider Inbox</div>
 }));
 
-vi.mock('@/features/security/components/approvals/approvals-inbox', () => ({
-  ApprovalsInbox: () => <div data-testid="approvals-inbox">Approvals Inbox</div>
-}));
-
 vi.mock('@/features/security/components/review/random-review-queue', () => ({
   RandomReviewQueue: () => <div data-testid="random-review-queue">Random Review Queue</div>
 }));
@@ -64,7 +60,6 @@ describe('Security & Audit Center', () => {
     // Check tabs exist
     expect(screen.getByRole('tab', { name: /Overview/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Audit Explorer/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Approvals Inbox/i })).toBeInTheDocument();
 
     // Default tab content is visible
     expect(screen.getByTestId('chain-integrity-card')).toBeInTheDocument();
