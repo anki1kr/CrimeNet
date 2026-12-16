@@ -5,16 +5,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 
-// Set up signing key BEFORE importing chain (module-level initialization)
+import { PostgresChainProvider, sha256hex, canonicalJson, configureSigner } from '../chain.js';
+import type { Pool } from 'pg';
+
+// Signing key for the tests, handed to the signer explicitly (no environment variables).
 const tmpKeyFile = path.join(os.tmpdir(), 'chain-test-' + crypto.randomBytes(4).toString('hex') + '.key');
 const seed = crypto.randomBytes(32).toString('hex');
 fs.writeFileSync(tmpKeyFile, seed, { mode: 0o600 });
-process.env.LEDGER_KEY_FILE = tmpKeyFile;
-process.env.LEDGER_KEY_ID = 'test-v1';
-
-// Import AFTER setting env
-import { PostgresChainProvider, sha256hex, canonicalJson } from '../chain.js';
-import type { Pool } from 'pg';
+configureSigner({ keyFile: tmpKeyFile, keyId: 'test-v1' });
 
 // ── Minimal in-memory fake Pool ─────────────────────────────────────────────
 function buildFakePool(entries: any[] = []): Pool {

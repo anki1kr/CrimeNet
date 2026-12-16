@@ -1,13 +1,17 @@
 import pino from 'pino';
 import { auditContextStorage } from '../middleware/audit-context.middleware.js';
+import { readEnvVar } from '../config/raw-env.js';
 
-const isDev = process.env.NODE_ENV !== 'production';
+// The logger must work before (and even if) settings validation runs, so it reads NODE_ENV
+// through the raw settings layer (after the .env files are loaded) instead of `env.ts`.
+const nodeEnv = readEnvVar('NODE_ENV') ?? 'development';
+const isDev = nodeEnv !== 'production';
 
 export const logger = pino({
   level: isDev ? 'debug' : 'info',
   formatters: {
     bindings: (bindings) => {
-      return { ...bindings, env: process.env.NODE_ENV };
+      return { ...bindings, env: nodeEnv };
     },
     level: (label) => {
       return { level: label.toUpperCase() };

@@ -11,11 +11,12 @@
 
 import { spawn } from 'child_process';
 import path from 'path';
+import { readEnvVar } from '../src/config/raw-env.js';
 
 // Production safety guard
 if (
-  process.env.NODE_ENV === 'production' ||
-  process.env.CRIMENET_ENV === 'production'
+  readEnvVar('NODE_ENV') === 'production' ||
+  readEnvVar('CRIMENET_ENV') === 'production'
 ) {
   console.error('❌ FATAL: dev utilities and synthetic seeding are disabled in production.');
   process.exit(1);

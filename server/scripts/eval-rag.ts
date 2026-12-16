@@ -1,4 +1,4 @@
-process.env.NODE_ENV = 'test';
+// Run with `bun run eval:rag` (bun test sets NODE_ENV=test).
 import '../test/setup.ts';
 import fs from 'fs';
 import path from 'path';

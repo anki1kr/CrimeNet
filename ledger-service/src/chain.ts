@@ -2,16 +2,33 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import * as ed from '@noble/ed25519';
 import type { Pool } from 'pg';
+import { readSignerEnv } from './config.js';
+
+type SignerConfig = { keyFile?: string; keyId: string };
+let signerConfig: SignerConfig | null = null;
+
+/** Called once at startup by index.ts with the validated settings. */
+export function configureSigner(config: SignerConfig): void {
+  signerConfig = config;
+  _signingKey = null;
+}
+
+function getSignerConfig(): SignerConfig {
+  if (!signerConfig) signerConfig = readSignerEnv();
+  return signerConfig;
+}
 
 function loadSigningKey(): Uint8Array {
-  const keyFile = process.env.LEDGER_KEY_FILE;
-  if (!keyFile) throw new Error('LEDGER_KEY_FILE env var is required');
+  const keyFile = getSignerConfig().keyFile;
+  if (!keyFile) throw new Error('LEDGER_KEY_FILE is required');
   const raw = fs.readFileSync(keyFile, 'utf8').trim();
   if (raw.length !== 64) throw new Error('LEDGER_KEY_FILE must contain 64 hex chars (32 bytes)');
   return Buffer.from(raw, 'hex');
 }
 
-export const SIGNER_KEY_ID = process.env.LEDGER_KEY_ID ?? 'local-dev-v1';
+export function getSignerKeyId(): string {
+  return getSignerConfig().keyId;
+}
 export let _signingKey: Uint8Array | null = null;
 
 function getSigningKey(): Uint8Array {
@@ -123,7 +140,7 @@ export class PostgresChainProvider {
 
       const result = await client.query(
         'INSERT INTO ledger_entry (type, resource_type, resource_id, version, payload_hash, prev_hash, entry_hash, signature, signer_key_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING seq, id',
-        [input.type, input.resourceType, input.resourceId ?? null, version, input.payloadHash, prevHash, entryHash, signature, SIGNER_KEY_ID]
+        [input.type, input.resourceType, input.resourceId ?? null, version, input.payloadHash, prevHash, entryHash, signature, getSignerKeyId()]
       );
 
       await client.query('COMMIT');
@@ -253,7 +270,7 @@ export async function buildCheckpoint(pool: Pool, fromSeq: number, toSeq: number
     const signature = await signHex(root);
     const cpResult = await client.query(
       'INSERT INTO ledger_checkpoint (from_seq, to_seq, root, signature, signer_key_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (from_seq, to_seq) DO UPDATE SET root = EXCLUDED.root RETURNING id',
-      [fromSeq, toSeq, root, signature, SIGNER_KEY_ID]
+      [fromSeq, toSeq, root, signature, getSignerKeyId()]
     );
     return { root, signature, checkpointId: cpResult.rows[0].id };
   } finally {

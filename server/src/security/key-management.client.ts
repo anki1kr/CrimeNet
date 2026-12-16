@@ -1,21 +1,15 @@
 import { env } from '../env.js';
 
+/** Secrets this seam may hand out; all come from the validated settings in `env.ts`. */
+type SecretKey = 'GATEWAY_SECRET_TOKEN' | 'INTERNAL_SERVICE_KEY';
+
 /**
  * A thin seam for real Vault/KMS integration later.
- * Currently falls back to environment variables.
+ * Currently reads the validated settings (`env.ts`), never the raw process environment.
  */
-export function getSecret(key: string): string {
-  // In production, this would make an async call to Vault/KMS
-  // For the demo, we read from process.env (or our parsed env.js)
-  
-  if (key === 'GATEWAY_SECRET_TOKEN') {
-    // A hardcoded fallback for a real credential is an anti-pattern.
-    // If the token isn't provided via the environment, we fail loudly here.
-    if (!env.GATEWAY_SECRET_TOKEN) {
-      throw new Error('Missing required secret: GATEWAY_SECRET_TOKEN');
-    }
-    return env.GATEWAY_SECRET_TOKEN;
-  }
-  
-  return process.env[key] || '';
+export function getSecret(key: SecretKey): string {
+  const value = env[key];
+  // A hardcoded fallback for a real credential is an anti-pattern: fail loudly.
+  if (!value) throw new Error(`Missing required secret: ${key}`);
+  return value;
 }

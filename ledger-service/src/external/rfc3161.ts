@@ -1,14 +1,13 @@
 // RFC 3161 Timestamp Authority adapter.
-// TSA_URL environment variable must be set.
+// The TSA URL comes from the validated settings (TSA_URL, see ../config.ts).
 import type { ExternalAnchorResult } from './adapter.js';
 import crypto from 'node:crypto';
 
 export class Rfc3161Adapter {
   private readonly tsaUrl: string;
 
-  constructor() {
-    const url = process.env.TSA_URL;
-    if (!url) throw new Error('TSA_URL env var is required for rfc3161 external anchoring');
+  constructor(url: string | undefined) {
+    if (!url) throw new Error('TSA_URL is required for rfc3161 external anchoring');
     this.tsaUrl = url;
   }
 

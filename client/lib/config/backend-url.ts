@@ -12,14 +12,15 @@ export function resolveBackendUrl(raw: string | undefined): string {
   const value = raw?.trim();
   if (!value) return DEFAULT_BACKEND_URL;
 
+  // Messages name the variable only; the value is never echoed.
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new Error(`BACKEND_URL must be an absolute http(s) URL, got "${value}"`);
+    throw new Error('BACKEND_URL must be an absolute http(s) URL');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`BACKEND_URL must use http or https, got "${url.protocol}"`);
+    throw new Error('BACKEND_URL must use http or https');
   }
   return value.replace(/\/+$/, '');
 }

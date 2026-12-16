@@ -13,47 +13,46 @@
  */
 import express from 'express';
 import cors from 'cors';
-import { Pool } from 'pg';
-import dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadLedgerSettings } from './src/config.js';
+import { configureSigner } from './src/chain.js';
+import { createPool } from './src/db.js';
 
-dotenv.config();
+// Fail fast: exits 1 naming every missing/invalid variable (values are never printed).
+const settings = loadLedgerSettings();
+const INTERNAL_SERVICE_KEY = settings.internalServiceKey;
 
-const INTERNAL_SERVICE_KEY = process.env.INTERNAL_SERVICE_KEY;
-if (!INTERNAL_SERVICE_KEY) {
-  throw new Error('INTERNAL_SERVICE_KEY environment variable is required');
-}
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL environment variable is required');
-}
-if (!process.env.LEDGER_KEY_FILE) {
+let keyFile = settings.keyFile;
+if (!keyFile) {
+  // Only reachable outside production (config.ts requires LEDGER_KEY_FILE in production).
   const devKeyPath = path.join(process.cwd(), '.dev-signing.key');
   if (!fs.existsSync(devKeyPath)) {
     const seed = crypto.randomBytes(32).toString('hex');
     fs.writeFileSync(devKeyPath, seed, { mode: 0o600 });
     console.log(`[ledger] Generated dev signing key at ${devKeyPath}`);
   }
-  process.env.LEDGER_KEY_FILE = devKeyPath;
+  keyFile = devKeyPath;
 }
+configureSigner({ keyFile, keyId: settings.keyId });
 
 const app = express();
-app.use(cors({ origin: process.env.ALLOWED_ORIGIN || 'http://localhost:4000' }));
+app.use(cors({ origin: settings.allowedOrigin }));
 app.use(express.json());
 
 app.use((req, res, next) => {
   const key = req.headers['x-internal-service-key'] as string;
-  if (!key || key.length !== INTERNAL_SERVICE_KEY!.length) {
+  if (!key || key.length !== INTERNAL_SERVICE_KEY.length) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
-  if (!crypto.timingSafeEqual(Buffer.from(key), Buffer.from(INTERNAL_SERVICE_KEY!))) {
+  if (!crypto.timingSafeEqual(Buffer.from(key), Buffer.from(INTERNAL_SERVICE_KEY))) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   return next();
 });
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+const pool = createPool(settings);
 
 async function runMigrations() {
   const migrationsDir = path.join(import.meta.dir ?? process.cwd(), 'migrations');
@@ -81,11 +80,11 @@ app.use('/warrant', createWarrantRouter(pool));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
-const PORT = parseInt(process.env.PORT ?? '3002', 10);
+const PORT = settings.port;
 runMigrations()
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`[ledger] Service running on port ${PORT} -- mode: ${process.env.LEDGER_EXTERNAL ?? 'none'}`);
+      console.log(`[ledger] Service running on port ${PORT} -- mode: ${settings.external}`);
     });
   })
   .catch((err) => {

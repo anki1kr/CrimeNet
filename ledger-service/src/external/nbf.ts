@@ -1,4 +1,4 @@
-// NBF / Vishvasya (National Blockchain Framework) adapter — STUB.
+// NBF / Vishvasya (National Blockchain Framework) adapter ï¿½ STUB.
 //
 // The Ministry of Electronics and IT (MeitY) launched the National Blockchain
 // Framework (NBF) in September 2024. The 'Vishvasya' blockchain-as-a-service
@@ -18,9 +18,7 @@
 import type { ExternalAnchorResult } from './adapter.js';
 
 export class NbfAdapter {
-  constructor() {
-    const endpoint = process.env.NBF_ENDPOINT;
-    const apiKey = process.env.NBF_API_KEY;
+  constructor(endpoint: string | undefined, apiKey: string | undefined) {
     if (!endpoint || !apiKey) {
       throw new Error('NBF_ENDPOINT and NBF_API_KEY are required for NBF/Vishvasya external anchoring');
     }

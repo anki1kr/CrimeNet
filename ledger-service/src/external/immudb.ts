@@ -1,4 +1,4 @@
-// immudb adapter — STUB.
+// immudb adapter ï¿½ STUB.
 //
 // LICENCE WARNING: immudb v1.9.2+ is under Business Source Licence (BSL 1.1),
 // NOT Apache-2.0. Before enabling this adapter in production, obtain a legal
@@ -13,10 +13,9 @@
 import type { ExternalAnchorResult } from './adapter.js';
 
 export class ImmudbAdapter {
-  constructor() {
-    const host = process.env.IMMUDB_HOST;
+  constructor(host: string | undefined) {
     if (!host) throw new Error('IMMUDB_HOST is required for immudb external anchoring');
-    // INTENTIONALLY NOT IMPORTING immudb-node — licence pending review.
+    // INTENTIONALLY NOT IMPORTING immudb-node ï¿½ licence pending review.
     throw new Error(
       'immudb adapter is DISABLED pending BSL licence review. ' +
       'See ledger-service/src/external/immudb.ts for details.'
@@ -24,6 +23,6 @@ export class ImmudbAdapter {
   }
 
   async anchor(_root: string): Promise<ExternalAnchorResult> {
-    throw new Error('immudb adapter is not implemented — BSL licence review required.');
+    throw new Error('immudb adapter is not implemented ï¿½ BSL licence review required.');
   }
 }

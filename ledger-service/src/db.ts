@@ -1,10 +1,7 @@
 import { Pool } from 'pg';
+import type { LedgerSettings } from './config.js';
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL is required');
+/** The ledger's Postgres pool, built from the validated settings (see config.ts). */
+export function createPool(settings: Pick<LedgerSettings, 'databaseUrl'>): Pool {
+  return new Pool({ connectionString: settings.databaseUrl, max: 5 });
 }
-
-export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 5,
-});

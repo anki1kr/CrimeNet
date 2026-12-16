@@ -18,13 +18,13 @@ function createPrismaClient(): PrismaClient {
 
     return new PrismaClient({ 
         adapter, 
-        log: process.env.NODE_ENV === 'production' ? ['error'] : ['query', 'info', 'warn', 'error'] 
+        log: env.NODE_ENV === 'production' ? ['error'] : ['query', 'info', 'warn', 'error'] 
     });
 }
 
 const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") {
+if (env.NODE_ENV !== "production") {
     globalForPrisma.prisma = prisma;
 }
 

@@ -12,6 +12,8 @@
  */
 
 import prisma from '../src/lib/db.js';
+import { env } from '../src/env.js';
+import { readEnvVar } from '../src/config/raw-env.js';
 import {
   CaseAssignmentRole,
   SourceReliabilityTier,
@@ -46,8 +48,8 @@ import {
 
 // ─── 1. Production Guard ─────────────────────────────────────────────────────
 if (
-  process.env.NODE_ENV === 'production' ||
-  process.env.CRIMENET_ENV === 'production'
+  env.NODE_ENV === 'production' ||
+  readEnvVar('CRIMENET_ENV') === 'production'
 ) {
   console.error('❌ FATAL: Sandbox demo seeding is strictly prohibited in production environments.');
   process.exit(1);
