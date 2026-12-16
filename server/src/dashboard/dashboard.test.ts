@@ -1,69 +1,75 @@
-import { describe, it, expect, beforeEach, vi, mock } from 'bun:test';
-import { DashboardService } from './dashboard.service.js';
-import { Role } from '../generated/prisma/client.js';
+import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
-// Since we use the real database, we don't mock it to run the query correctly
-// BUT tests should run offline and not depend on db state, so we mock `prisma` instead!
-import prisma from '../lib/db.js';
+const wheres: Record<string, any> = {};
+const inbox: any[] = [];
 
+mock.module('../access/access-view.service.js', () => ({ listAccessRequests: async () => inbox }));
+mock.module('../lib/db.js', () => ({
+  default: {
+    caseAssignment: { findMany: async () => [{ caseId: 'case-mine' }] },
+    breakGlassGrant: { findMany: async () => [] },
+    case: {
+      count: async ({ where }: any) => ((wheres.count = where), 1),
+      findMany: async () => [{
+        id: 'case-mine', firNumber: '7', firYear: 2026, offenseType: 'THEFT', updatedAt: new Date(),
+        policeStation: { name: 'Sample station' }, _count: { evidenceFiles: 2 },
+      }],
+    },
+    evidenceFile: {
+      groupBy: async ({ where }: any) => ((wheres.files = where), [{ processingStatus: 'FAILED', _count: { _all: 3 } }]),
+    },
+    accessRequest: { findMany: async ({ where }: any) => ((wheres.mine = where), []) },
+    securityAlert: { groupBy: async () => [{ severity: 'CRITICAL', _count: { _all: 2 } }] },
+    auditLog: { count: async ({ where }: any) => (where.action === 'TRIPWIRE_HIT' ? 4 : 1) },
+    user: { count: async ({ where }: any = {}) => (where?.twoFactorEnabled ? 5 : 100) },
+    invitedUser: { count: async () => 6 },
+  },
+}));
 
+const { getHomeSummary } = await import('./dashboard.service.js');
+const user = (role: string) => ({ id: 'u-1', role: role as any, policeStationId: 'station-1' });
 
-describe('Dashboard Service', () => {
+describe('home screen summary', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    (prisma as any).case = { findMany: vi.fn(), count: vi.fn() };
-    (prisma as any).accessRequest = { findMany: vi.fn(), count: vi.fn() };
-    (prisma as any).evidence = { findMany: vi.fn(), count: vi.fn() };
-    (prisma as any).auditLog = { findMany: vi.fn(), count: vi.fn() };
-    (prisma as any).user = { findUnique: vi.fn(), count: vi.fn() };
-    (prisma as any).caseExport = { count: vi.fn() };
-    (prisma as any).securityAlert = { count: vi.fn() };
+    inbox.length = 0;
+    for (const key of Object.keys(wheres)) delete wheres[key];
   });
 
-  it('Inspector Summary retrieves cases and evidence stats', async () => {
-    (prisma.case.findMany as any).mockResolvedValue([
-      { id: '1', firNumber: 'FIR-1', offenseType: 'THEFT', updatedAt: new Date(), _count: { evidenceFiles: 2 } }
-    ]);
-    (prisma.accessRequest.findMany as any).mockResolvedValue([]);
-    (prisma as any).evidenceFile = { count: vi.fn().mockResolvedValue(0) };
-    (prisma.auditLog.findMany as any).mockResolvedValue([]);
-
-    const summary = await DashboardService.getSummary('inspector-1', Role.INSPECTOR, 'me');
-    expect(summary.role).toBe('INSPECTOR');
-    expect(summary.openCases.length).toBe(1);
-    expect(summary.evidencePipeline).toBeDefined();
+  it('counts an officer\'s cases and files only inside their own assignments', async () => {
+    const summary = await getHomeSummary(user('INSPECTOR'));
+    expect(wheres.count.AND[0]).toEqual({ id: { in: ['case-mine'] } });
+    expect(wheres.files).toEqual({ case: { id: { in: ['case-mine'] } } });
+    expect(wheres.mine.requesterId).toBe('u-1');
+    expect(summary.cases?.items[0]).toMatchObject({ number: '7/2026', files: 2 });
+    expect(summary.files).toEqual({ processing: 0, needsReview: 0, failed: 3 });
+    expect(summary.security).toBeNull();
+    expect(summary.accounts).toBeNull();
   });
 
-  it('Supervisor Summary retrieves team metrics', async () => {
-    (prisma.user.findUnique as any).mockResolvedValue({ id: 'supervisor-1' });
-    (prisma.accessRequest.findMany as any).mockResolvedValue([]);
-    (prisma.case.count as any).mockResolvedValue(5);
-    (prisma.caseExport.count as any).mockResolvedValue(2);
-
-    const summary = await DashboardService.getSummary('supervisor-1', Role.SUPERVISOR, 'station');
-    expect(summary.role).toBe('SUPERVISOR');
-    expect(summary.teamCaseload.active).toBe(5);
-    expect(summary.exportsAwaiting).toBe(2);
+  it('lists what the approver policy says this person may decide', async () => {
+    inbox.push({
+      id: 'req-1', requester: { name: 'Asking Officer' }, purposeCode: 'COURT', urgency: 'URGENT',
+      linkedCase: { firNumber: '9', firYear: 2026 }, slaDueAt: '2026-01-02T00:00:00.000Z',
+    });
+    const summary = await getHomeSummary(user('SUPERVISOR'));
+    expect(summary.toDecide).toEqual([{
+      id: 'req-1', requester: 'Asking Officer', purpose: 'COURT', caseNumber: '9/2026',
+      urgency: 'URGENT', dueAt: '2026-01-02T00:00:00.000Z',
+    }]);
   });
 
-  it('Audit Summary retrieves security posture without case content', async () => {
-    (prisma.securityAlert.count as any).mockResolvedValue(3);
-    (prisma.auditLog.count as any).mockResolvedValue(10);
-
-    const summary = await DashboardService.getSummary('auditor-1', Role.AUDIT_LOGGER, 'org');
-    expect(summary.role).toBe('AUDIT_LOGGER');
-    expect(summary.alertsBySeverity.critical).toBe(3);
-    expect(summary.tripwireHits).toBe(10);
-    expect((summary as any).openCases).toBeUndefined();
+  it('gives the auditor security counts and no case content', async () => {
+    const summary = await getHomeSummary(user('AUDIT_LOGGER'));
+    expect(summary.security).toEqual({ openAlerts: [{ severity: 'CRITICAL', count: 2 }], tripwireHits: 4, emergencyAccess: 1 });
+    expect(summary.cases).toBeNull();
+    expect(summary.files).toBeNull();
+    expect(summary.toDecide).toBeNull();
   });
 
-  it('Admin Summary retrieves system health and users', async () => {
-    (prisma.user.count as any).mockResolvedValue(100);
-
-    const summary = await DashboardService.getSummary('admin-1', Role.ADMIN, 'org');
-    expect(summary.role).toBe('ADMIN');
-    expect(summary.users.total).toBe(100);
-    expect(summary.systemHealth).toBeDefined();
-    expect((summary as any).openCases).toBeUndefined();
+  it('gives the administrator account counts and no case content', async () => {
+    const summary = await getHomeSummary(user('ADMIN'));
+    expect(summary.accounts).toEqual({ users: 100, pendingInvites: 6, withTwoStep: 5 });
+    expect(summary.cases).toBeNull();
+    expect(summary.security).toBeNull();
   });
 });

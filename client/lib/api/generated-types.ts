@@ -129,9 +129,7 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: {
-                    scope?: "me" | "station" | "org";
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2753,6 +2751,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graph/{caseId}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Success */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/graph/{caseId}/edges": {
         parameters: {
             query?: never;
@@ -4585,132 +4620,54 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         DashboardSummary: {
-            /** @enum {string} */
-            role: "INSPECTOR";
-            openCases: {
-                id: string;
-                title: string;
-                evidenceReadiness: number;
-                /** Format: date-time */
-                updatedAt: string;
-            }[];
-            evidencePipeline: {
+            role: string;
+            cases: {
+                open: number;
+                items: {
+                    id: string;
+                    number: string;
+                    offence: string;
+                    station: string;
+                    /** Format: date-time */
+                    updatedAt: string;
+                    files: number;
+                }[];
+            } | null;
+            files: {
                 processing: number;
-                failed: number;
                 needsReview: number;
-            };
-            accessRequests: {
+                failed: number;
+            } | null;
+            toDecide: {
                 id: string;
-                resourceId: string;
+                requester: string;
+                purpose: string;
+                caseNumber: string;
+                urgency: string;
+                dueAt: string;
+            }[] | null;
+            myRequests: {
+                id: string;
+                caseNumber: string;
                 status: string;
                 /** Format: date-time */
-                expiresAt?: string;
-            }[];
-            reviewTasks: {
-                entityResolution: number;
-                faceCandidates: number;
-            };
-            groupNotices: {
-                id: string;
-                message: string;
-                /** Format: date-time */
-                timestamp: string;
-            }[];
-            recentActivity: {
-                id: string;
-                action: string;
-                /** Format: date-time */
-                timestamp: string;
-            }[];
+                dueAt: string;
+            }[] | null;
+            security: {
+                openAlerts: {
+                    severity: string;
+                    count: number;
+                }[];
+                tripwireHits: number;
+                emergencyAccess: number;
+            } | null;
+            accounts: {
+                users: number;
+                pendingInvites: number;
+                withTwoStep: number;
+            } | null;
             /** Format: date-time */
-            lastUpdated: string;
-        } | {
-            /** @enum {string} */
-            role: "SUPERVISOR";
-            approvalsQueue: {
-                id: string;
-                type: string;
-                requester: {
-                    id: string;
-                    name: string;
-                    role: string;
-                    station?: string;
-                    activeGrants: number;
-                };
-                /** Format: date-time */
-                slaDeadline: string;
-                /** @enum {string} */
-                urgency: "ROUTINE" | "URGENT" | "CRITICAL";
-            }[];
-            teamCaseload: {
-                active: number;
-                stalled: number;
-                avgAgeDays: number;
-            };
-            exportsAwaiting: number;
-            warrantsAwaiting: number;
-            recentIncidents: {
-                id: string;
-                title: string;
-                lat: number;
-                lng: number;
-            }[];
-            approvalQuality: {
-                score: number;
-                trend: number;
-            };
-            /** Format: date-time */
-            lastUpdated: string;
-        } | {
-            /** @enum {string} */
-            role: "AUDIT_LOGGER";
-            securityPosture: {
-                auditChainIntact: boolean;
-                /** Format: date-time */
-                lastVerified: string;
-                /** Format: date-time */
-                lastExternalCheckpoint: string;
-            };
-            alertsBySeverity: {
-                critical: number;
-                high: number;
-                medium: number;
-                low: number;
-            };
-            tripwireHits: number;
-            reviewQueueCompletion: number;
-            breakGlassUses: number;
-            /** Format: date-time */
-            lastUpdated: string;
-        } | {
-            /** @enum {string} */
-            role: "ADMIN";
-            users: {
-                total: number;
-                activeToday: number;
-            };
-            invites: {
-                pending: number;
-                expiringSoon: number;
-            };
-            mfaAdoption: number;
-            systemHealth: {
-                queueDepth: number;
-                /** @enum {string} */
-                providerStatus: "HEALTHY" | "DEGRADED" | "DOWN";
-                vectorDrift: number;
-                graphDrift: number;
-            };
-            backupStatus: {
-                /** Format: date-time */
-                lastBackup: string;
-                /** Format: date-time */
-                lastRestoreDrill: string;
-                /** @enum {string} */
-                status: "SUCCESS" | "FAILED" | "PENDING";
-            };
-            /** Format: date-time */
-            lastUpdated: string;
+            generatedAt: string;
         };
         AuditStats: {
             chainIntegrity: {

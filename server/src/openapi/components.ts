@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import './setup.js';
-import { dashboardScopeSchema, dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
+import { dashboardSummaryResponseSchema } from '../dashboard/dashboard.schemas.js';
 import { auditStatsSchema } from '../audit/audit-stats.schemas.js';
 
 function envelope<T extends z.ZodType>(data: T) {
@@ -22,7 +22,7 @@ export function registerComponents(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
     path: '/api/dashboard/summary',
-    request: { query: z.object({ scope: dashboardScopeSchema.optional() }) },
+    request: {},
     responses: {
       200: { description: 'Role-specific dashboard summary', content: { 'application/json': { schema: envelope(DashboardSummary) } } },
     },

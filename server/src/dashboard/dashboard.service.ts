@@ -1,169 +1,124 @@
+/**
+ * The home screen of each role, counted from the records the caller may see.
+ * Nothing here is assumed or defaulted: what cannot be counted is not reported.
+ */
 import prisma from '../lib/db.js';
-import { Role } from '../generated/prisma/client.js';
+import { buildCaseScope } from '../auth/case-access.service.js';
+import { listAccessRequests } from '../access/access-view.service.js';
+import type { SessionUser } from '../auth/session-user.js';
+import type { DashboardSummary } from './dashboard.schemas.js';
 
-const cache = new Map<string, { data: any, timestamp: number }>();
-const CACHE_TTL_MS = 30000;
+const SHOWN = 8;
+const OPEN_STATES = ['OPEN', 'UNDER_INVESTIGATION'] as const;
 
-export class DashboardService {
-  static async getSummary(userId: string, role: string, scope: 'me' | 'station' | 'org') {
-    const cacheKey = `${userId}-${role}-${scope}`;
-    const cached = cache.get(cacheKey);
-    
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      return cached.data;
-    }
-
-    let result;
-    switch (role) {
-      case Role.INSPECTOR:
-        result = await this.getInspectorSummary(userId, scope);
-        break;
-      case Role.SUPERVISOR:
-        result = await this.getSupervisorSummary(userId, scope);
-        break;
-      case Role.AUDIT_LOGGER:
-        result = await this.getAuditSummary(userId, scope);
-        break;
-      case Role.ADMIN:
-        result = await this.getAdminSummary(userId, scope);
-        break;
-      default:
-        result = await this.getInspectorSummary(userId, scope);
-        result.role = role as any; 
-    }
-
-    cache.set(cacheKey, { data: result, timestamp: Date.now() });
-    return result;
-  }
-
-  private static async getInspectorSummary(userId: string, scope: string) {
-    const cases = await prisma.case.findMany({
-      where: {
-        assignments: { some: { userId } },
-        status: 'OPEN'
-      },
+async function caseSection(user: SessionUser) {
+  const scope = await buildCaseScope(user);
+  const where = { AND: [scope, { status: { in: [...OPEN_STATES] } }] };
+  const [open, rows, grouped] = await Promise.all([
+    prisma.case.count({ where }),
+    prisma.case.findMany({
+      where,
+      orderBy: { updatedAt: 'desc' },
+      take: SHOWN,
       select: {
         id: true,
         firNumber: true,
+        firYear: true,
         offenseType: true,
         updatedAt: true,
-        _count: { select: { evidenceFiles: true } }
+        policeStation: { select: { name: true } },
+        _count: { select: { evidenceFiles: true } },
       },
-      take: 10,
-      orderBy: { updatedAt: 'desc' }
-    });
+    }),
+    prisma.evidenceFile.groupBy({ by: ['processingStatus'], where: { case: scope }, _count: { _all: true } }),
+  ]);
+  const count = (status: string) => grouped.find((g) => g.processingStatus === status)?._count._all ?? 0;
 
-    const pendingRequests = await prisma.accessRequest.findMany({
-      where: { requesterId: userId, status: 'PENDING' },
-      take: 5
-    });
-
-    // Evidence pipeline
-    const processing = await prisma.evidenceFile.count({ where: { processingStatus: 'PROCESSING' } });
-    const failed = await prisma.evidenceFile.count({ where: { processingStatus: 'FAILED' } });
-    const needsReview = await prisma.evidenceFile.count({ where: { processingStatus: 'NEEDS_REVIEW' } });
-    
-    // Group notices
-    const groupNotices = await prisma.auditLog.findMany({
-      where: { action: 'CROSS_SCOPE_SEARCH', caseId: { in: cases.map(c => c.id) } },
-      take: 5,
-      orderBy: { createdAt: 'desc' }
-    });
-
-    return {
-      role: 'INSPECTOR',
-      openCases: cases.map(c => ({
+  return {
+    cases: {
+      open,
+      items: rows.map((c) => ({
         id: c.id,
-        title: `${c.offenseType} - ${c.firNumber}`,
-        evidenceReadiness: c._count.evidenceFiles > 0 ? 100 : 0,
-        updatedAt: c.updatedAt
+        number: `${c.firNumber}/${c.firYear}`,
+        offence: c.offenseType,
+        station: c.policeStation.name,
+        updatedAt: c.updatedAt,
+        files: c._count.evidenceFiles,
       })),
-      evidencePipeline: { processing, failed, needsReview },
-      accessRequests: pendingRequests.map(r => ({
-        id: r.id,
-        resourceId: r.linkedCaseId,
-        status: r.status,
-        expiresAt: r.slaDueAt
-      })),
-      reviewTasks: { entityResolution: 0, faceCandidates: 0 },
-      groupNotices: groupNotices.map(n => ({
-        id: n.id,
-        message: 'Someone queried a case you own.',
-        timestamp: n.createdAt
-      })),
-      recentActivity: [],
-      lastUpdated: new Date()
-    };
-  }
+    },
+    files: { processing: count('PROCESSING'), needsReview: count('NEEDS_REVIEW'), failed: count('FAILED') },
+  };
+}
 
-  private static async getSupervisorSummary(userId: string, scope: string) {
-    const user = await prisma.user.findUnique({ where: { id: userId }});
-    const stationId = user?.policeStationId || undefined;
+async function toDecide(user: SessionUser) {
+  const inbox = await listAccessRequests('inbox', {
+    userId: user.id,
+    role: user.role,
+    stationId: user.policeStationId,
+  });
+  return inbox.slice(0, SHOWN).map((r) => ({
+    id: r.id,
+    requester: r.requester.name,
+    purpose: r.purposeCode,
+    caseNumber: `${r.linkedCase.firNumber}/${r.linkedCase.firYear}`,
+    urgency: r.urgency,
+    dueAt: r.slaDueAt,
+  }));
+}
 
-    const pendingApprovals = await prisma.accessRequest.findMany({
-      where: { status: 'PENDING' },
-      include: { requester: true },
-      take: 10
-    });
+async function myRequests(userId: string) {
+  const rows = await prisma.accessRequest.findMany({
+    where: { requesterId: userId, status: { in: ['PENDING', 'IN_REVIEW'] } },
+    orderBy: { slaDueAt: 'asc' },
+    take: SHOWN,
+    select: { id: true, status: true, slaDueAt: true, linkedCase: { select: { firNumber: true, firYear: true } } },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    caseNumber: `${r.linkedCase.firNumber}/${r.linkedCase.firYear}`,
+    status: r.status,
+    dueAt: r.slaDueAt,
+  }));
+}
 
-    const activeCases = await prisma.case.count({ where: { status: 'OPEN' }});
-    const stalledCases = await prisma.case.count({ where: { status: 'OPEN', updatedAt: { lt: new Date(Date.now() - 30 * 86400000) } }});
+async function securitySection() {
+  const [alerts, tripwireHits, emergencyAccess] = await Promise.all([
+    prisma.securityAlert.groupBy({ by: ['severity'], where: { status: 'OPEN' }, _count: { _all: true } }),
+    prisma.auditLog.count({ where: { action: 'TRIPWIRE_HIT' } }),
+    prisma.auditLog.count({ where: { action: 'BREAK_GLASS' } }),
+  ]);
+  return {
+    openAlerts: alerts.map((a) => ({ severity: a.severity, count: a._count._all })),
+    tripwireHits,
+    emergencyAccess,
+  };
+}
 
-    return {
-      role: 'SUPERVISOR',
-      approvalsQueue: pendingApprovals.map(req => ({
-        id: req.id,
-        type: req.purposeCode,
-        requester: {
-          id: req.requester.id,
-          name: req.requester.name,
-          role: req.requester.role,
-          station: req.requester.policeStationId || undefined,
-          activeGrants: 0
-        },
-        slaDeadline: new Date(req.requestedAt.getTime() + 3600000), // simplistic SLA
-        urgency: 'ROUTINE'
-      })),
-      teamCaseload: { active: activeCases, stalled: stalledCases, avgAgeDays: 0 },
-      exportsAwaiting: await prisma.caseExport.count({ where: { status: 'PENDING' } }),
-      warrantsAwaiting: 0,
-      recentIncidents: [],
-      approvalQuality: { score: 100, trend: 0 },
-      lastUpdated: new Date()
-    };
-  }
+async function accountSection() {
+  const [users, pendingInvites, withTwoStep] = await Promise.all([
+    prisma.user.count(),
+    prisma.invitedUser.count({ where: { status: 'PENDING', expiresAt: { gt: new Date() } } }),
+    prisma.user.count({ where: { twoFactorEnabled: true } }),
+  ]);
+  return { users, pendingInvites, withTwoStep };
+}
 
-  private static async getAuditSummary(userId: string, scope: string) {
-    const criticalAlerts = await prisma.securityAlert.count({ where: { severity: 'CRITICAL', status: 'OPEN' } });
-    const highAlerts = await prisma.securityAlert.count({ where: { severity: 'HIGH', status: 'OPEN' } });
-    const tripwireHits = await prisma.auditLog.count({ where: { action: 'TRIPWIRE_HIT' } });
-    const breakGlassUses = await prisma.auditLog.count({ where: { action: 'BREAK_GLASS' } });
+export async function getHomeSummary(user: SessionUser): Promise<DashboardSummary> {
+  const summary: DashboardSummary = {
+    role: user.role,
+    cases: null,
+    files: null,
+    toDecide: null,
+    myRequests: null,
+    security: null,
+    accounts: null,
+    generatedAt: new Date(),
+  };
 
-    return {
-      role: 'AUDIT_LOGGER',
-      securityPosture: {
-        auditChainIntact: true,
-        lastVerified: new Date(),
-        lastExternalCheckpoint: new Date()
-      },
-      alertsBySeverity: { critical: criticalAlerts, high: highAlerts, medium: 0, low: 0 },
-      tripwireHits,
-      reviewQueueCompletion: 100,
-      breakGlassUses,
-      lastUpdated: new Date()
-    };
-  }
+  // The auditor and the administrator run the system; neither is shown case content here.
+  if (user.role === 'AUDIT_LOGGER') return { ...summary, security: await securitySection() };
+  if (user.role === 'ADMIN') return { ...summary, accounts: await accountSection() };
 
-  private static async getAdminSummary(userId: string, scope: string) {
-    const usersTotal = await prisma.user.count();
-    return {
-      role: 'ADMIN',
-      users: { total: usersTotal, activeToday: 0 },
-      invites: { pending: 0, expiringSoon: 0 },
-      mfaAdoption: 0,
-      systemHealth: { queueDepth: 0, providerStatus: 'HEALTHY', vectorDrift: 0, graphDrift: 0 },
-      backupStatus: { lastBackup: new Date(), lastRestoreDrill: new Date(), status: 'SUCCESS' },
-      lastUpdated: new Date()
-    };
-  }
+  const [work, inbox, mine] = await Promise.all([caseSection(user), toDecide(user), myRequests(user.id)]);
+  return { ...summary, ...work, toDecide: inbox, myRequests: mine };
 }
