@@ -71,3 +71,4 @@
 | D-067 | A map cell is red at a weighted score of 10 (about five fresh thefts), on a fixed scale, not relative to the busiest cell | Relative scaling painted one theft in a quiet set red; the mark is a judgement call and can be tuned |
 | D-068 | The database refuses to update or delete audit entries, and the retention job only counts those past their period | The spec calls for an append-only log; deleting old rows also breaks the hash chain |
 | D-069 | Bulk export means 10 or more in 5 minutes (critical) or more than 50 in 30 days (high); refusals: 5 in 5 minutes | Three exports had raised a critical alert |
+| D-070 | `bun run dev:seed` is one HTTP-only loader of fictional cases (SEED-101 to 107); the old generators and folder importer are removed, along with `@faker-js/faker` | They no longer ran against the current schema, and they wrote rows directly instead of going through upload and import; git history keeps them |

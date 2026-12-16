@@ -38,7 +38,7 @@ list are kept outside the repository history.
 - [x] P1.6 Compose: Postgres+pgvector, Neo4j+GDS, object storage, ledger and its database, Inngest, 3 Python services, server, client; health checks, order, migrations (defects 19, 20) (`290652d`)
 - [x] P1.7 `AUTH_DEV_LOGIN` with one seeded account per role; refused in production (`35874c5`, `80d9f39`)
 - [x] P1.8 `/api/health/ready` and `bun run check:keys` (`35874c5`, `80d9f39`)
-- [ ] P1.9 `scripts/dev/seed`: labelled synthetic data through the real ingestion path
+- [x] P1.9 `scripts/dev/seed`: labelled synthetic data through the real ingestion path (`bun run dev:seed`, seen on the running stack)
 - [ ] P1.10 `make up` / `scripts/dev-up.sh` from empty volumes, observed healthy
 
 ## Phase 2: test harness
