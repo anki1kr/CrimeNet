@@ -55,3 +55,6 @@
 | D-051 | A requester sees a file's name only after the file is approved | A file name can carry a person's name, and anyone can now turn up a file by searching |
 | D-052 | Under a grant a file is readable only as watermarked pages; its extracted names and numbers, history and case stay with the case's officers | The detail call returned everything read out of the file, without any watermark |
 | D-053 | A case keeps at least one owner, and only officers of its own station can be added to it | An assignment opens the case and, for investigators, the right to decide requests for its files |
+| D-054 | No face is attributed to a person until an officer decides; only confirmed faces are compared against, and a resemblance below 0.363 cosine similarity (OpenCV's published SFace figure) is not offered | Unconfirmed guesses had been feeding later matches, and there was no lowest score at all |
+| D-055 | The HIGH / MEDIUM / LOW confidence labels and their calibration file are removed; the similarity number is shown and called uncalibrated | The file's thresholds were made up by a script and had never been measured |
+| D-056 | Children, people marked sensitive and merged records are never put forward by face matching | A resemblance must not reveal a protected identity |

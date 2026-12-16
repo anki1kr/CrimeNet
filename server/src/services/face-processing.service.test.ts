@@ -85,7 +85,7 @@ describe('processFaceEmbeddings', () => {
     });
   });
 
-  it('uses highest scoring biometric match and assigns it', async () => {
+  it('names nobody, however close the resemblance', async () => {
     mockCandidates = [
       { person: { id: 'person_other' }, score: 0.9 },
       { person: { id: 'person_lower' }, score: 0.75 }
@@ -96,13 +96,10 @@ describe('processFaceEmbeddings', () => {
     expect(dbCreates.length).toBe(1);
     expect(upsertedVectors.length).toBe(1);
     
-    // Picks the best biometric match
-    expect(dbUpdates.length).toBe(1);
-    expect(dbUpdates[0].personId).toBe('person_other');
-    expect(dbUpdates[0].status).toBe('PENDING');
-
-    // No unmatched faces, so cluster should not run
-    expect(clusteredCaseId).toBeNull();
+    expect(dbCreates[0].status).toBe('PENDING');
+    expect(dbCreates[0].personId).toBeUndefined();
+    expect(dbUpdates.length).toBe(0);
+    expect(clusteredCaseId).toBe('case_1');
   });
 
   it('calls clusterUnknownFaces if face has no biometric match', async () => {

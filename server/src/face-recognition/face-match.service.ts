@@ -1,12 +1,26 @@
+/**
+ * Who a face might be. The result is only ever a suggestion for an officer to accept or refuse.
+ */
 import { searchFacesScoped } from '../vector-search/face-vector.service.js';
 import prisma from '../lib/db.js';
+import { env } from '../env.js';
+import { markedSensitive } from '../people/people.access.js';
 import type { Role } from '../auth/rbac.policy.js';
-import { getFaceTier, type ConfidenceTier } from './calibration.service.js';
+
+/**
+ * Below this cosine similarity two faces are not offered as the same person. 0.363 is the threshold
+ * OpenCV publishes for SFace (measured on LFW, not on police photographs). No figure has been
+ * measured for the other engine, so it gets a stricter one.
+ */
+const MIN_SIMILARITY: Record<string, number> = { opencv_sface: 0.363, insightface: 0.4 };
+const STRICTEST = 0.4;
+
+/** Enough neighbours that faces nobody has named do not crowd out the named ones. */
+const NEIGHBOURS = 100;
 
 export interface FaceCandidate {
-  person: any; // Awaited<ReturnType<typeof prisma.person.findUnique>>
+  person: { id: string; fullName: string };
   score: number;
-  confidenceTier: ConfidenceTier;
   topEmbeddings: string[];
 }
 
@@ -14,88 +28,48 @@ export async function matchFace(
   embedding: number[],
   role: Role,
   policeStationId?: string | null,
-  probeFaceId?: string
+  probeFaceId?: string,
 ): Promise<FaceCandidate[]> {
-  // Query Pinecone
-  const results = await searchFacesScoped(embedding, role, policeStationId, 20); // fetch more to allow for filtering
-  
-  if (!results.matches || results.matches.length === 0) {
-    return [];
-  }
+  const minimum = MIN_SIMILARITY[env.FACE_MATCH_ENGINE] ?? STRICTEST;
+  const { matches } = await searchFacesScoped(embedding, role, policeStationId, NEIGHBOURS);
+  const scores = new Map<string, number>(
+    matches.filter((m) => m.id !== probeFaceId && (m.score ?? 0) >= minimum).map((m) => [m.id, m.score ?? 0]),
+  );
+  if (scores.size === 0) return [];
 
-  const rawMatches = results.matches;
-  const matchedIds = rawMatches.map((m: any) => m.id);
-  
-  const faceRows = await prisma.faceEmbedding.findMany({
-    where: { id: { in: matchedIds } },
-    include: { 
-      person: true,
-      rejectedPairs: true
-    }
+  // Only a face an officer has confirmed speaks for a person: a resemblance cannot vouch for the next one.
+  const gallery = await prisma.faceEmbedding.findMany({
+    where: { id: { in: [...scores.keys()] }, status: 'CONFIRMED', personId: { not: null } },
+    select: { id: true, person: { select: { id: true, fullName: true, isMinor: true, mergedIntoId: true } } },
   });
 
-  const faceRowMap = new Map(faceRows.map(row => [row.id, row]));
+  const refused = probeFaceId
+    ? await prisma.rejectedFacePair.findMany({ where: { faceId: probeFaceId }, select: { personId: true } })
+    : [];
+  const refusedIds = new Set(refused.map((pair) => pair.personId));
 
-  // Group by personId
-  const personMap = new Map<string, {
-    person: any,
-    scores: { faceId: string, score: number }[]
-  }>();
-
-  for (const match of rawMatches) {
-    if (probeFaceId && match.id === probeFaceId) continue; // Exclude self
-    
-    const faceRow = faceRowMap.get(match.id);
-    if (!faceRow || !faceRow.personId) continue; // Skip if no person
-
-    // Exclude if this face was explicitly rejected for this person
-    const isRejected = faceRow.rejectedPairs.some(rp => rp.personId === faceRow.personId);
-    if (isRejected) continue;
-
-    const personId = faceRow.personId;
-    if (!personMap.has(personId)) {
-      personMap.set(personId, {
-        person: faceRow.person,
-        scores: []
-      });
-    }
-
-    personMap.get(personId)!.scores.push({
-      faceId: faceRow.id,
-      score: match.score!
-    });
+  const byPerson = new Map<string, { fullName: string; faces: { id: string; score: number }[] }>();
+  for (const face of gallery) {
+    const person = face.person;
+    // A child is never put forward by a resemblance, and a merged record is not a person any more.
+    if (!person?.fullName || person.isMinor || person.mergedIntoId || refusedIds.has(person.id)) continue;
+    const entry = byPerson.get(person.id) ?? { fullName: person.fullName, faces: [] };
+    entry.faces.push({ id: face.id, score: scores.get(face.id) ?? 0 });
+    byPerson.set(person.id, entry);
   }
 
-  const candidates: FaceCandidate[] = [];
-  
-  for (const [_, data] of personMap.entries()) {
-    // Sort scores descending
-    data.scores.sort((a, b) => b.score - a.score);
-    
-    // Take top 5 maximum per person (gallery)
-    const top5 = data.scores.slice(0, 5);
-    
-    // Mean of top 2
-    const top2 = top5.slice(0, 2);
-    const aggScore = top2.reduce((acc, curr) => acc + curr.score, 0) / top2.length;
-    
-    const tier = getFaceTier(aggScore);
-    
-    // If we have calibration, and it's below LOW, skip (unless uncalibrated mode allows it)
-    if (tier !== 'UNCALIBRATED' && aggScore < 0.3) {
-      continue; // Basic baseline filter
-    }
+  const sensitive = await markedSensitive([...byPerson.keys()]);
 
-    candidates.push({
-      person: data.person,
-      score: aggScore,
-      confidenceTier: tier,
-      topEmbeddings: top5.map(s => s.faceId)
-    });
-  }
-
-  // Sort overall by score descending
-  candidates.sort((a, b) => b.score - a.score);
-
-  return candidates;
+  return [...byPerson.entries()]
+    .filter(([personId]) => !sensitive.has(personId))
+    .map(([personId, { fullName, faces }]) => {
+      const best = faces.sort((a, b) => b.score - a.score).slice(0, 5);
+      const top = best.slice(0, 2);
+      return {
+        person: { id: personId, fullName },
+        score: top.reduce((sum, face) => sum + face.score, 0) / top.length,
+        topEmbeddings: best.map((face) => face.id),
+      };
+    })
+    .sort((a, b) => b.score - a.score);
 }

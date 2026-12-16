@@ -3662,6 +3662,165 @@
         }
       }
     },
+    "/api/faces/case/{caseId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "caseId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Faces found in the photographs of a case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "PENDING",
+                              "CONFIRMED",
+                              "REJECTED"
+                            ]
+                          },
+                          "qualityScore": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "foundAt": {
+                            "type": "string"
+                          },
+                          "decidedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "evidence": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "originalFileName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "originalFileName"
+                            ]
+                          },
+                          "person": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "fullName"
+                            ]
+                          },
+                          "comparable": {
+                            "type": "boolean"
+                          },
+                          "suggestions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "personId": {
+                                  "type": "string"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                },
+                                "similarity": {
+                                  "type": "number"
+                                },
+                                "inThisCase": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "personId",
+                                "fullName",
+                                "similarity",
+                                "inThisCase"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "qualityScore",
+                          "foundAt",
+                          "decidedAt",
+                          "evidence",
+                          "person",
+                          "comparable",
+                          "suggestions"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/faces/{id}/image": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The face, watermarked",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/faces/{id}/confirm": {
       "post": {
         "parameters": [
@@ -3678,14 +3837,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "nullable": true
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personId"
+                ]
               }
             }
           }
         },
         "responses": {
-          "201": {
-            "description": "Success",
+          "200": {
+            "description": "Confirmed",
             "content": {
               "application/json": {
                 "schema": {
@@ -3713,14 +3880,19 @@
           "content": {
             "application/json": {
               "schema": {
-                "nullable": true
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
         },
         "responses": {
-          "201": {
-            "description": "Success",
+          "200": {
+            "description": "Saved",
             "content": {
               "application/json": {
                 "schema": {

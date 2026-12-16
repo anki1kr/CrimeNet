@@ -66,7 +66,7 @@ export const envSchema = z.object({
   FACE_MATCH_ENGINE: z.string().default('opencv_sface'),
     FACE_MODEL_LICENSE_ACK: stringbool().default(false),
     FACE_RESTORE: z.enum(['off', 'advisory']).default('off'),
-  FACE_MATCH_ENGINE_VERSION: z.string().default('0.7.3'),
+  FACE_MATCH_ENGINE_VERSION: z.string().default('2021dec'),
 
   // ── Face Recognition Service ──
   FACE_RECOGNITION_SERVICE_URL: z.string().url().default('http://localhost:8001'),

@@ -82,6 +82,8 @@ export async function renderTile(opts: {
   page: number;
   watermarkText: string;
   classification?: string;
+  /** `[x1, y1, x2, y2]` in the pixels of a photograph: render only that part. */
+  crop?: [number, number, number, number];
 }): Promise<Buffer> {
   const res = await fetch(`${DOC_SERVICE}/render`, {
     method: 'POST',
@@ -91,6 +93,7 @@ export async function renderTile(opts: {
       page: opts.page,
       watermarkText: opts.watermarkText,
       classification: opts.classification ?? 'ROUTINE',
+      crop: opts.crop,
     }),
   });
 

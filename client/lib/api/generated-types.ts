@@ -2545,6 +2545,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faces/case/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Faces found in the photographs of a case */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                id: string;
+                                /** @enum {string} */
+                                status: "PENDING" | "CONFIRMED" | "REJECTED";
+                                qualityScore: number | null;
+                                foundAt: string;
+                                decidedAt: string | null;
+                                evidence: {
+                                    id: string;
+                                    originalFileName: string;
+                                };
+                                person: {
+                                    id: string;
+                                    fullName: string | null;
+                                } | null;
+                                comparable: boolean;
+                                suggestions: {
+                                    personId: string;
+                                    fullName: string;
+                                    similarity: number;
+                                    inThisCase: boolean;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faces/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The face, watermarked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faces/{id}/confirm": {
         parameters: {
             query?: never;
@@ -2565,12 +2663,14 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        personId: string;
+                    };
                 };
             };
             responses: {
-                /** @description Success */
-                201: {
+                /** @description Confirmed */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2606,12 +2706,14 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        personId?: string;
+                    };
                 };
             };
             responses: {
-                /** @description Success */
-                201: {
+                /** @description Saved */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };

@@ -21,7 +21,7 @@ import tempfile
 import pdfplumber
 from fastapi import APIRouter, HTTPException, Depends, Header
 from fastapi.responses import Response
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from text_page import render_text_page
 
@@ -41,6 +41,7 @@ RENDER_DPI = 150
 RESTRICTED_DPI = 120  # Slightly lower for RESTRICTED to limit detail
 WATERMARK_OPACITY = 60   # 0-255; ~24% visible at low opacity
 WATERMARK_FONT_SIZE = 18
+CROP_WIDTH = 360   # a face cut-out is shown at this width
 
 def _s3_client():
     return boto3.client(
@@ -96,6 +97,27 @@ def _rasterize_page(file_bytes: bytes, mime_type: str, page: int, dpi: int) -> I
         scale = dpi / 96.0
         img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
         return img
+
+
+def _crop_photo(file_bytes: bytes, box: list) -> Image.Image:
+    """
+    Cut one region out of a photograph, with a margin around it. The box is in the pixels of the
+    picture as a viewer shows it, so the camera's rotation flag is applied first.
+    """
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(file_bytes))).convert("RGBA")
+    x1, y1, x2, y2 = [float(v) for v in box]
+    pad = 0.35 * max(x2 - x1, y2 - y1)
+    region = (
+        max(0, int(x1 - pad)),
+        max(0, int(y1 - pad)),
+        min(img.width, int(x2 + pad)),
+        min(img.height, int(y2 + pad)),
+    )
+    if region[2] <= region[0] or region[3] <= region[1]:
+        raise HTTPException(status_code=400, detail="The crop box is outside the picture")
+    face = img.crop(region)
+    height = max(1, round(face.height * CROP_WIDTH / face.width))
+    return face.resize((CROP_WIDTH, height), Image.LANCZOS)
 
 
 def _overlay_watermark(img: Image.Image, watermark_text: str) -> Image.Image:
@@ -160,13 +182,14 @@ async def render_page(
 ):
     """
     Render a single page of an evidence file as a watermarked PNG.
-    Body: { storageKey, page, watermarkText, classification? }
+    Body: { storageKey, page, watermarkText, classification?, crop? }
     Returns: image/png bytes
     """
     storage_key = body.get("storageKey")
     page = int(body.get("page", 1))
     watermark_text = body.get("watermarkText", "CLASSIFIED")
     classification = body.get("classification", "ROUTINE")
+    crop = body.get("crop")
 
     if not storage_key:
         raise HTTPException(status_code=400, detail="storageKey is required")
@@ -182,7 +205,9 @@ async def render_page(
 
     dpi = RESTRICTED_DPI if classification == "RESTRICTED" else RENDER_DPI
     file_bytes = _fetch_from_s3(storage_key)
-    pil_img = _rasterize_page(file_bytes, mime_type, page, dpi)
+    if crop and mime_type != "image/jpeg":
+        raise HTTPException(status_code=400, detail="Only a photograph can be cropped")
+    pil_img = _crop_photo(file_bytes, crop) if crop else _rasterize_page(file_bytes, mime_type, page, dpi)
     watermarked = _overlay_watermark(pil_img, watermark_text)
 
     buf = io.BytesIO()

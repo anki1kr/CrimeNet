@@ -482,22 +482,57 @@ registry.registerPath({
   }
 });
 
+const caseFaceSchema = z.object({
+  id: z.string(),
+  status: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']),
+  qualityScore: z.number().nullable(),
+  foundAt: z.string(),
+  decidedAt: z.string().nullable(),
+  evidence: z.object({ id: z.string(), originalFileName: z.string() }),
+  person: z.object({ id: z.string(), fullName: z.string().nullable() }).nullable(),
+  comparable: z.boolean(),
+  suggestions: z.array(
+    z.object({ personId: z.string(), fullName: z.string(), similarity: z.number(), inThisCase: z.boolean() }),
+  ),
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/faces/case/{caseId}',
+  request: { params: z.object({ caseId: z.string() }) },
+  responses: {
+    200: {
+      description: 'Faces found in the photographs of a case',
+      content: { 'application/json': { schema: z.object({ data: z.array(caseFaceSchema) }) } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/faces/{id}/image',
+  request: { params: z.object({ id: z.string() }) },
+  responses: { 200: { description: 'The face, watermarked', content: { 'image/png': { schema: z.any() } } } },
+});
+
 registry.registerPath({
   method: 'post',
   path: '/api/faces/{id}/confirm',
-  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
-  responses: {
-    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
+  request: {
+    params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: z.object({ personId: z.string() }) } } },
+  },
+  responses: { 200: { description: 'Confirmed', content: { 'application/json': { schema: z.any() } } } },
 });
 
 registry.registerPath({
   method: 'post',
   path: '/api/faces/{id}/reject',
-  request: { params: z.object({ id: z.string() }), body: { content: { 'application/json': { schema: z.any() } } } },
-  responses: {
-    201: { description: 'Success', content: { 'application/json': { schema: z.any() } } }
-  }
+  request: {
+    params: z.object({ id: z.string() }),
+    body: { content: { 'application/json': { schema: z.object({ personId: z.string().optional() }) } } },
+  },
+  responses: { 200: { description: 'Saved', content: { 'application/json': { schema: z.any() } } } },
 });
 
 registry.registerPath({
