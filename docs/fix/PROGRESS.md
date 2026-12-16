@@ -1,7 +1,6 @@
 # Progress
 
-Resume from the first unchecked item. Gate = typecheck, lint, tests, build for server, client and
-ledger-service plus a Python compile check (to be replaced by `scripts/verify.sh`, task P2.6).
+Resume from the first unchecked item. Gate = `scripts/verify.sh`.
 
 ## Spec read log (RESEARCH.md, 6413 lines, unchanged since 1a7ea66)
 
@@ -49,28 +48,28 @@ list are kept outside the repository history.
 - [ ] P2.3 Client/server contract test; no `as any` / `as never` on API paths
 - [ ] P2.4 Playwright end to end on the real stack
 - [ ] P2.5 `pytest` per Python service
-- [ ] P2.6 `scripts/verify.sh`, run by CI, nothing hidden (defect 22)
+- [x] P2.6 `scripts/verify.sh`, run by CI, nothing hidden (defect 22) (`74e5577`; CI runs on `main` only, so it has not run there yet)
 
 ## Phase 3: backend fixes and no fakery
 
-- [ ] D01 `req.user` vs `req.session` (preferences, playbooks, memory, insider, evidence download)
-- [ ] D02 BigInt cannot be serialised (audit endpoints and every BigInt column)
-- [ ] D03 `/api/dlp/budget` 500; ledger reads 500 when the ledger is down
+- [x] D01 `req.user` vs `req.session` (preferences, playbooks, memory, insider, evidence download) (`8a4c28a`)
+- [x] D02 BigInt cannot be serialised (audit endpoints and every BigInt column) (`8a4c28a`)
+- [x] D03 `/api/dlp/budget` 500; ledger reads 500 when the ledger is down (`317ccd8`, `8a4c28a`)
 - [ ] D04 `/cases` crashes: `getVisibleCells is not a function`
 - [ ] D05 graph page calls `/api/graph/undefined/...` (params not awaited)
 - [ ] D06 sidebar `/graph` and `/audit` are 404
-- [ ] D07 People page shows invented people
+- [x] D07 People page shows invented people (`2cd8fd8`)
 - [ ] D08 new case shows invented officers, suspects, sections; `[object Object]`, `Invalid Date`
-- [ ] D09 map routes `incidents`, `jurisdictions` missing
+- [x] D09 map routes `incidents`, `jurisdictions` missing (`8a4c28a`, `2eff861`)
 - [ ] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
 - [ ] D11 duplicated graph toolbar panels
-- [ ] D12 invented AI brief, citations and mock inspector data
+- [x] D12 invented AI brief, citations and mock inspector data (`14470b0`, `2cd8fd8`)
 - [x] D13 ledger "verify" shows verified when the request failed (most dangerous) (`63327f6`, `317ccd8`)
 - [x] D14 `/verify` has no submit logic
 - [x] D15 evidence upload is not reachable from the UI
-- [ ] D16 `/cases/new` does not exist
+- [x] D16 `/cases/new` does not exist (`14470b0`)
 - [ ] D17 client calls missing routes (face-boxes, exif, citations, offsets, timeline, trails, geocode, people list, audit snapshot, chat stream)
-- [ ] D22 CI hides Python failures
+- [x] D22 CI hides Python failures (`74e5577`)
 - [ ] P3.x Rule that stops sample data from re-entering runtime code
 - [ ] P3.y Every further defect found in `AUDIT.md`, by severity
 

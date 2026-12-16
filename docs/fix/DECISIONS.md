@@ -21,3 +21,9 @@
 | D-017 | Two ledger screen tests that required "intact" and checkpoint names before any check ran were replaced by stricter ones | They asserted invented data |
 | D-018 | Audit entries are written directly and chained under a database advisory lock, not queued | The queued event had no consumer, so those entries were never written |
 | D-019 | Audit rows written before the chain existed are not re-hashed; local development data is recreated | Back-filling hashes would certify rows that were never protected |
+| D-020 | The timeline export dialog with an unverified Section 65B claim is replaced by the signed case package; two unused screens are removed; telemetry logs metric names and values only | A legal claim the code could not support |
+| D-021 | Undoing a merge needs the `unmerge` permission (supervisors), and merging needs `decide` on every case that holds the source record | A merge rewrites records in all of those cases |
+| D-022 | A merge records every row it moved or dropped; merges without that record are not undone automatically | Guessing what moved could attach records to the wrong person |
+| D-023 | The map has no jurisdiction boundary layer; the station filter stays | The database holds no boundary geometry |
+| D-024 | A `VIEWER` assignment can read, verify and search, but not write, download or erase chats | Least privilege; the access owner may loosen this |
+| D-025 | A `read` grant still covers download and verify in the role matrix | Changing it alters what every role may do; left for the access owner |
