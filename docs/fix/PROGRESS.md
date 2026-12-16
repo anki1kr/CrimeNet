@@ -55,20 +55,20 @@ list are kept outside the repository history.
 - [x] D01 `req.user` vs `req.session` (preferences, playbooks, memory, insider, evidence download) (`8a4c28a`)
 - [x] D02 BigInt cannot be serialised (audit endpoints and every BigInt column) (`8a4c28a`)
 - [x] D03 `/api/dlp/budget` 500; ledger reads 500 when the ledger is down (`317ccd8`, `8a4c28a`)
-- [ ] D04 `/cases` crashes: `getVisibleCells is not a function`
-- [ ] D05 graph page calls `/api/graph/undefined/...` (params not awaited)
-- [ ] D06 sidebar `/graph` and `/audit` are 404
+- [x] D04 `/cases` crashes: `getVisibleCells is not a function` (the shared table used the previous library API; seen working in the browser)
+- [x] D05 graph page calls `/api/graph/undefined/...` (params not awaited) (seen in the browser)
+- [x] D06 sidebar `/graph` and `/audit` are 404 (sidebar links only existing pages; seen in the browser)
 - [x] D07 People page shows invented people (`2cd8fd8`)
 - [ ] D08 new case shows invented officers, suspects, sections; `[object Object]`, `Invalid Date`
 - [x] D09 map routes `incidents`, `jurisdictions` missing (`8a4c28a`, `2eff861`)
 - [ ] D10 tour covers every page; login inside app shell; no landing page; serif fallback font
-- [ ] D11 duplicated graph toolbar panels
+- [x] D11 duplicated graph toolbar panels (seen in the browser)
 - [x] D12 invented AI brief, citations and mock inspector data (`14470b0`, `2cd8fd8`)
 - [x] D13 ledger "verify" shows verified when the request failed (most dangerous) (`63327f6`, `317ccd8`)
 - [x] D14 `/verify` has no submit logic
 - [x] D15 evidence upload is not reachable from the UI
 - [x] D16 `/cases/new` does not exist (`14470b0`)
-- [ ] D17 client calls missing routes (face-boxes, exif, citations, offsets, timeline, trails, geocode, people list, audit snapshot, chat stream)
+- [x] D17 client calls missing routes (face-boxes, exif, citations, offsets, timeline, trails, geocode, people list, audit snapshot, chat stream) (contract test passes)
 - [x] D22 CI hides Python failures (`74e5577`)
 - [ ] P3.x Rule that stops sample data from re-entering runtime code
 - [ ] P3.y Every further defect found in `AUDIT.md`, by severity
