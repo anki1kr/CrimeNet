@@ -55,6 +55,11 @@ export class AppError extends Error {
   }
 
 
+  /** The request was fine; the work did not finish in the time allowed. */
+  static timedOut(message: string): AppError {
+    return new AppError(408, message);
+  }
+
   static internal(
     statusCode = 500,
     message = 'Internal server error',

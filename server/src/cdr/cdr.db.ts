@@ -8,6 +8,7 @@
  */
 import prisma from '../lib/db.js';
 import { logger } from '../utils/logger.js';
+import { AppError } from '../types/app-error.js';
 
 export const CDR_MAX_ROWS = 10_000;
 export const CDR_TIMEOUT_MS = 10_000;
@@ -16,6 +17,12 @@ export interface CdrPage<T> {
   rows: T[];
   truncated: boolean;
   message?: string;
+}
+
+/** PostgreSQL query_canceled (57014); Prisma wraps it in its own raw query error. */
+function wasCancelled(err: unknown): boolean {
+  const { code, meta, message } = (err ?? {}) as { code?: string; meta?: { code?: string }; message?: string };
+  return code === '57014' || meta?.code === '57014' || /57014|statement timeout/i.test(message ?? '');
 }
 
 /**
@@ -29,10 +36,14 @@ export async function cdrQuery<T = Record<string, unknown>>(
 ): Promise<CdrPage<T>> {
   const timeoutSql = `SET LOCAL statement_timeout = ${timeoutMs}`;
   try {
-    const rows = await prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(timeoutSql);
-      return tx.$queryRawUnsafe<T[]>(sql, ...params);
-    });
+    const rows = await prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRawUnsafe(timeoutSql);
+        return tx.$queryRawUnsafe<T[]>(sql, ...params);
+      },
+      // Prisma closes a transaction after 5 s unless told otherwise, before the database limit.
+      { timeout: timeoutMs + 2000 },
+    );
 
     const truncated = rows.length > CDR_MAX_ROWS;
     return {
@@ -42,13 +53,10 @@ export async function cdrQuery<T = Record<string, unknown>>(
         ? `Results capped at ${CDR_MAX_ROWS} rows. Narrow your filter (date range, target set).`
         : undefined,
     };
-  } catch (err: any) {
-    if (err?.code === '57014') {
-      // PostgreSQL query_canceled (statement_timeout)
+  } catch (err) {
+    if (wasCancelled(err)) {
       logger.warn({ timeoutMs, sql: sql.slice(0, 200) }, '[cdr] Query timeout');
-      throw Object.assign(new Error('CDR query timed out. Narrow your date range or target set.'), {
-        status: 408,
-      });
+      throw AppError.timedOut('The search took too long. Narrow the date range or the numbers.');
     }
     throw err;
   }
