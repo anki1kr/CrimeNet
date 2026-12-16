@@ -46,6 +46,6 @@ describe('Sensitive Identity Protection', () => {
     const minor = { id: 'p2', isMinor: true, fullName: 'A Child', aliases: ['Chotu'], dateOfBirth: new Date('2012-01-01') };
     const out = send({ people: [{ id: 'p1', isMinor: false, fullName: 'An Adult' }, minor] });
     expect(out.people[0].fullName).toBe('An Adult');
-    expect(out.people[1]).toEqual({ id: 'p2', isMinor: true, fullName: '[REDACTED]', aliases: '[REDACTED]', dateOfBirth: '[REDACTED]' });
+    expect(out.people[1]).toEqual({ id: 'p2', isMinor: true, fullName: '[REDACTED]', aliases: [], dateOfBirth: null });
   });
 });

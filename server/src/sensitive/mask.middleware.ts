@@ -9,6 +9,12 @@ const IDENTITY_KEYS = new Set([
 
 const PROTECTED = new Set(['VICTIM_SEXUAL_OFFENCE', 'CHILD_IN_CONFLICT', 'CHILD_VICTIM_WITNESS']);
 
+/** Keeps the field's kind, so a screen never tries to list a string or format "[REDACTED]" as a date. */
+function redacted(key: string, value: unknown): unknown {
+  if (Array.isArray(value)) return [];
+  return key === 'dateOfBirth' || key === 'photoR2Key' ? null : '[REDACTED]';
+}
+
 export function sensitiveMaskMiddleware(req: Request, res: Response, next: NextFunction) {
   const originalJson = res.json;
 
@@ -29,7 +35,7 @@ export function sensitiveMaskMiddleware(req: Request, res: Response, next: NextF
 
       const out: Record<string, unknown> = {};
       for (const [key, field] of Object.entries(value)) {
-        out[key] = hide && IDENTITY_KEYS.has(key) && field !== null ? '[REDACTED]' : mask(field);
+        out[key] = hide && IDENTITY_KEYS.has(key) && field !== null ? redacted(key, field) : mask(field);
       }
       return out;
     };
