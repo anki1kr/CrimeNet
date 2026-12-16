@@ -23,6 +23,8 @@ from fastapi import APIRouter, HTTPException, Depends, Header
 from fastapi.responses import Response
 from PIL import Image, ImageDraw, ImageFont
 
+from text_page import render_text_page
+
 router = APIRouter()
 
 INTERNAL_SERVICE_KEY = os.environ.get("INTERNAL_SERVICE_KEY")
@@ -84,6 +86,8 @@ def _rasterize_page(file_bytes: bytes, mime_type: str, page: int, dpi: int) -> I
         finally:
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
+    elif mime_type == "text/plain":
+        return render_text_page(file_bytes, page, dpi)
     else:
         # Image file (PNG, JPEG, TIFF, etc.)
         img = Image.open(io.BytesIO(file_bytes)).convert("RGBA")
@@ -123,9 +127,10 @@ def _overlay_watermark(img: Image.Image, watermark_text: str) -> Image.Image:
         for x_start in range(-w, w * 2, step_x):
             txt_img = Image.new("RGBA", (text_w + 10, text_h + 10), (0, 0, 0, 0))
             txt_draw = ImageDraw.Draw(txt_img)
-            txt_draw.text((5, 5), watermark_text, fill=(255, 0, 0, WATERMARK_OPACITY), font=font)
+            txt_draw.text((5, 5), watermark_text, fill=(255, 0, 0, 255), font=font)
             rotated = txt_img.rotate(angle, expand=True)
-            overlay.paste(rotated, (x_start, y_start), rotated)
+            # The text's shape is the mask, so the opacity is applied once, not squared.
+            overlay.paste((255, 0, 0, WATERMARK_OPACITY), (x_start, y_start), rotated.getchannel("A"))
 
     # Corner stamp (bottom-right, slightly more opaque)
     stamp = f"RESTRICTED COPY | {watermark_text.split(' | ')[0]}"
@@ -170,6 +175,8 @@ async def render_page(
     lower_key = storage_key.lower()
     if lower_key.endswith(".pdf"):
         mime_type = "application/pdf"
+    elif lower_key.endswith((".txt", ".csv")):
+        mime_type = "text/plain"
     else:
         mime_type = "image/jpeg"
 

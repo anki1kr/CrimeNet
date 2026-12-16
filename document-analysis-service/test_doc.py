@@ -108,3 +108,25 @@ def test_render_endpoint(mock_fetch):
     assert res.status_code == 200
     assert "image/png" in res.headers["content-type"]
     assert res.headers["X-Watermark-Applied"] == "visible"
+
+def test_render_text_page():
+    from text_page import render_text_page
+
+    mixed = "A red kite was taken. लाल पतंग चोरी हुई।\n" + "long line " * 400 + "\n" + "row\n" * 200
+    first = render_text_page(mixed.encode("utf-8"), 1, 150)
+    assert first.size == (1240, 1754)
+    assert first.convert("L").getextrema()[0] < 100  # something is written on it
+
+    second = render_text_page(mixed.encode("utf-8"), 2, 150)
+    assert second.tobytes() != first.tobytes()
+    # A page past the end shows the last one; bytes that are not UTF-8 are still drawn.
+    assert render_text_page(b"caf\xe9", 9, 150).convert("L").getextrema()[0] < 100
+
+
+def test_watermark_keeps_its_opacity():
+    from render import WATERMARK_OPACITY, _overlay_watermark
+
+    marked = _overlay_watermark(Image.new("RGBA", (600, 400), "white"), "Officer | officer@example.invalid")
+    # Red at WATERMARK_OPACITY over white lowers green to 255 - opacity where the text is solid.
+    lowest_green = marked.getchannel("G").getextrema()[0]
+    assert lowest_green <= 255 - WATERMARK_OPACITY + 5
