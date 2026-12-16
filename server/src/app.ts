@@ -14,7 +14,7 @@ import { errorHandler } from './middleware/error-handler.middleware.js';
 import { registerRoutes } from './routes/index.js';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
-import { validateOrigin, rateLimitGlobal } from './middleware/perimeter.middleware.js';
+import { validateOrigin, rateLimitGlobal, isSessionUpkeep } from './middleware/perimeter.middleware.js';
 import { auditContextMiddleware } from './middleware/audit-context.middleware.js';
 import { startOutboxRelay } from './outbox-relay.js';
 
@@ -52,6 +52,7 @@ app.use(rateLimitGlobal);
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
+  skip: isSessionUpkeep,
   message: 'Too many auth requests from this IP, please try again later.',
 });
 app.use('/api/auth', authLimiter);

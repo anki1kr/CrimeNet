@@ -3,6 +3,7 @@ import multer from 'multer';
 import { withAudit } from '../middleware/audit.middleware.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
+import { rateLimitSensitive } from '../middleware/perimeter.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import * as faceController from '../controllers/face-recognition.controller.js';
 import { sendFaceImage } from '../controllers/face-image.controller.js';
@@ -50,6 +51,7 @@ const upload = multer({ defParamCharset: 'utf8', storage: multer.memoryStorage()
 // before the upload is read.
 faceRecognitionRouter.post('/search',
   requirePermission('face', 'search'),
+  rateLimitSensitive,
   upload.single('image'),
   limitFaceSearchScope,
   asyncHandler(faceController.searchFaces),

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../utils/async-handler.js';
 import { requireAuth } from '../middleware/require-auth.middleware.js';
+import { rateLimitSensitive } from '../middleware/perimeter.middleware.js';
 import { requirePermission } from '../auth/rbac.middleware.js';
 import { sessionUser } from '../auth/session-user.js';
 import { AppResponse } from '../types/app-response.js';
@@ -19,6 +20,7 @@ const exportBodySchema = z.object({
 });
 
 caseExportRouter.post('/:id/export',
+  rateLimitSensitive,
   withAudit('EXPORT', 'case-export'),// Requires case export capability
   requireStepUpMfa,
   requirePermission('case', 'export', {

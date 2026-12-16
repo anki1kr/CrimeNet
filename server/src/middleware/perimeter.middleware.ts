@@ -1,45 +1,55 @@
 import type { Request, Response, NextFunction } from 'express';
 import { env } from '../env.js';
-import { AppError } from '../types/app-error.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 
-// Global rate limiter: 300 requests per 15 minutes per IP
-export const globalLimiter = new RateLimiterMemory({
-  points: 300,
-  duration: 15 * 60,
-});
+const WINDOW_SECONDS = 15 * 60;
 
-// Stricter limiter for LLM/Face/Export: 50 requests per 15 minutes per user
-export const sensitiveLimiter = new RateLimiterMemory({
-  points: 50,
-  duration: 15 * 60,
-});
+/** A whole police station can sit behind one address, so this is only a ceiling against floods. */
+export const addressLimiter = new RateLimiterMemory({ points: 6000, duration: WINDOW_SECONDS });
 
-// Lockout: 5 failed logins per 15 minutes per IP
-export const loginFailedLimiter = new RateLimiterMemory({
-  points: 5,
-  duration: 15 * 60,
-  blockDuration: 15 * 60, // Block for 15 minutes
-});
+/** What one signed-in officer may ask for. */
+export const userLimiter = new RateLimiterMemory({ points: 1500, duration: WINDOW_SECONDS });
 
-export async function rateLimitGlobal(req: Request, res: Response, next: NextFunction) {
+/** Stricter, per officer: questions to the language model, face search and case export. */
+export const sensitiveLimiter = new RateLimiterMemory({ points: 50, duration: WINDOW_SECONDS });
+
+async function within(limiter: RateLimiterMemory, key: string): Promise<boolean> {
   try {
-    await globalLimiter.consume(req.ip || 'unknown');
-    next();
-  } catch (rejRes) {
-    res.status(429).json({ error: 'TOO_MANY_REQUESTS', message: 'Global rate limit exceeded.' });
+    await limiter.consume(key);
+    return true;
+  } catch {
+    return false;
   }
 }
 
+function refuse(res: Response, message: string): void {
+  res.status(429).json({ error: 'TOO_MANY_REQUESTS', message });
+}
+
+/** Job-runner callbacks are signed and arrive in bursts; health checks must always answer. */
+const UNCOUNTED = /^\/(api\/inngest|api\/health|healthz|readyz)(\/|$)/;
+
+export async function rateLimitGlobal(req: Request, res: Response, next: NextFunction) {
+  if (UNCOUNTED.test(req.path) || (await within(addressLimiter, req.ip || 'unknown'))) return next();
+  refuse(res, 'Too many requests from this network. Wait a few minutes.');
+}
+
+/** Called by requireAuth once it knows who is asking. */
+export async function allowUser(userId: string, res: Response): Promise<boolean> {
+  if (await within(userLimiter, userId)) return true;
+  refuse(res, 'You have sent too many requests. Wait a few minutes.');
+  return false;
+}
+
+/** Mount after requireAuth. */
 export async function rateLimitSensitive(req: Request, res: Response, next: NextFunction) {
-  const session = (req as any).session;
-  const key = session?.user?.id || req.ip || 'unknown';
-  try {
-    await sensitiveLimiter.consume(key);
-    next();
-  } catch (rejRes) {
-    res.status(429).json({ error: 'TOO_MANY_REQUESTS', message: 'Sensitive endpoint rate limit exceeded.' });
-  }
+  if (await within(sensitiveLimiter, req.session.user.id)) return next();
+  refuse(res, 'Too many of these requests. Wait a few minutes.');
+}
+
+/** Reading or ending your own session is not a sign-in attempt. Paths are relative to /api/auth. */
+export function isSessionUpkeep(req: Pick<Request, 'method' | 'path'>): boolean {
+  return (req.method === 'GET' && req.path === '/get-session') || req.path === '/sign-out';
 }
 
 export function validateOrigin(req: Request, res: Response, next: NextFunction) {

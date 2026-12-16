@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { auth } from "../lib/auth.js";
 import type { Session } from "../lib/session.js";
+import { allowUser } from "./perimeter.middleware.js";
 
 declare module "express-serve-static-core" {
     interface Request {
@@ -25,6 +26,7 @@ export async function requireAuth(
     }
 
     req.session = session;
+    if (!(await allowUser(session.user.id, res))) return;
 
     const { env } = await import('../env.js');
     

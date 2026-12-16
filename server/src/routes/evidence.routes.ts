@@ -28,8 +28,10 @@ export const evidenceRouter = Router();
 
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 50,
-  message: 'Too many evidence uploads from this IP, please try again later.',
+  limit: 200,
+  // Per officer: one address can be a whole station. requireAuth has already run.
+  keyGenerator: (req) => req.session.user.id,
+  message: 'Too many evidence uploads. Please wait before uploading more.',
 });
 
 const downloadLimiter = rateLimit({
