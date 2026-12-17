@@ -12,6 +12,7 @@ import { CaseHealth } from './case-health';
 import { LinkedCases } from './linked-cases';
 import { AIBrief } from './ai-brief';
 import { CaseJournal } from './case-journal';
+import { CaseSnapshot } from './case-snapshot';
 
 export interface CaseOverviewProps {
   caseId: string;
@@ -42,6 +43,7 @@ export function CaseOverview({ caseId, className = '' }: CaseOverviewProps) {
         </p>
       )}
       <CaseHeader details={data.case} sections={data.offenceSections} officers={data.officers} />
+      <CaseSnapshot caseId={caseId} />
       <EntitiesStrip people={data.people} phones={data.phones} accounts={data.accounts} vehicles={data.vehicles} />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">

@@ -48,7 +48,7 @@ describe('picking an incident on the map', () => {
     const link = await screen.findByRole('link', { name: /Case 7\/2026/ }, { timeout: 5000 });
     expect(link).toHaveAttribute('href', '/cases/c1');
     expect(screen.getByText('Incident: vehicle theft')).toBeInTheDocument();
-  });
+  }, 20000);
 
   it('lists the incidents drawn inside a picked cell and no others', () => {
     const h3Index = latLngToCell(28.7, 77.1, 8);

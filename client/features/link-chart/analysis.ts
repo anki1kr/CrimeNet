@@ -54,6 +54,8 @@ export interface Analysis {
     ranked: string[];
     /** Who owns a phone, account or vehicle, by the owner's name, where a confirmed or claimed link says so. */
     owners: Map<string, string>;
+    /** People by how central they are counting the phones and accounts that are theirs. */
+    people: { id: string; score: number; links: number }[];
 }
 
 /** Two boxes that only point at each other are a pair, not a group. */
@@ -244,11 +246,25 @@ export function analyse(nodes: ChartNode[], links: ChartLink[]): Analysis {
 
     const label = new Map(nodes.map((n) => [n.id, n.label]));
     const owners = new Map<string, string>();
+    const assets = new Map<string, string[]>();
     for (const link of links) {
         if (link.kind !== 'owns') continue;
         const owner = nodes.find((n) => n.id === link.source && n.kind === 'person');
         if (owner && !owners.has(link.target)) owners.set(link.target, owner.label);
+        if (owner) assets.set(owner.id, [...(assets.get(owner.id) ?? []), link.target]);
     }
+    // A person is as central as the phones and accounts they hold: the calls and transfers happen there.
+    const people = nodes
+        .filter((n) => n.kind === 'person' && known.has(n.id))
+        .map((n) => {
+            const own = [n.id, ...(assets.get(n.id) ?? [])];
+            return {
+                id: n.id,
+                score: own.reduce((sum, id) => sum + influence(id), 0),
+                links: own.reduce((sum, id) => sum + (neighbours.get(id)?.length ?? 0), 0) - (assets.get(n.id)?.length ?? 0),
+            };
+        })
+        .sort((a, b) => b.score - a.score);
     const flags: Flag[] = [];
     const averageDegree = ids.length > 0 ? [...neighbours.values()].reduce((sum, list) => sum + list.length, 0) / ids.length : 0;
     for (const node of counted) {
@@ -260,7 +276,7 @@ export function analyse(nodes: ChartNode[], links: ChartLink[]): Analysis {
                 flags.push({
                     kind: 'pass-through',
                     nodeId: node.id,
-                    title: `${label.get(node.id)} passes money on`,
+                    title: `${owners.get(node.id) ? `${owners.get(node.id)}'s account ` : ''}${label.get(node.id)} passes money on`,
                     detail: `${inr.format(money.in)} came in and ${inr.format(money.out)} went out, so little stayed in the account.`,
                 });
             }
@@ -292,6 +308,7 @@ export function analyse(nodes: ChartNode[], links: ChartLink[]): Analysis {
         flags,
         ranked,
         owners,
+        people,
         stats: { people: count('person'), phones: count('phone'), accounts: count('account'), groups: groups.length, links: drawn.length, moved, calls },
     };
 }

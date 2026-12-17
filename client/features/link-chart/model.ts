@@ -92,6 +92,8 @@ export function shortestPath(links: ChartLink[], from: string, to: string): Path
 }
 
 export const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+/** ₹34.2L rather than ₹34,22,299, for tiles with little room. */
+export const compactRupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 });
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** The words written on a line. Counts and totals follow the records currently in view. */

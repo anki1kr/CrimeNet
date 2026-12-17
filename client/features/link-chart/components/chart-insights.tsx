@@ -5,6 +5,7 @@ import type { Analysis, Flag } from '../analysis';
 import { KIND_COLOUR, groupColour } from '../look';
 import { NODE_KINDS, type ChartNode } from '../types';
 import { NODE_ICONS } from './entity-node';
+import { compactRupees } from '../model';
 
 const FLAG_LOOK: Record<Flag['kind'], { icon: React.ComponentType<{ className?: string }>; name: string; tone: string }> = {
     'pass-through': { icon: ArrowLeftRight, name: 'Money passes through', tone: 'text-[#B45309] bg-[#FEF3C7]' },
@@ -12,8 +13,6 @@ const FLAG_LOOK: Record<Flag['kind'], { icon: React.ComponentType<{ className?: 
     hub: { icon: Network, name: 'Busy contact', tone: 'text-[#1D4ED8] bg-[#DBEAFE]' },
     shared: { icon: Network, name: 'Shared', tone: 'text-[#1D4ED8] bg-[#DBEAFE]' },
 };
-
-const compact = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 });
 
 function Tile({ value, label }: { value: string; label: string }) {
     return (
@@ -46,7 +45,7 @@ export function ChartInsights({ nodes, analysis, onFocus, onShowGroup }: {
                     <Tile value={String(stats.accounts)} label="Accounts" />
                     <Tile value={String(stats.groups)} label="Groups" />
                     <Tile value={String(stats.calls)} label="Calls" />
-                    <Tile value={stats.moved > 0 ? compact.format(stats.moved) : '0'} label="Money moved" />
+                    <Tile value={stats.moved > 0 ? compactRupees.format(stats.moved) : '0'} label="Money moved" />
                 </div>
             </section>
 
