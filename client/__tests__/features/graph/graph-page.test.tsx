@@ -82,16 +82,12 @@ describe('Link chart page', () => {
     expect(screen.queryByText(/none found/)).not.toBeInTheDocument();
   });
 
-  it('says when the chart is incomplete or an analysis is not there', async () => {
+  it('says when the chart is incomplete', async () => {
     answer({
       chart: chartOf({ nodes: [box('a')], truncated: true, undrawable: 1 }),
-      centrality: ok({ status: 'computing' }, 202),
-      communities: fail,
     });
     show();
     expect(await screen.findByText(/1 record is not drawn/)).toBeInTheDocument();
     expect(screen.getByText(/Only the newest records are drawn/)).toBeInTheDocument();
-    expect(await screen.findByText('being computed')).toBeInTheDocument();
-    expect(await screen.findByText(/not loaded \(Internal server error\)/)).toBeInTheDocument();
   });
 });

@@ -228,3 +228,7 @@
 @media print { body { background: white !important; color: black !important; } .no-print, nav, aside, [role="navigation"] { display: none !important; } .print-only { display: block !important; } @page { margin: 2cm; } }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+/* Link chart: confirmed calls and money transfers show their direction by moving dashes. */
+@keyframes chart-flow { to { stroke-dashoffset: -30; } }
+.chart-flow { animation: chart-flow 1.4s linear infinite; }

@@ -4,24 +4,24 @@ import ELK from 'elkjs/lib/elk.bundled.js';
 export type LayoutMode = 'web' | 'flow';
 export type Positions = Record<string, { x: number; y: number }>;
 
-export const NODE_WIDTH = 190;
-export const NODE_HEIGHT = 56;
+export const NODE_WIDTH = 140;
+export const NODE_HEIGHT = 130;
 
 const OPTIONS: Record<LayoutMode, Record<string, string>> = {
     web: {
         'elk.algorithm': 'stress',
-        'elk.stress.desiredEdgeLength': '260',
+        'elk.stress.desiredEdgeLength': '210',
         'elk.separateConnectedComponents': 'true',
         // Unconnected groups are packed side by side, since a screen is wider than it is tall.
-        'elk.aspectRatio': '2',
-        'elk.spacing.nodeNode': '60',
-        'elk.spacing.componentComponent': '80',
+        'elk.aspectRatio': '1.7',
+        'elk.spacing.nodeNode': '20',
+        'elk.spacing.componentComponent': '30',
     },
     flow: {
         'elk.algorithm': 'layered',
         'elk.direction': 'RIGHT',
-        'elk.layered.spacing.nodeNodeBetweenLayers': '150',
-        'elk.spacing.nodeNode': '36',
+        'elk.layered.spacing.nodeNodeBetweenLayers': '110',
+        'elk.spacing.nodeNode': '10',
     },
 };
 

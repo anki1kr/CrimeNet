@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useCaseGraph } from '@/features/graph/api/use-case-graph';
-import { GraphAnalytics } from '@/features/graph/components/analytics/graph-analytics';
 import { FileSheet } from '@/features/evidence/components/detail/file-sheet';
 import { useChart } from '../api/use-chart';
+import { analyse } from '../analysis';
 import { findingsFor } from '../findings';
 import { layout, type LayoutMode, type Positions } from '../layout';
+import { DEFAULT_STYLE, KIND_COLOUR, groupColour, type ChartStyle } from '../look';
 import { EVERYTHING, shortestPath, timeSpan, visibleChart, type Path, type ViewOptions } from '../model';
-import type { CaseChartData, ChartLink } from '../types';
+import { NODE_KINDS, type CaseChartData, type ChartLink, type NodeKind } from '../types';
+import { ChartInsights } from './chart-insights';
 import { ChartInspector } from './chart-inspector';
 import { ChartToolbar } from './chart-toolbar';
 
@@ -24,6 +26,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
     const analysis = useCaseGraph(caseId);
     const [mode, setMode] = useState<LayoutMode>('web');
     const [options, setOptions] = useState<ViewOptions>(EVERYTHING);
+    const [filesHidden, setFilesHidden] = useState(false);
     const [placed, setPlaced] = useState<{ key: string; positions: Positions } | null>(null);
     const [pickedNode, setPickedNode] = useState<string | null>(null);
     const [pickedLink, setPickedLink] = useState<string | null>(null);
@@ -31,6 +34,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
     const [pathTo, setPathTo] = useState<string | null>(null);
     const [centreOn, setCentreOn] = useState<string | null>(null);
     const [file, setFile] = useState<CaseChartData['evidence'][number] | null>(null);
+    const [style, setStyle] = useState<ChartStyle>(DEFAULT_STYLE);
 
     const predictions = analysis.predictions.status === 'ready' ? analysis.predictions.data : null;
     const all = useMemo(() => {
@@ -63,7 +67,15 @@ export function LinkChart({ caseId }: { caseId: string }) {
         return () => { current = false; };
     }, [all, mode, key, large]);
 
+    // Files and the lines that name people in them crowd a busy chart, so they start hidden there.
+    if (!filesHidden && all.nodes.length > 12) {
+        setFilesHidden(true);
+        setOptions((o) => ({ ...o, hiddenNodes: new Set([...o.hiddenNodes, 'evidence' as const]), hiddenLinks: new Set([...o.hiddenLinks, 'named-in' as const]) }));
+    }
+
     const view = useMemo(() => visibleChart(all, options), [all, options]);
+    // Worked out on the whole chart, so a filter never changes who counts as central.
+    const insight = useMemo(() => analyse(all.nodes, all.links), [all]);
     const span = useMemo(() => timeSpan(all), [all]);
     const path: Path | 'none' | null = useMemo(
         () => (pathFrom && pathTo ? (shortestPath(view.links, pathFrom, pathTo) ?? 'none') : null),
@@ -126,6 +138,8 @@ export function LinkChart({ caseId }: { caseId: string }) {
                     mode={mode}
                     onMode={setMode}
                     span={span}
+                    style={style}
+                    onStyle={setStyle}
                     onFind={(id) => { setOptions({ ...options, around: null }); pickNode(id); setCentreOn(id); }}
                 />
                 {chart.data.truncated && (
@@ -141,6 +155,8 @@ export function LinkChart({ caseId }: { caseId: string }) {
                         <ChartCanvas
                             view={view}
                             positions={placed.positions}
+                            analysis={insight}
+                            style={style}
                             pickedNode={pickedNode}
                             pickedLink={pickedLink}
                             lit={lit}
@@ -151,6 +167,26 @@ export function LinkChart({ caseId }: { caseId: string }) {
                         />
                     ) : (
                         <p role="status" className="p-6">Arranging the chart...</p>
+                    )}
+                    {!large && (
+                        <ul aria-label="Key" className="pointer-events-none absolute left-3 top-3 space-y-1 rounded-xl border border-[#2A3A63] bg-[#0F1A35]/85 px-3 py-2 text-[11px] text-[#C9D3EA] backdrop-blur">
+                            {style.colourBy === 'kind'
+                                ? (Object.keys(NODE_KINDS) as NodeKind[])
+                                    .filter((kind) => view.nodes.some((n) => n.kind === kind))
+                                    .map((kind) => (
+                                        <li key={kind} className="flex items-center gap-2">
+                                            <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: KIND_COLOUR[kind] }} />
+                                            {NODE_KINDS[kind]}
+                                        </li>
+                                    ))
+                                : insight.groups.slice(0, 6).map((group) => (
+                                    <li key={group.index} className="flex items-center gap-2">
+                                        <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: groupColour(group.index) }} />
+                                        {all.nodes.find((n) => n.id === group.leader)?.label ?? 'Group'} ({group.members.length})
+                                    </li>
+                                ))}
+                            {style.sizeByInfluence && <li className="border-t border-[#2A3A63] pt-1 text-[#8FA0C4]">Bigger means more central</li>}
+                        </ul>
                     )}
                 </div>
             </div>
@@ -172,7 +208,12 @@ export function LinkChart({ caseId }: { caseId: string }) {
                     onOpenFile={setFile}
                     findings={findings}
                 >
-                    <GraphAnalytics graph={analysis} />
+                    <ChartInsights
+                        nodes={all.nodes}
+                        analysis={insight}
+                        onFocus={(id) => { pickNode(id); setCentreOn(id); }}
+                        onShowGroup={(members) => setOptions({ ...options, around: new Set(members) })}
+                    />
                 </ChartInspector>
             </aside>
 

@@ -99,7 +99,8 @@
     "bootstrap:admin": "bun scripts/bootstrap-admin.ts",
     "watermark:trace": "bun scripts/watermark-trace.ts",
     "sandbox:demo": "bun scripts/sandbox-demo.ts --seed",
-    "dev:seed": "bun scripts/dev/seed.ts"
+    "dev:seed": "bun scripts/dev/seed.ts",
+    "dev:seed:ring": "bun scripts/dev/seed-ring.ts"
   },
   "overrides": {
     "zod": "^4.6.7",

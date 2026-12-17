@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import type { LayoutMode } from '../layout';
+import type { ChartStyle, ColourBy } from '../look';
 import type { ViewOptions } from '../model';
 import { LINK_KINDS, NODE_KINDS, type ChartLink, type ChartNode, type LinkKind, type NodeKind } from '../types';
 
@@ -14,7 +15,7 @@ const flip = <T,>(set: ReadonlySet<T>, value: T): Set<T> => {
 const chip = 'flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs aria-[pressed=false]:opacity-45';
 const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 
-export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, span, onFind }: {
+export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, span, style, onStyle, onFind }: {
     nodes: ChartNode[];
     links: ChartLink[];
     options: ViewOptions;
@@ -22,6 +23,8 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
     mode: LayoutMode;
     onMode: (mode: LayoutMode) => void;
     span: [number, number] | null;
+    style: ChartStyle;
+    onStyle: (next: ChartStyle) => void;
     onFind: (nodeId: string) => void;
 }) {
     const listId = useId();
@@ -64,7 +67,31 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
                     />
                     Recorded lines only
                 </label>
-                <label className="ml-auto flex items-center gap-1.5 text-sm">
+                <div role="group" aria-label="Colour by" className="ml-auto flex items-center gap-1.5 text-sm">
+                    <span className="text-muted-foreground">Colour by</span>
+                    <span className="flex overflow-hidden rounded-md border">
+                        {([['group', 'Group'], ['kind', 'Type']] as [ColourBy, string][]).map(([value, name]) => (
+                            <button
+                                key={value}
+                                type="button"
+                                aria-pressed={style.colourBy === value}
+                                onClick={() => onStyle({ ...style, colourBy: value })}
+                                className="h-8 px-2.5 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                            >
+                                {name}
+                            </button>
+                        ))}
+                    </span>
+                </div>
+                <label className="flex items-center gap-1.5 text-sm">
+                    <input
+                        type="checkbox"
+                        checked={style.sizeByInfluence}
+                        onChange={(e) => onStyle({ ...style, sizeByInfluence: e.target.checked })}
+                    />
+                    Bigger when more central
+                </label>
+                <label className="flex items-center gap-1.5 text-sm">
                     Arrange
                     <select value={mode} onChange={(e) => onMode(e.target.value as LayoutMode)} className="h-8 rounded-md border bg-background px-2 text-sm">
                         <option value="web">As a web</option>

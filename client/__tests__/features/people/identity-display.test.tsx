@@ -93,6 +93,11 @@ describe('a name inferred from a FIR', () => {
       node: { id: 'p', kind: 'person' as const, label: 'Ravi Kumar', detail: 'Suspect', protected: false, identitySource: 'FIR_INFERRED' },
       dim: false,
       picked: false,
+      ring: '#8B9BFF',
+      scale: 1,
+      rank: null,
+      degree: 0,
+      owner: null,
     };
     render(
       <ReactFlowProvider>
@@ -100,6 +105,7 @@ describe('a name inferred from a FIR', () => {
       </ReactFlowProvider>,
     );
     expect(screen.getByText('Inferred name')).toBeInTheDocument();
-    expect(screen.getByTitle(/inferred from a FIR, not confirmed/)).toHaveClass('border-dashed');
+    // The bubble's ring is drawn dashed for a name nobody has confirmed.
+    expect(screen.getByTitle(/inferred from a FIR, not confirmed/).firstElementChild).toHaveStyle({ borderStyle: 'dashed' });
   });
 });

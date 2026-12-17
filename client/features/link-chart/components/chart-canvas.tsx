@@ -2,22 +2,28 @@
 
 import { useEffect, useMemo } from 'react';
 import {
-    Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow,
+    Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow, useViewport,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import type { Analysis } from '../analysis';
 import { EntityNode, type EntityFlowNode } from './entity-node';
 import { RecordEdge, type RecordFlowEdge } from './record-edge';
 import type { Positions } from '../layout';
+import { KIND_COLOUR, groupColour, type ChartStyle } from '../look';
 import { linkLabel, type ChartView } from '../model';
 import { LINK_KINDS, lineStyle } from '../types';
 
 const nodeTypes = { entity: EntityNode };
 const edgeTypes = { record: RecordEdge };
 const BEND = 46;
+/** Moving dashes cost a repaint per frame, so a busy chart keeps its lines still. */
+const MOST_ANIMATED = 120;
 
 export interface CanvasProps {
     view: ChartView;
     positions: Positions;
+    analysis: Analysis;
+    style: ChartStyle;
     pickedNode: string | null;
     pickedLink: string | null;
     /** When set, everything outside it is dimmed. */
@@ -29,18 +35,35 @@ export interface CanvasProps {
     onClear: () => void;
 }
 
-function Canvas({ view, positions, pickedNode, pickedLink, lit, centreOn, onPickNode, onPickLink, onClear }: CanvasProps) {
+function Canvas({ view, positions, analysis, style, pickedNode, pickedLink, lit, centreOn, onPickNode, onPickLink, onClear }: CanvasProps) {
     const { fitView } = useReactFlow();
+    // Labels on every line drown a busy chart, so they appear once the officer zooms in or picks the line.
+    const labelled = useViewport().zoom >= 0.85;
     const wanted = useMemo<EntityFlowNode[]>(
         () =>
-            view.nodes.map((node) => ({
-                id: node.id,
-                type: 'entity',
-                position: positions[node.id] ?? { x: 0, y: 0 },
-                data: { node, picked: node.id === pickedNode, dim: lit !== null && !lit.nodes.has(node.id) },
-                ariaLabel: node.label,
-            })),
-        [view.nodes, positions, pickedNode, lit],
+            view.nodes.map((node) => {
+                const m = analysis.metrics.get(node.id);
+                const file = node.kind === 'evidence';
+                const byGroup = style.colourBy === 'group' && m !== undefined && m.group >= 0;
+                const ring = byGroup ? groupColour(m.group) : KIND_COLOUR[node.kind];
+                return {
+                    id: node.id,
+                    type: 'entity',
+                    position: positions[node.id] ?? { x: 0, y: 0 },
+                    data: {
+                        node,
+                        picked: node.id === pickedNode,
+                        dim: lit !== null && !lit.nodes.has(node.id),
+                        ring,
+                        scale: file ? 0.8 : style.sizeByInfluence ? 0.85 + 0.6 * (m?.influence ?? 0) : 1,
+                        rank: file ? null : (m?.rank ?? null),
+                        degree: m?.degree ?? 0,
+                        owner: analysis.owners.get(node.id) ?? null,
+                    },
+                    ariaLabel: node.label,
+                };
+            }),
+        [view.nodes, positions, pickedNode, lit, analysis, style],
     );
     const [nodes, setNodes, onNodesChange] = useNodesState<EntityFlowNode>(wanted);
 
@@ -59,7 +82,7 @@ function Canvas({ view, positions, pickedNode, pickedLink, lit, centreOn, onPick
     // Fitting before the boxes are measured leaves the outer ones cut off.
     const measured = useNodesInitialized();
     useEffect(() => {
-        const timer = setTimeout(() => void fitView({ padding: '10%', duration: 250, maxZoom: 1.2 }), 60);
+        const timer = setTimeout(() => void fitView({ padding: '6%', duration: 250, maxZoom: 1.1 }), 60);
         return () => clearTimeout(timer);
     }, [positions, shown, measured, fitView]);
 
@@ -75,34 +98,39 @@ function Canvas({ view, positions, pickedNode, pickedLink, lit, centreOn, onPick
             pairs.set(pair, (pairs.get(pair) ?? 0) + 1);
         }
         const used = new Map<string, number>();
+        const animate = view.links.length <= MOST_ANIMATED;
         return view.links.map((link) => {
             const pair = pairOf(link.source, link.target);
             const index = used.get(pair) ?? 0;
             used.set(pair, index + 1);
             const spread = (index - (pairs.get(pair)! - 1) / 2) * BEND;
-            const style = lineStyle(link);
+            const look = lineStyle(link);
             const strong = link.id === pickedLink || (lit?.links.has(link.id) ?? false);
+            // Busier lines are drawn thicker, up to about three times the base.
+            const weight = Math.min(3, 1 + Math.log2(Math.max(1, link.events.length)) * 0.45);
             return {
                 id: link.id,
                 type: 'record',
                 source: link.source,
                 target: link.target,
                 markerEnd: LINK_KINDS[link.kind].directed
-                    ? { type: MarkerType.ArrowClosed, color: strong ? '#FFFFFF' : style.colour, width: 16, height: 16 }
+                    ? { type: MarkerType.ArrowClosed, color: strong ? '#FFFFFF' : look.colour, width: 16, height: 16 }
                     : undefined,
                 data: {
                     text: linkLabel(link),
-                    colour: style.colour,
-                    width: style.width,
-                    dash: style.dash,
+                    colour: look.colour,
+                    width: look.width * weight,
+                    dash: look.dash,
                     // The bow is measured against the pair, not the arrow, so two directions part company.
                     bend: link.source < link.target ? spread : -spread,
                     strong,
                     dim: lit !== null && !lit.links.has(link.id),
+                    labelled,
+                    flowing: animate && link.confirmed && (link.kind === 'money' || link.kind === 'call'),
                 },
             };
         });
-    }, [view.links, pickedLink, lit]);
+    }, [view.links, pickedLink, lit, labelled]);
 
     return (
         <ReactFlow
@@ -116,11 +144,18 @@ function Canvas({ view, positions, pickedNode, pickedLink, lit, centreOn, onPick
             onPaneClick={onClear}
             nodesConnectable={false}
             minZoom={0.1}
-            className="!bg-canvas [--xy-attribution-background-color:transparent] [--xy-controls-button-background-color:#1C2A48] [--xy-controls-button-background-color-hover:#24345C] [--xy-controls-button-color:#E6EAF3] [--xy-controls-button-color-hover:#FFFFFF] [--xy-controls-button-border-color:#3A4A70] [&_.react-flow__attribution_a]:!text-[#A3AEC6]"
+            style={{ background: 'radial-gradient(ellipse at 28% 18%, #1D2F5C 0%, #111C3A 48%, #0A1226 100%)' }}
+            className="[--xy-attribution-background-color:transparent] [--xy-controls-button-background-color:#1C2A48] [--xy-controls-button-background-color-hover:#24345C] [--xy-controls-button-color:#E6EAF3] [--xy-controls-button-color-hover:#FFFFFF] [--xy-controls-button-border-color:#3A4A70] [&_.react-flow__attribution_a]:!text-[#A3AEC6]"
         >
-            <Background color="#2C3D66" gap={24} />
+            <Background variant={BackgroundVariant.Dots} color="#2F426E" gap={26} size={1.4} />
             <Controls showInteractive={false} />
-            <MiniMap pannable zoomable nodeColor="#4A5C8A" maskColor="rgba(16,26,51,0.75)" style={{ background: '#14203A' }} />
+            <MiniMap
+                pannable
+                zoomable
+                nodeColor={(n) => (n.data as { ring?: string }).ring ?? '#4A5C8A'}
+                maskColor="rgba(10,18,38,0.72)"
+                style={{ background: '#0F1A35', border: '1px solid #2A3A63', borderRadius: 10 }}
+            />
         </ReactFlow>
     );
 }
