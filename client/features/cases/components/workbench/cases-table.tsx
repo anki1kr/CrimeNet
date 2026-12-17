@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/sentinel/core/data-table";
 import { ClassificationBadge } from "@/components/sentinel/core/classification-badge";
 import { StatusPill, StatusVariant } from "@/components/sentinel/core/status-pill";
-import { AvatarStack, SubjectAvatar } from "@/components/sentinel/core/avatar-stack";
+import type { SubjectAvatar } from "@/components/sentinel/core/avatar-stack";
 import { useSession } from "@/features/auth/lib/auth-client";
 
 export interface CaseRecord {
@@ -96,6 +96,8 @@ export const CasesTable: React.FC<CasesTableProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)) return;
+      // Ctrl/Cmd+K opens the go-to list; it must not also move the row focus.
+      if ((e.ctrlKey || e.metaKey || e.altKey) && e.key.toLowerCase() !== "a") return;
       if (e.key === "ArrowDown" || e.key === "j") {
         e.preventDefault();
         setFocusedIndex((prev) => (data.length ? (prev + 1) % data.length : -1));
@@ -179,7 +181,18 @@ export const CasesTable: React.FC<CasesTableProps> = ({
       cell: ({ row }: any) => {
         const subjects = assignedSubjects(row.original);
         if (subjects.length === 0) return <span className="text-xs text-muted-foreground">Unassigned</span>;
-        return <AvatarStack subjects={subjects} maxCount={3} />;
+        const [first, ...others] = subjects;
+        return (
+          <div className="flex items-center gap-2" title={subjects.map((s) => s.name).join(", ")}>
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary ring-1 ring-primary/15">
+              {first.initials}
+            </span>
+            <span className="max-w-[110px] truncate text-xs text-foreground">{first.name}</span>
+            {others.length > 0 && (
+              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">+{others.length}</span>
+            )}
+          </div>
+        );
       },
     },
     {
