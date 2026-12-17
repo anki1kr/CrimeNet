@@ -87,12 +87,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SidebarInset className="min-w-0">
                 <header className="flex h-14 items-center justify-between gap-3 border-b px-4">
                     <SidebarTrigger />
-                    <div className="flex flex-1 justify-center">
+                    <div className="flex min-w-0 flex-1 justify-center">
                         <GoTo />
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3">
                         {user?.name ? (
-                            <span className="truncate text-sm">
+                            <span className="hidden truncate text-sm md:inline">
                                 {user.name}
                                 {user.role ? <span className="text-muted-foreground"> · {user.role.replaceAll("_", " ").toLowerCase()}</span> : null}
                             </span>
