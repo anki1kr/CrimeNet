@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { KeyRound } from 'lucide-react';
+import { PageFrame } from '@/components/app-shell/page-frame';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCan } from '@/lib/hooks/use-can';
 import {
@@ -57,14 +59,11 @@ export function AccessScreen() {
   const count = (rows?: unknown[]) => (rows && rows.length > 0 ? ` (${rows.length})` : '');
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Access requests</h1>
-        <p className="text-sm text-muted-foreground">
-          Who may open files that belong to another case. Every request and decision is written to the audit log.
-        </p>
-      </header>
-
+    <PageFrame
+      title="Access requests"
+      description="Who may open files that belong to another case. Every request and decision is written to the audit log."
+      icon={KeyRound}
+    >
       {notice && (
         <p
           role={notice.failed ? 'alert' : 'status'}
@@ -143,6 +142,6 @@ export function AccessScreen() {
           </TabsContent>
         )}
       </Tabs>
-    </div>
+    </PageFrame>
   );
 }

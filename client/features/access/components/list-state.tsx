@@ -1,4 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -21,6 +22,15 @@ export function ListState<T>({
       </div>
     );
   }
-  if (query.data.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  if (query.data.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-12 text-center">
+        <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+          <Inbox className="size-6" />
+        </span>
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      </div>
+    );
+  }
   return <>{children(query.data)}</>;
 }

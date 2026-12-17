@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search, ShieldAlert } from 'lucide-react';
+import { ArrowRight, FolderOpen, Search, ShieldAlert, UserRound, Users } from 'lucide-react';
 import { PageFrame } from '@/components/app-shell/page-frame';
 import { StatusPill } from '@/components/sentinel/core/status-pill';
 import { EmptyState } from '@/components/sentinel/core/empty-state';
@@ -10,6 +10,23 @@ import { usePeople, type PeopleQuery } from '../api/use-people';
 import { unidentified } from '../lib/identity';
 import { InferredMark } from './inferred-mark';
 import { ErrorState, LoadingState } from './request-state';
+
+/** Two letters for a named, identified person; a plain figure for anyone withheld or not yet identified. */
+function Avatar({ name, identified }: { name: string | null; identified: boolean }) {
+  const letters = identified && name
+    ? name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('')
+    : '';
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold ring-1 ${
+        identified ? 'bg-primary/10 text-primary ring-primary/20' : 'bg-muted text-muted-foreground ring-border'
+      }`}
+    >
+      {letters || <UserRound className="size-5" />}
+    </span>
+  );
+}
 
 export function PeopleIndex() {
   const [draft, setDraft] = useState('');
@@ -24,13 +41,13 @@ export function PeopleIndex() {
   };
 
   return (
-    <PageFrame title="People" description="People recorded in the cases you can read.">
+    <PageFrame title="People" description="People recorded in the cases you can read." icon={Users}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           setQuery({ ...query, q: draft.trim() || undefined, page: 1 });
         }}
-        className="flex flex-wrap gap-3 rounded-xl border border-foreground/15 bg-background p-4"
+        className="flex flex-wrap gap-3 rounded-xl border bg-card p-4 shadow-sm"
       >
         <input
           type="search"
@@ -74,15 +91,23 @@ export function PeopleIndex() {
           <p className="text-xs text-foreground/60">
             {data.total} {data.total === 1 ? 'person' : 'people'}
           </p>
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="grid gap-3">
             {data.people.map((person) => (
-              <li key={person.id} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+              <li
+                key={person.id}
+                className="grid items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+              >
+                <Avatar
+                  name={person.isRedacted ? null : person.fullName}
+                  identified={person.status === 'IDENTIFIED' && !person.isRedacted}
+                />
                 <div className="min-w-0">
                   <h2 className="font-semibold text-foreground">
                     {person.isRedacted ? 'Name withheld' : (person.fullName ?? unidentified(person.id))}
                   </h2>
                   <InferredMark source={person.identitySource} />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />
                     In {person.caseCount} of your cases
                     {!person.isRedacted && person.aliases.length > 0 ? `. Also known as ${person.aliases.join(', ')}` : ''}
                   </p>

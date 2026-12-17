@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { FileWarning, FolderOpen, Gavel, ShieldAlert } from 'lucide-react';
+import { ChevronRight, Files, FileText, FileWarning, FolderOpen, Gavel, IndianRupee, Inbox, KeyRound, Network, PhoneCall, Scale, ShieldAlert, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
 import type { DashboardSummary } from '../api/use-dashboard-summary';
 
 const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
@@ -11,10 +11,25 @@ export const inWords = (value: string) => {
     return lower.charAt(0).toUpperCase() + lower.slice(1);
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, icon: Icon, action, children }: {
+    title: string;
+    icon?: LucideIcon;
+    action?: { href: string; label: string };
+    children: React.ReactNode;
+}) {
     return (
         <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm">
-            <h2 className="text-base font-semibold">{title}</h2>
+            <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                    {Icon ? <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" /> : null}
+                    {title}
+                </h2>
+                {action ? (
+                    <Link href={action.href} className="inline-flex items-center gap-0.5 text-sm font-medium text-primary hover:underline">
+                        {action.label} <ChevronRight className="size-4" aria-hidden="true" />
+                    </Link>
+                ) : null}
+            </div>
             {children}
         </section>
     );
@@ -35,17 +50,51 @@ function Figures({ rows }: { rows: Array<[string, number]> }) {
 
 const quiet = 'text-sm text-muted-foreground';
 
-function Kpi({ icon, value, label, colour }: { icon: React.ReactNode; value: number; label: string; colour: string }) {
+function Kpi({ icon, value, label, colour, href }: { icon: React.ReactNode; value: number; label: string; colour: string; href: string }) {
     return (
-        <div className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm" style={{ boxShadow: `inset 0 3px 0 ${colour}` }}>
+        <Link
+            href={href}
+            className="group flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            style={{ boxShadow: `inset 0 3px 0 ${colour}` }}
+        >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ background: `${colour}22`, color: colour }}>
                 {icon}
             </span>
-            <span>
+            <span className="min-w-0 flex-1">
                 <span className="block text-3xl font-semibold leading-none tabular-nums">{value}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{label}</span>
             </span>
-        </div>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
+        </Link>
+    );
+}
+
+const SHORTCUTS: Array<{ href: string; label: string; hint: string; icon: LucideIcon }> = [
+    { href: '/people', label: 'People', hint: 'Everyone in your cases', icon: Users },
+    { href: '/graph-picker', label: 'Link chart', hint: 'Who is connected to whom', icon: Network },
+    { href: '/cdr', label: 'Phone records', hint: 'Calls, handsets, SIMs', icon: PhoneCall },
+    { href: '/money', label: 'Money trail', hint: 'Follow the transfers', icon: IndianRupee },
+    { href: '/verify', label: 'Verify a file', hint: 'Is an export unchanged?', icon: ShieldCheck },
+];
+
+/** One tap to the tools an officer reaches for most, before any case is open. */
+function Shortcuts() {
+    return (
+        <nav aria-label="Shortcuts" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {SHORTCUTS.map(({ href, label, hint, icon: Icon }) => (
+                <Link
+                    key={href}
+                    href={href}
+                    className="group flex flex-col items-center gap-2 rounded-xl border bg-card px-3 py-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                    <span className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
+                        <Icon className="size-6" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm font-semibold">{label}</span>
+                    <span className="hidden text-xs text-muted-foreground sm:block">{hint}</span>
+                </Link>
+            ))}
+        </nav>
     );
 }
 
@@ -67,26 +116,30 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
     return (
         <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <header className="space-y-4 lg:col-span-2">
-                <div className="rounded-2xl bg-gradient-to-br from-[#0B1330] via-[#14214A] to-[#1D2F66] px-6 py-6 text-white shadow-sm">
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1330] via-[#14214A] to-[#1D2F66] px-6 py-6 text-white shadow-sm">
+                    <Scale className="pointer-events-none absolute -right-2 -top-4 size-32 text-white/10" aria-hidden="true" />
                     <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
                     <p className="mt-1 text-sm text-[#B8C4E6]">
                         Signed in as {inWords(summary.role).toLowerCase()}. Counted {moment.format(new Date(summary.generatedAt))}.
                     </p>
                 </div>
-                {(cases || files || (toDecide && toDecide.length > 0) || security) && (
+                {(cases || files || toDecide || myRequests || security) && (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {cases && <Kpi icon={<FolderOpen className="h-5 w-5" />} value={cases.open} label="Cases open" colour="#6366F1" />}
+                        {cases && <Kpi href="/cases" icon={<FolderOpen className="h-5 w-5" />} value={cases.open} label="Cases open" colour="#6366F1" />}
                         {files && (
                             <Kpi
+                                href="/cases"
                                 icon={<FileWarning className="h-5 w-5" />}
                                 value={files.failed + files.needsReview + files.processing}
                                 label="Files needing attention"
                                 colour="#F59E0B"
                             />
                         )}
-                        {toDecide && toDecide.length > 0 && <Kpi icon={<Gavel className="h-5 w-5" />} value={toDecide.length} label="Waiting for your decision" colour="#10B981" />}
+                        {toDecide && toDecide.length > 0 && <Kpi href="/approvals" icon={<Gavel className="h-5 w-5" />} value={toDecide.length} label="Waiting for your decision" colour="#10B981" />}
+                        {myRequests && myRequests.length > 0 && <Kpi href="/approvals" icon={<Inbox className="h-5 w-5" />} value={myRequests.length} label="Your open requests" colour="#0EA5E9" />}
                         {security && (
                             <Kpi
+                                href="/admin/audit-log"
                                 icon={<ShieldAlert className="h-5 w-5" />}
                                 value={security.openAlerts.reduce((sum, a) => sum + a.count, 0)}
                                 label="Alerts open"
@@ -95,11 +148,12 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                         )}
                     </div>
                 )}
+                <Shortcuts />
             </header>
 
             <div className="space-y-8">
                 {toDecide && toDecide.length > 0 && (
-                    <Section title={`Waiting for your decision (${toDecide.length})`}>
+                    <Section title={`Waiting for your decision (${toDecide.length})`} icon={Gavel}>
                         <ul className="divide-y">
                             {toDecide.map((request) => (
                                 <li key={request.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
@@ -117,7 +171,7 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                 )}
 
                 {cases && (
-                    <Section title={`Open cases (${cases.open})`}>
+                    <Section title={`Open cases (${cases.open})`} icon={FolderOpen} action={{ href: '/cases', label: 'View all cases' }}>
                         {cases.items.length === 0 ? (
                             <p className={quiet}>No open case is assigned to you. <Link href="/cases" className="text-primary underline">See all your cases</Link>.</p>
                         ) : (
@@ -131,7 +185,8 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                                             >
                                                 <span className="flex items-start justify-between gap-2">
                                                     <span className="font-mono text-sm font-semibold">{item.number}</span>
-                                                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                                                        <FileText className="size-3" aria-hidden="true" />
                                                         {item.files === 1 ? '1 file' : `${item.files} files`}
                                                     </span>
                                                 </span>
@@ -151,7 +206,7 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                 )}
 
                 {security && (
-                    <Section title="Security">
+                    <Section title="Security" icon={ShieldAlert}>
                         {security.openAlerts.length === 0 && <p className={quiet}>No alert is open.</p>}
                         <Figures
                             rows={[
@@ -165,7 +220,7 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                 )}
 
                 {accounts && (
-                    <Section title="Accounts">
+                    <Section title="Accounts" icon={KeyRound}>
                         <Figures
                             rows={[
                                 ['People with an account', accounts.users],
@@ -179,7 +234,7 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
 
             <aside className="space-y-8">
                 {files && (
-                    <Section title="Files in your cases">
+                    <Section title="Files in your cases" icon={Files}>
                         {files.failed + files.needsReview + files.processing === 0 ? (
                             <p className={quiet}>Nothing is waiting or has failed.</p>
                         ) : (
@@ -198,12 +253,15 @@ export function HomeScreen({ summary }: { summary: DashboardSummary }) {
                 )}
 
                 {myRequests && myRequests.length > 0 && (
-                    <Section title="Your open requests">
+                    <Section title="Your open requests" icon={Inbox} action={{ href: '/approvals', label: 'View all requests' }}>
                         <ul className="divide-y text-sm">
                             {myRequests.map((request) => (
-                                <li key={request.id} className="py-2">
-                                    Case {request.caseNumber}: {inWords(request.status).toLowerCase()}
-                                    <span className="block text-xs text-muted-foreground">Answer due {moment.format(new Date(request.dueAt))}</span>
+                                <li key={request.id} className="flex items-start justify-between gap-3 py-2">
+                                    <span>
+                                        Case {request.caseNumber}: {inWords(request.status).toLowerCase()}
+                                        <span className="block text-xs text-muted-foreground">Answer due {moment.format(new Date(request.dueAt))}</span>
+                                    </span>
+                                    <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">{inWords(request.status)}</span>
                                 </li>
                             ))}
                         </ul>

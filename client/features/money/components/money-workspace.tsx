@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { IndianRupee, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CasePicker } from '@/features/cases/components/case-picker';
 import { PageFrame } from '@/components/app-shell/page-frame';
+import { CaseBar, PickCaseHint } from '@/components/app-shell/pick-case-hint';
 import { useMoneyMap } from '../api/use-money';
 import { AccountDetail } from './account-detail';
 import { handlesOf, UpiGraph } from './upi-graph';
@@ -64,11 +66,15 @@ export function MoneyWorkspace() {
   const [caseId, setCaseId] = useState('');
 
   return (
-    <PageFrame title={t('title')} description="Follow transfers between the accounts of one case.">
-      <div className="max-w-sm">
+    <PageFrame title={t('title')} description="Follow transfers between the accounts of one case." icon={IndianRupee}>
+      <CaseBar>
         <CasePicker value={caseId} onChange={setCaseId} />
-      </div>
-      {caseId ? <Accounts key={caseId} caseId={caseId} /> : null}
+      </CaseBar>
+      {caseId ? (
+        <Accounts key={caseId} caseId={caseId} />
+      ) : (
+        <PickCaseHint icon={Landmark} title="See where a case's money went" steps={['Choose a case', 'Pick an account', 'Follow the transfers in and out']} />
+      )}
     </PageFrame>
   );
 }

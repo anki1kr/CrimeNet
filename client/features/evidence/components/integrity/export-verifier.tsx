@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CircleDashed, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CircleDashed, FileArchive, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useVerifyPackage, type PackageVerdict } from '../../api/export-verify';
@@ -63,7 +63,7 @@ export function ExportVerifier() {
   const verify = useVerifyPackage();
 
   return (
-    <div className="max-w-lg space-y-4">
+    <div className="max-w-xl space-y-4 rounded-xl border bg-card p-5 shadow-sm">
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -72,7 +72,9 @@ export function ExportVerifier() {
           }}
         >
           <div className="space-y-2">
-            <label htmlFor="export-package" className="text-sm font-medium">Export package (.zip)</label>
+            <label htmlFor="export-package" className="flex items-center gap-2 text-sm font-medium">
+              <FileArchive className="size-4 text-primary" aria-hidden="true" /> Export package (.zip)
+            </label>
             <Input
               id="export-package"
               type="file"

@@ -6,7 +6,9 @@ import { useTranslations } from 'next-intl';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CasePicker } from '@/features/cases/components/case-picker';
+import { PhoneCall, Smartphone } from 'lucide-react';
 import { PageFrame } from '@/components/app-shell/page-frame';
+import { CaseBar, PickCaseHint } from '@/components/app-shell/pick-case-hint';
 import { useCaseNumbers, type NumberRow } from '../api/use-cdr';
 import { BusyHours, Common, Contacts, Swaps } from './analysis-tables';
 
@@ -76,11 +78,15 @@ export function CdrWorkspace() {
   const [caseId, setCaseId] = useState('');
 
   return (
-    <PageFrame title={t('title')} description="Who called whom, when, and from which handset, one case at a time.">
-      <div className="max-w-sm">
+    <PageFrame title={t('title')} description="Who called whom, when, and from which handset, one case at a time." icon={PhoneCall}>
+      <CaseBar>
         <CasePicker value={caseId} onChange={setCaseId} />
-      </div>
-      {caseId ? <Analyses key={caseId} caseId={caseId} /> : null}
+      </CaseBar>
+      {caseId ? (
+        <Analyses key={caseId} caseId={caseId} />
+      ) : (
+        <PickCaseHint icon={Smartphone} title="Read a case's phone records" steps={['Choose a case', 'Pick a number', 'See who it calls, when, and on which handset']} />
+      )}
     </PageFrame>
   );
 }
