@@ -25,28 +25,32 @@ function Group<T extends { key: string }>({
   list,
   empty,
   render,
+  className = '',
+  listClassName = '',
 }: {
   title: string;
   icon: React.ReactNode;
   list: Listed<T> | null;
   empty: string;
   render: (item: T) => React.ReactNode;
+  className?: string;
+  listClassName?: string;
 }) {
   return (
-    <div role="group" aria-label={title} className="space-y-2">
+    <div role="group" aria-label={title} className={`min-w-0 space-y-2 ${className}`}>
       <h4 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         {icon}
         {title}
-        {list && <span className="font-mono">({list.total})</span>}
+        {list && <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">{list.total}</span>}
       </h4>
       {list === null ? (
         <Note>Your role cannot see this.</Note>
       ) : list.items.length === 0 ? (
         <Note>{empty}</Note>
       ) : (
-        <ul className="space-y-2">
+        <ul className={`max-h-96 gap-2 overflow-y-auto pr-1 ${listClassName || 'grid'}`} tabIndex={0} aria-label={`${title} list`}>
           {list.items.map((item) => (
-            <li key={item.key} className="rounded-lg border border-border/60 bg-muted/20 p-3 text-xs space-y-0.5">
+            <li key={item.key} className="space-y-0.5 rounded-lg border border-border/60 bg-muted/20 p-2.5 text-xs transition hover:border-primary/40 hover:bg-muted/40">
               {render(item)}
             </li>
           ))}
@@ -67,6 +71,8 @@ export function EntitiesStrip({ people, phones, accounts, vehicles }: EntitiesSt
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Group
           title="People"
+          className="md:col-span-2"
+          listClassName="grid content-start sm:grid-cols-2"
           icon={<Users className="w-3.5 h-3.5" />}
           list={people}
           empty="No person is linked to this case."
@@ -128,6 +134,7 @@ export function EntitiesStrip({ people, phones, accounts, vehicles }: EntitiesSt
         />
         <Group
           title="Vehicles"
+          className="md:col-span-2 lg:col-span-4"
           icon={<Car className="w-3.5 h-3.5" />}
           list={vehicles}
           empty="No vehicle is recorded from this case's evidence."
