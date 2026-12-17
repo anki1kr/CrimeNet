@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { LayoutMode } from '../layout';
 import type { ChartStyle, ColourBy } from '../look';
 import type { ViewOptions } from '../model';
+import { cn } from '@/lib/utils';
 import { LINK_KINDS, NODE_KINDS, type ChartLink, type ChartNode, type LinkKind, type NodeKind } from '../types';
 
 const flip = <T,>(set: ReadonlySet<T>, value: T): Set<T> => {
@@ -30,6 +31,7 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
     const listId = useId();
     const [query, setQuery] = useState('');
     const [missed, setMissed] = useState(false);
+    const [open, setOpen] = useState(false); // phones: the filters fold away so the chart gets the screen
     const nodeKinds = (Object.keys(NODE_KINDS) as NodeKind[]).filter((kind) => nodes.some((n) => n.kind === kind));
     const linkKinds = (Object.keys(LINK_KINDS) as LinkKind[]).filter((kind) => links.some((l) => l.kind === kind));
 
@@ -59,6 +61,16 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
                     <button type="submit" className="h-8 rounded-md border px-3 text-sm hover:bg-muted">Find</button>
                     {missed && <span role="status" className="text-xs text-destructive">Not on this chart</span>}
                 </form>
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`${listId}-filters`}
+                    onClick={() => setOpen(!open)}
+                    className="h-8 rounded-md border px-3 text-sm hover:bg-muted md:hidden"
+                >
+                    {open ? 'Hide filters' : 'Filters'}
+                </button>
+                <div id={`${listId}-filters`} className={cn(open ? 'flex' : 'hidden', 'w-full flex-wrap items-center gap-3 md:contents')}>
                 <label className="flex items-center gap-1.5 text-sm">
                     <input
                         type="checkbox"
@@ -98,9 +110,10 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
                         <option value="flow">Left to right</option>
                     </select>
                 </label>
+                </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
+            <div className={cn(open ? 'flex' : 'hidden', 'flex-wrap gap-1.5 md:flex')} role="group" aria-label="What to show">
                 {nodeKinds.map((kind) => (
                     <button key={kind} type="button" className={chip} aria-pressed={!options.hiddenNodes.has(kind)}
                         onClick={() => onChange({ ...options, hiddenNodes: flip(options.hiddenNodes, kind) })}>
@@ -120,7 +133,7 @@ export function ChartToolbar({ nodes, links, options, onChange, mode, onMode, sp
             </div>
 
             {span && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <div className={cn(open ? 'flex' : 'hidden', 'flex-wrap items-center gap-x-4 gap-y-1 text-xs md:flex')}>
                     {(['from', 'to'] as const).map((side) => {
                         const value = options[side] ?? (side === 'from' ? span[0] : span[1]);
                         return (

@@ -150,6 +150,7 @@ function Canvas({ view, positions, analysis, style, pickedNode, pickedLink, lit,
             <Background variant={BackgroundVariant.Dots} color="#2F426E" gap={26} size={1.4} />
             <Controls showInteractive={false} />
             <MiniMap
+                className="!hidden md:!block"
                 pannable
                 zoomable
                 nodeColor={(n) => (n.data as { ring?: string }).ring ?? '#4A5C8A'}

@@ -6,7 +6,7 @@ export default async function MapPage() {
   await getSession();
 
   return (
-    <div className="flex flex-col h-[calc(100vh-theme(spacing.16))] gap-4 p-4 md:p-8">
+    <div className="-m-4 flex h-[calc(100dvh-3.5rem)] flex-col gap-4 p-4 md:-m-6 md:p-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Map</h1>
         <p className="text-sm text-muted-foreground">Where the incidents recorded in your cases happened.</p>

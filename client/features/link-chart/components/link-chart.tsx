@@ -148,7 +148,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
                     </p>
                 )}
                 {leftOut}
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-[26rem] flex-1 lg:min-h-0">
                     {large ? (
                         <LargeChart view={view} onPickNode={pickNode} />
                     ) : placed?.key === key ? (
@@ -169,7 +169,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
                         <p role="status" className="p-6">Arranging the chart...</p>
                     )}
                     {!large && (
-                        <ul aria-label="Key" className="pointer-events-none absolute left-3 top-3 space-y-1 rounded-xl border border-[#2A3A63] bg-[#0F1A35]/85 px-3 py-2 text-[11px] text-[#C9D3EA] backdrop-blur">
+                        <ul aria-label="Key" className="pointer-events-none absolute left-3 top-3 hidden space-y-1 md:block rounded-xl border border-[#2A3A63] bg-[#0F1A35]/85 px-3 py-2 text-[11px] text-[#C9D3EA] backdrop-blur">
                             {style.colourBy === 'kind'
                                 ? (Object.keys(NODE_KINDS) as NodeKind[])
                                     .filter((kind) => view.nodes.some((n) => n.kind === kind))

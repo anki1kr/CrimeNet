@@ -201,7 +201,7 @@ export function TimeControls({
       </div>
 
       {/* ── Row 2: play controls + scrubber ──────────────────────────────── */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* Play / Pause */}
         <button
           type="button"
@@ -238,7 +238,7 @@ export function TimeControls({
         </span>
 
         {/* Scrubber */}
-        <div className="flex-1 min-w-0">
+        <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
           <Slider
             min={0}
             max={100}
