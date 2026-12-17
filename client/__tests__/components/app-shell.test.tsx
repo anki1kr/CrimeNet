@@ -1,12 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
 import { adminItems, oversightItems, workItems } from '@/components/app-shell/nav-items';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/cases' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/cases', useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/features/auth/lib/auth-client', () => ({
   signOut: vi.fn(),
   useSession: () => ({ data: { user: { name: 'Sample inspector', role: 'INSPECTOR' } } }),
@@ -45,5 +45,16 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
     expect(screen.getByText('Sample inspector')).toBeInTheDocument();
+  });
+
+  it('opens the go-to list with Ctrl+K and lists only screens the role may open', async () => {
+    window.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never;
+    window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
+    Element.prototype.scrollIntoView ??= () => {};
+    render(<AppShell>content</AppShell>);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(await screen.findByPlaceholderText('Type a screen name')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Cases/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Users/ })).not.toBeInTheDocument();
   });
 });

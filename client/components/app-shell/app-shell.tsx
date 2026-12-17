@@ -22,6 +22,7 @@ import {
 import { ThemeToggle } from "@/features/core/components/theme-toggle";
 import { signOut, useSession } from "@/features/auth/lib/auth-client";
 import { usePermissions } from "@/lib/hooks/use-can";
+import { GoTo } from "./go-to";
 import { adminItems, oversightItems, workItems, type NavItem } from "./nav-items";
 
 function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
@@ -86,6 +87,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SidebarInset className="min-w-0">
                 <header className="flex h-14 items-center justify-between gap-3 border-b px-4">
                     <SidebarTrigger />
+                    <div className="flex flex-1 justify-center">
+                        <GoTo />
+                    </div>
                     <div className="flex items-center gap-3">
                         {user?.name ? (
                             <span className="truncate text-sm">
