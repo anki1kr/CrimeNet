@@ -79,7 +79,7 @@ describe('CaseOverview', () => {
     expect(within(screen.getByRole('group', { name: 'Accounts' })).getByText(/No transactions are imported/)).toBeInTheDocument();
     expect(screen.getByText('No officer is assigned.')).toBeInTheDocument();
     expect(screen.getByText('Police station not recorded')).toBeInTheDocument();
-    expect(screen.getByText('Registered: Not recorded')).toBeInTheDocument();
+    expect(within(screen.getByText('Registered').closest('div')!.parentElement!).getByText('Not recorded')).toBeInTheDocument();
     expect(screen.getByText(/written case brief is not available/i)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Invalid Date|\[object Object\]|sha256|\d+%/i);
   });
