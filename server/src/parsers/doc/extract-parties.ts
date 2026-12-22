@@ -40,7 +40,8 @@ const NOT_THEIRS = /\b(?:station|officer|father|mother|husband|wife|guardian|rel
 const OFFICER_LABEL = /\b(?:rank|designation|belt no|buckle no|badge no)\b|पद(?:नाम)?$|हुद्दा/;
 const ADDRESS_LABEL = /\baddress\b|पता|पत्ता|સરનામું/;
 
-const NOT_A_NAME = /^(?:unknown|not known|not available|not applicable|nil|none|na|n\/a|अज्ञात|અજ્ઞાત)\b|\b(?:pvt|ltd|limited|llp|bank|traders|enterprises|store|company|police)\b/i;
+// \b knows only Latin letters, so the Hindi and Gujarati words need an ending of their own.
+const NOT_A_NAME = /^(?:unknown|not known|not available|not applicable|nil|none|na|n\/a)\b|^(?:अज्ञात|અજ્ઞાત)(?![\p{L}\p{M}])|\b(?:pvt|ltd|limited|llp|bank|traders|enterprises|store|company|police)\b/iu;
 const LETTERS = /^[\p{L}\p{M}.'’ ]+$/u;
 /** Words that go on describing the person just named, so a number after them is still theirs. */
 const DESCRIBES_THEM = /^(?:s\/o|d\/o|w\/o|r\/o|c\/o|aged?\b|resident\b|residing\b|male\b|female\b|son of|daughter of|wife of|\d{1,2}\s*(?:yrs?|years?))/i;
@@ -52,7 +53,7 @@ const PLATE = /^(?:[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{4}|\d{2}BH\d{4}[A-Z]{1,2})$/;
 
 const unique = <T>(items: T[]): T[] => [...new Set(items)];
 
-function phonesIn(text: string): string[] {
+export function phonesIn(text: string): string[] {
   const found = text.match(INDIAN_MOBILE) ?? text.match(WITH_COUNTRY_CODE) ?? [];
   return unique(found.map((raw) => normalisePhone(raw)).filter((n): n is string => n !== null && n.startsWith('+')));
 }
@@ -68,7 +69,7 @@ function cleanLabel(raw: string): string {
 }
 
 /** The person's name at the start of a value, and what follows it. */
-function splitName(value: string): { name: string; rest: string } | null {
+export function splitName(value: string): { name: string; rest: string } | null {
   const end = value.search(/[,;(|\d]|\s{2,}|\s(?:s\/o|d\/o|w\/o|r\/o|c\/o|aged?)\b/i);
   const name = (end === -1 ? value : value.slice(0, end)).trim().replace(/\s*[-–]$/, '');
   if (name.length < 2 || !LETTERS.test(name) || name.split(/\s+/).length > 5 || NOT_A_NAME.test(name)) return null;

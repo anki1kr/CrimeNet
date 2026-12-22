@@ -56,6 +56,21 @@ describe('roles given to people read from a file', () => {
     expect(roles.get('Deepak Verma')).toBe('ASSOCIATE');
   });
 
+  it('records the complainant a form names as a witness, not as an associate', async () => {
+    entities = [];
+    const parties = ['Asha Devi', 'Mohan Lal'].map((name) => ({ name, phones: [], accounts: [], vehicles: [] }));
+    chunks = [{ recognizedFields: { parties, informant: { value: 'Asha Devi' }, accusedParticulars: { value: 'Mohan Lal' } } }];
+    await run();
+
+    expect(Object.fromEntries(roles)).toEqual({ 'Asha Devi': 'WITNESS', 'Mohan Lal': 'SUSPECT' });
+
+    // The same when the extractor saw the name in the account too.
+    entities = [person('Asha Devi', 'person'), person('Mahesh Kumar', 'person')];
+    chunks = [{ recognizedFields: { parties, informant: { value: 'Asha Devi, wife of Mahesh Kumar' }, accusedParticulars: { value: 'Mohan Lal' } } }];
+    await run();
+    expect(Object.fromEntries(roles)).toEqual({ 'Asha Devi': 'WITNESS', 'Mahesh Kumar': 'ASSOCIATE', 'Mohan Lal': 'SUSPECT' });
+  });
+
   it('is surer of a name in a labelled field than of one spotted in the text', async () => {
     entities = [person('ravi kumar', 'person'), person('Suresh Patil', 'person')];
     const parties = [{ name: 'Ravi Kumar', phones: [], accounts: [], vehicles: [] }];

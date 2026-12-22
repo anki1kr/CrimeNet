@@ -24,14 +24,15 @@ const PERSON_LABELS: ReadonlyArray<[string, PersonRoleInCase]> = [
 ];
 
 /** What the form itself says: the text of each "accused" field, and the people it has a name field for. */
-async function formFields(evidenceFileId: string): Promise<{ accused: string[]; names: string[]; file: FileType | null }> {
+async function formFields(evidenceFileId: string): Promise<{ accused: string[]; informants: string[]; names: string[]; file: FileType | null }> {
   const chunks = await prisma.caseNarrativeEmbedding.findMany({
     where: { evidenceFileId },
     select: { recognizedFields: true, evidenceFile: { select: { sourceType: true, suggestedSourceType: true } } },
   });
-  const fields = chunks.map((chunk) => chunk.recognizedFields as { accusedParticulars?: { value?: string }; parties?: Party[] } | null);
+  const fields = chunks.map((chunk) => chunk.recognizedFields as { accusedParticulars?: { value?: string }; informant?: { value?: string }; parties?: Party[] } | null);
   return {
     accused: fields.flatMap((field) => field?.accusedParticulars?.value?.toLowerCase() ?? []),
+    informants: fields.flatMap((field) => field?.informant?.value?.toLowerCase() ?? []),
     names: fields.flatMap((field) => field?.parties?.map((party) => party.name) ?? []),
     file: chunks[0]?.evidenceFile ?? null,
   };
@@ -56,9 +57,14 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
     }
   }
   // A name in a labelled field is a person whether or not the extractor noticed it.
-  const { accused, names, file } = await formFields(input.evidenceFileId);
+  const { accused, informants, names, file } = await formFields(input.evidenceFileId);
   for (const name of names) {
     if (!named.has(name.toLowerCase())) named.set(name.toLowerCase(), { name, label: 'person' });
+  }
+  // The complainant's field begins with their own name; a father's may follow it.
+  for (const person of named.values()) {
+    const complained = informants.some((field) => field.startsWith(person.name.toLowerCase()));
+    if (complained && person.label === 'person') person.label = 'complainant';
   }
   if (named.size === 0) return 0;
 

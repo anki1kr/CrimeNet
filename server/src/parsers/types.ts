@@ -27,6 +27,7 @@ export interface ChunkMetadata {
   
   startOffset?: number;
   endOffset?: number;
+  /** "form" marks printed labels, which are read by rules only. */
   sectionPath?: string;
 
   // ---------------------------------------------------------------------------

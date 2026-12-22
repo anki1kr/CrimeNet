@@ -6,6 +6,7 @@ from identifiers import (
     ascii_digits, display_aadhaar, find_aadhaar, mask_aadhaar, redact, redact_entities, validate_verhoeff,
 )
 from relations import action_relations, kinship
+from hindi_names import hindi_kinship
 
 def validate_luhn(num_str: str) -> bool:
     digits = [int(d) for d in num_str]
@@ -59,7 +60,9 @@ PATTERNS = {
     'ipv4': r'\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b',
     'ipv6': r'\b(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}\b',
     'email': r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,7}\b',
-    'url': r'\b(?:https?://)?(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&//=]*)\b',
+    # Without http or www, only a known ending makes it an address: "N.C.R.B" and "P.S." are not.
+    'url': r'\b(?:(?:https?://|www\.)[-a-z0-9@:%._+~#=]{1,256}\.[a-z0-9]{2,24}'
+           r'|(?<![@.\w-])(?:[a-z0-9-]{2,63}\.)+(?:com|in|org|net|gov|nic|info|co|io|app|me|xyz|online|site|shop|store|biz|live|link|ly|top|club|tech))\b(?!@)(?:[/?#][-a-z0-9()@:%_+.~#?&/=]*)?',
     'crypto': r'\b(?:bc1|[13])[a-zA-HJ-NP-Z0-9]{25,39}\b|\b0x[a-fA-F0-9]{40}\b|\bT[A-Za-z1-9]{33}\b',
     'vehicle': rf'\b(?:{INDIAN_STATES}[-\s]?\d{{1,2}}[-\s]?{SERIES}[-\s]?\d{{4}}|(?:\d{{2}}[-\s]?)?BH[-\s]?\d{{4}}[-\s]?[A-Z]{{1,2}})\b',
     'fir': r'\bFIR\s*(?:NO\.?|Number)?\s*\d{1,4}\s*/\s*\d{2,4}\b',
@@ -67,6 +70,8 @@ PATTERNS = {
     'amount': r'(?:rs\.?|rupees|₹|\$)\s*\d+(?:,\d+)*(?:\.\d+)?|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rs\.?|rupees)',
     'date': r'\b(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})\b',
 }
+
+ACCOUNT_WORD = re.compile(r'\b(?:account|a/c|acct|acc|bank)\b|खात|बैंक|बँक|ખાત|બેંક|બેન્ક', re.IGNORECASE)
 
 # Plates are written in capitals; in any other case these letters are ordinary words.
 CASE_SENSITIVE = {'vehicle'}
@@ -130,6 +135,10 @@ def extract_rules(text: str) -> Dict[str, Any]:
             if label in ('mobile', 'bank_account') and any(start < e and s < end for s, e in aadhaar_spans):
                 continue
 
+            # Officers' numbers have nine or ten digits as well, so a number that short needs the word beside it.
+            if label == 'bank_account' and len(val) <= 10 and not ACCOUNT_WORD.search(text[max(0, start - 60):start]):
+                continue
+
             normalized = None
             if label == 'imei':
                 if not validate_luhn(val): continue
@@ -160,6 +169,9 @@ def extract_rules(text: str) -> Dict[str, Any]:
 
     kin_entities, relations = kinship(text)
     entities += kin_entities
+    hindi_entities, hindi_relations = hindi_kinship(text)
+    entities += hindi_entities
+    relations += hindi_relations
     relations += action_relations(text)
     for relation in relations:
         for field in ("subject", "object", "evidenceSpan"):

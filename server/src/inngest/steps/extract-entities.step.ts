@@ -12,7 +12,7 @@ export async function extractEntitiesStep(input: { evidenceFileId: string }) {
   if (validChunks.length === 0) return 0;
 
   // Batch extract
-  const texts = validChunks.map(c => c.textSnippet);
+  const texts = validChunks.map(c => ({ text: c.textSnippet, rulesOnly: c.sectionPath === 'form' }));
   const results = await extractEntitiesAndRelations(texts);
 
   // What an earlier run of this file found is replaced, not added to.

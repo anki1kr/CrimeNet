@@ -12,7 +12,7 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY . .
 RUN mkdir -p /models && chown -R 1001:1001 /models
 USER 1001:1001
-ENV PYTHONUNBUFFERED=1 HF_HOME=/models
+ENV PYTHONUNBUFFERED=1 HF_HOME=/models HF_HUB_DISABLE_TELEMETRY=1
 EXPOSE 8000
 # The first start downloads the models into the volume.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=1200s --retries=8 \

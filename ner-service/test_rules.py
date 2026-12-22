@@ -227,3 +227,77 @@ def test_an_aadhaar_inside_a_model_finding_is_masked(monkeypatch):
     response = client.post("/extract", headers=HEADERS, json={"text": text})
     assert SPACED not in response.text
     assert [e["label"] for e in response.json()["entities"]] == ["aadhaar", "location"]
+
+
+@pytest.mark.parametrize("text", ["N.C.R.B", "Under Section 173 B.N.S.S", "P.S. City", "10.30 baje", "see page.pdf", "ravi@example.com"])
+def test_abbreviations_are_not_web_addresses(text):
+    assert found(text, "url") == []
+
+
+@pytest.mark.parametrize("address", ["https://example.org/a?b=1", "www.example.com", "example.co.in/login", "http://10.0.0.5.example/x"])
+def test_web_addresses_are_found(address):
+    assert [e["text"] for e in found(f"He opened {address} at night", "url")] == [address]
+
+
+def test_an_officers_number_is_not_a_bank_account():
+    assert found("No. (सं.): 112233445 to take up the Investigation", "bank_account") == []
+    assert [e["text"] for e in found("Account No: 112233445", "bank_account")] == ["112233445"]
+    assert [e["text"] for e in found("खाता संख्या 112233445", "bank_account")] == ["112233445"]
+    assert [e["text"] for e in found("paid to 123456789012 on Monday", "bank_account")] == ["123456789012"]
+
+
+def test_only_rules_run_when_asked(monkeypatch):
+    import main
+    monkeypatch.setattr(main, "extract_models", lambda *a: pytest.fail("the models ran"))
+    reply = main.extract_entities(main.ExtractRequest(text="Complainant 9876543210", rules_only=True), key="k")
+    assert [e.label for e in reply.entities] == ["mobile"]
+
+
+HINDI = "प्रार्थी रमेश कुमार ने बताया कि कल रात मोहन लाल दुकान पर आया था। " * 12
+
+
+def test_long_hindi_text_goes_to_the_model_in_short_parts_that_cover_all_of_it():
+    import models
+    parts = models.windows(HINDI)
+    assert len(parts) > 3 and all(len(part) <= models.WINDOW for _, part in parts)
+    assert all(HINDI[start:start + len(part)] == part for start, part in parts)
+    assert all(b[0] < a[0] + len(a[1]) for a, b in zip(parts, parts[1:]))
+    assert parts[0][0] == 0 and parts[-1][0] + len(parts[-1][1]) == len(HINDI)
+    assert models.windows("word " * 200) == [(0, "word " * 200)]
+    assert [start for start, _ in models.windows("क" * 600)] == [0, 250, 500]
+
+
+def test_positions_from_a_part_point_into_the_whole_text(monkeypatch):
+    import models
+
+    class Fake:
+        def inference(self, parts, labels):
+            return [[{"start": p.index("मोहन लाल"), "end": p.index("मोहन लाल") + 8, "text": "मोहन लाल", "label": "person", "score": 0.9}]
+                    if "मोहन लाल" in p else [] for p in parts]
+
+    monkeypatch.setattr(models, "gliner_model", Fake())
+    ents = models.gliner_entities(HINDI)
+    assert len(ents) >= 4 and all(HINDI[e["start"]:e["end"]] == "मोहन लाल" for e in ents)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("निवेदन है कि प्रार्थिनी आशा देवी पत्नी महेश कुमार निवासी नमूनापुर", ("आशा देवी", "wife_of", "महेश कुमार")),
+    ("मैं रमेश पुत्र स्व. सोहन लाल, ग्राम नमूनापुर", ("रमेश", "son_of", "सोहन लाल")),
+    ("अभियुक्त विजय कुमार यादव पुत्र श्री राम यादव ने मारा", ("विजय कुमार यादव", "son_of", "राम यादव")),
+    ("प्रार्थी दिनेश कुमार s/o मोहन लाल निवासी", ("दिनेश कुमार", "son_of", "मोहन लाल")),
+    ("कि सीमा पुत्री हरी राम उम्र 20 वर्ष", ("सीमा", "daughter_of", "हरी राम")),
+])
+def test_hindi_statements_name_a_person_and_a_relative(text, expected):
+    result = extract_rules(text)
+    assert [(r["subject"], r["predicate"], r["object"]) for r in result["relations"]] == [expected]
+    people = [e for e in result["entities"] if e["label"] == "person"]
+    assert [e["normalized"] for e in people] == [expected[0], expected[2]]
+    assert all(text[e["start"]:e["end"]] == e["text"] for e in people)
+
+
+@pytest.mark.parametrize("text", [
+    "मेरी पत्नी घर पर थी", "राम की पत्नी सीता घर आई", "अपने पुत्र मोहन के साथ", "पुत्र", "पत्नी का नाम सीता",
+    "वह बहुत तेज गाड़ी चलाकर आया पुत्र मोहन", "सुपुत्रों ने कहा",
+])
+def test_hindi_words_for_relatives_alone_name_nobody(text):
+    assert extract_rules(text)["relations"] == []

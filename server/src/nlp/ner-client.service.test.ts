@@ -40,6 +40,29 @@ describe('NER client against the ner-service contract', () => {
     expect(results[0]?.relations[0]?.evidenceSpan).toBeUndefined();
   });
 
+  it('asks for rules only where the text is a printed form', async () => {
+    await extractEntitiesAndRelations([{ text: 'Complainant (a) Name', rulesOnly: true }], 1);
+    expect(bodies).toEqual([{ text: 'Complainant (a) Name', rules_only: true }]);
+  });
+
+  it('asks about a few parts at a time and still answers in order', async () => {
+    const answer = globalThis.fetch;
+    let running = 0;
+    let most = 0;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      most = Math.max(most, ++running);
+      // The first parts take longest, so answers arrive out of order.
+      await new Promise((resolve) => setTimeout(resolve, 24 - 3 * bodies.length));
+      running -= 1;
+      return answer(url, init);
+    }) as typeof fetch;
+
+    const names = ['Asha', 'Bina', 'Chitra', 'Deepa', 'Esha', 'Farida', 'Gita'];
+    const results = await extractEntitiesAndRelations(names, 1);
+    expect(results.map((r) => r.entities[0]?.text)).toEqual(names);
+    expect(most).toBe(3);
+  });
+
   it('does not repeat a request the service rejected as invalid', async () => {
     failures = [422];
     await expect(extractEntitiesAndRelations(['Ravi'], 3)).rejects.toThrow(/422/);

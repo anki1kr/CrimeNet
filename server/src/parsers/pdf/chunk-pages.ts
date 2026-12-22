@@ -19,6 +19,7 @@ import { createAndAnchorArtifact } from '../../utils/artifact.js';
 import prisma from '../../lib/db.js';
 import { extractPages } from './extract-pages.ts';
 import { extractStructuredFields } from '../doc/extract-structured-fields.js';
+import { readFirForm, splitFirPages, type FormSection } from './fir-form.js';
 import type { FileParser, PageText, ParsedChunk, ParserOptions } from '../types.ts';
 
 // ---------------------------------------------------------------------------
@@ -45,7 +46,7 @@ const PDF_MIME_TYPE = 'application/pdf' as const;
  * @param opts    - Chunking + metadata options.
  */
 export async function chunkPages(
-  pages: PageText[],
+  pages: Array<PageText & { section?: FormSection }>,
   opts: Partial<ParserOptions> = {},
   structFields?: { recognizedFields: any, unrecognizedFields: any }
 ): Promise<ParsedChunk[]> {
@@ -63,12 +64,16 @@ export async function chunkPages(
 
   const chunks: ParsedChunk[] = [];
 
+  let chunkIndex = 0;
+  let pageNumber: number | undefined;
+
   for (const page of pages) {
+    if (page.pageNumber !== pageNumber) chunkIndex = 0;
+    pageNumber = page.pageNumber;
     const texts = await splitter.splitText(page.text);
 
-    for (let chunkIndex = 0; chunkIndex < texts.length; chunkIndex++) {
-      // Non-null assertion is safe: we iterate within the array bounds.
-      const text = texts[chunkIndex]!.trim();
+    for (const part of texts) {
+      const text = part.trim();
 
       // Drop degenerate chunks that are pure whitespace after splitting.
       if (text.length === 0) continue;
@@ -78,13 +83,14 @@ export async function chunkPages(
         metadata: {
           page: page.pageNumber,
           totalPages: page.totalPages,
-          chunkIndex,
+          chunkIndex: chunkIndex++,
           fileName,
           mimeType,
           // Only include sourceId when the caller supplied one.
           ...(opts.sourceId !== undefined && { sourceId: opts.sourceId }),
           // The form fields of the whole document: entity linking reads the accused from them.
           ...structFields,
+          ...(page.section && { sectionPath: page.section }),
         },
       });
     }
@@ -109,7 +115,10 @@ const pdfParser: FileParser = {
   async parse(buffer: Buffer, opts: ParserOptions): Promise<ParsedChunk[]> {
     const pages = await extractPages(buffer);
     const fullText = pages.map(p => p.text).join('\n\n');
-    const struct = extractStructuredFields(fullText);
+    const firFields = readFirForm(pages);
+    const struct = firFields
+      ? { recognizedFields: firFields, unrecognizedFields: {} }
+      : extractStructuredFields(fullText);
     
     if (opts.sourceId) {
       const fullTables = pages.flatMap(p => p.tables || []);
@@ -128,7 +137,7 @@ const pdfParser: FileParser = {
       }
     }
     
-    return chunkPages(pages, opts, {
+    return chunkPages(firFields ? splitFirPages(pages) : pages, opts, {
       recognizedFields: struct.recognizedFields,
       unrecognizedFields: struct.unrecognizedFields
     });

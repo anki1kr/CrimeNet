@@ -28,6 +28,8 @@ def require_bounded(text: str) -> None:
 
 class ExtractRequest(BaseModel):
     text: str
+    # A printed form's own labels ("complainant", "accused") look like people to the models.
+    rules_only: bool = False
 
 class Entity(BaseModel):
     start: int
@@ -68,7 +70,7 @@ def extract_entities(req: ExtractRequest, key: str = Depends(verify_internal_key
     rule_entities = rule_results["entities"]
     relations = rule_results["relations"]
     
-    model_entities = extract_models(text, lang)
+    model_entities = [] if req.rules_only else extract_models(text, lang)
     
     all_entities = rule_entities + model_entities
     merged_entities = redact_entities(merge_spans(all_entities))

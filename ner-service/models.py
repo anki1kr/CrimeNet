@@ -1,3 +1,4 @@
+import re
 from typing import List, Dict, Any
 from transformers import AutoTokenizer, AutoModelForTokenClassification, pipeline
 from gliner import GLiNER
@@ -24,13 +25,42 @@ GLINER_LABELS = [
     "location", "organization", "weapon", "vehicle", "phone", "date", "amount"
 ]
 
+INDIC_LETTERS = re.compile(r"[\u0900-\u0d7f]")
+WINDOW, OVERLAP = 250, 50
+
+def windows(text: str) -> List[tuple]:
+    """(offset, part). GLiNER misses nearly every name in a long Hindi text and finds them in short parts."""
+    letters = sum(c.isalpha() for c in text)
+    if len(text) <= WINDOW or len(INDIC_LETTERS.findall(text)) < 0.3 * letters:
+        return [(0, text)]
+    parts, start = [], 0
+    while start < len(text):
+        end = min(start + WINDOW, len(text))
+        if end < len(text):
+            end = max(text.rfind(c, start + WINDOW // 2, end) for c in " \n") + 1 or end
+        parts.append((start, text[start:end]))
+        if end == len(text):
+            break
+        # Start at a word, a little before the last cut, so a name on the cut is whole in one part.
+        back = max(text.find(c, end - OVERLAP, end) for c in " \n") + 1
+        start = back if back > start else end
+    return parts
+
+def gliner_entities(text: str) -> List[Dict[str, Any]]:
+    parts = windows(text)
+    found = gliner_model.inference([part for _, part in parts], GLINER_LABELS)
+    return [
+        {**ent, "start": ent["start"] + offset, "end": ent["end"] + offset}
+        for (offset, _), ents in zip(parts, found) for ent in ents
+    ]
+
 def extract_models(text: str, lang: str) -> List[Dict[str, Any]]:
     entities = []
     
     # Run GLiNER
     if gliner_model:
         try:
-            gliner_ents = gliner_model.predict_entities(text, GLINER_LABELS)
+            gliner_ents = gliner_entities(text)
             for ent in gliner_ents:
                 entities.append({
                     "start": ent["start"],

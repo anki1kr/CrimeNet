@@ -5,6 +5,11 @@ import { extractStructuredFields } from './extract-structured-fields.js';
 const phonesOf = (text: string) => Object.fromEntries(extractParties(text).map((p) => [p.name, p.phones]));
 
 describe('numbers a form lists under a person', () => {
+  it('does not take "unknown" in Hindi or Gujarati for a name', () => {
+    expect(extractParties('नाम : अज्ञात\nमोबाइल : 98200 11223')).toEqual([]);
+    expect(extractParties('નામ : અજ્ઞાત\nનામ : કમલ શાહ').map((p) => p.name)).toEqual(['કમલ શાહ']);
+  });
+
   it('keeps each person with their own number, account and vehicle', () => {
     const parties = extractParties(`FIRST INFORMATION REPORT
 6. Complainant / Informant :

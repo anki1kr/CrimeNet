@@ -33,16 +33,21 @@ export type NERResponse = z.infer<typeof responseSchema>;
 export type ExtractedEntity = NERResponse['entities'][number];
 export type ExtractedRelation = NERResponse['relations'][number];
 
+const AT_ONCE = 3;
+
 /** The service refused the request or answered with something else; asking again cannot help. */
 class NerContractError extends Error {}
 
-async function extractOne(text: string, maxRetries: number, timeoutMs: number): Promise<NERResponse> {
+/** `rulesOnly` finds numbers, dates and the like but no names: a printed form's labels are not people. */
+export type NerInput = string | { text: string; rulesOnly: boolean };
+
+async function extractOne(input: NerInput, maxRetries: number, timeoutMs: number): Promise<NERResponse> {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(`${env.NER_SERVICE_URL}/extract`, {
         method: 'POST',
         headers: serviceHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(typeof input === 'string' ? { text: input } : { text: input.text, rules_only: input.rulesOnly }),
         signal: AbortSignal.timeout(timeoutMs),
       });
 
@@ -63,17 +68,29 @@ async function extractOne(text: string, maxRetries: number, timeoutMs: number): 
 }
 
 /**
- * Runs the NER service over each text. The service takes one text per request; the calls are
- * made one at a time because its models run on the CPU. Result `i` belongs to `texts[i]`.
+ * Runs the NER service over each text. The service takes one text per request. A few are
+ * asked together: its models run on the CPU, and more at once only wait for each other. Result `i`
+ * belongs to `texts[i]`.
  */
 export async function extractEntitiesAndRelations(
-  texts: string[],
+  texts: NerInput[],
   maxRetries = 3,
   timeoutMs = 60_000,
 ): Promise<NERResponse[]> {
-  const results: NERResponse[] = [];
-  for (const text of texts) {
-    results.push(await extractOne(text, maxRetries, timeoutMs));
-  }
+  const results = new Array<NERResponse>(texts.length);
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (next < texts.length && !failed) {
+      const i = next++;
+      try {
+        results[i] = await extractOne(texts[i]!, maxRetries, timeoutMs);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, texts.length) }, worker));
   return results;
 }
