@@ -5,6 +5,7 @@
  */
 import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
 import { registerParser } from '../registry.js';
+import { extractParties } from '../doc/extract-parties.js';
 import { extractStructuredFields } from '../doc/extract-structured-fields.js';
 import { decodeText } from '../text/chunk-text.js';
 import type { FileParser, ParsedChunk, ParserOptions } from '../types.js';
@@ -65,11 +66,15 @@ export const jsonParser: FileParser = {
       throw new Error(`${opts.fileName} is not valid JSON, so it could not be read.`);
     }
 
-    const content = findRecords(doc)
+    const records = findRecords(doc)
       .map((record) => flatten(record).join('\n'))
-      .filter((block) => block.trim().length > 0)
-      .join('\n\n');
+      .filter((block) => block.trim().length > 0);
+    const content = records.join('\n\n');
     const { recognizedFields, unrecognizedFields } = extractStructuredFields(content);
+    // Record by record: a number in one post is not the author's of the post before.
+    const parties = records.flatMap((record) => extractParties(record));
+    if (parties.length > 0) recognizedFields.parties = parties;
+    else delete recognizedFields.parties;
 
     const splitter = new RecursiveCharacterTextSplitter({
       chunkSize: opts.chunkSize ?? 1_000,

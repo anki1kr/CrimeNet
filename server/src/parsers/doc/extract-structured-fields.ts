@@ -1,3 +1,5 @@
+import { extractParties, type Party } from './extract-parties.js';
+
 export type CanonicalFieldName = 
   | 'district'
   | 'policeStation'
@@ -73,14 +75,17 @@ export interface ExtractedFieldInfo {
   endOffset: number;
 }
 
+/** `parties` holds the people the form names and the numbers listed under each. */
+export type RecognizedFields = Partial<Record<CanonicalFieldName, ExtractedFieldInfo>> & { parties?: Party[] };
+
 export interface StructuredDocumentExtraction {
-  recognizedFields: Partial<Record<CanonicalFieldName, ExtractedFieldInfo>>;
+  recognizedFields: RecognizedFields;
   unrecognizedFields: Record<string, ExtractedFieldInfo>;
   narrativeText: string;
 }
 
 export function extractStructuredFields(rawText: string): StructuredDocumentExtraction {
-  const recognizedFields: Partial<Record<CanonicalFieldName, ExtractedFieldInfo>> = {};
+  const recognizedFields: RecognizedFields = {};
   const unrecognizedFields: Record<string, ExtractedFieldInfo> = {};
   const narrativeLines: string[] = [];
 
@@ -131,6 +136,9 @@ export function extractStructuredFields(rawText: string): StructuredDocumentExtr
     narrativeLines.push(line);
     currentOffset += lineLength;
   }
+
+  const parties = extractParties(rawText);
+  if (parties.length > 0) recognizedFields.parties = parties;
 
   if (Object.keys(recognizedFields).length === 0 && Object.keys(unrecognizedFields).length === 0) {
     return {

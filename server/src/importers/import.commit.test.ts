@@ -12,6 +12,14 @@ let linkedAccountIds: string[];
 let events: Array<Record<string, unknown>>;
 
 mock.module('../storage/object-store.js', () => ({ downloadAsBuffer: async () => Buffer.from(csv) }));
+let ownersLinkedFor: string[] = [];
+let linkingFails = false;
+mock.module('../entity-resolution/known-owners.service.js', () => ({
+  linkKnownOwners: async (caseId: string) => {
+    if (linkingFails) throw new Error('database went away');
+    ownersLinkedFor.push(caseId);
+  },
+}));
 mock.module('../lib/db.js', () => ({
   default: {
     evidenceFile: {
@@ -50,6 +58,24 @@ beforeEach(() => {
   transactions = [];
   linkedAccountIds = [];
   events = [];
+  ownersLinkedFor = [];
+  linkingFails = false;
+});
+
+describe('commitImport: owners the case already knows', () => {
+  test('links them once the rows are in', async () => {
+    file = { ...file, sourceType: 'CDR' };
+    csv = 'aparty,bparty,date,time,dir\n9876543210,9123456780,15/04/2026,14:30:00,MO\n';
+    const mapping = { aParty: 'aparty', bParty: 'bparty', callDate: 'date', callTime: 'time', direction: 'dir' };
+    await commitImport('ev', mapping, null, 'u1');
+    expect(ownersLinkedFor).toEqual(['case-1']);
+  });
+
+  test('leaves the import open to be run again when linking fails', async () => {
+    linkingFails = true;
+    await expect(commitImport('ev', undefined, null, 'u1', undefined, { holderAccount })).rejects.toThrow('database went away');
+    expect(updates).toEqual([]);
+  });
 });
 
 describe('commitImport: the holder account', () => {

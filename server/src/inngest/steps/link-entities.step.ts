@@ -1,6 +1,8 @@
 import prisma from '../../lib/db.js';
 import { resolveExtractedPersons } from '../../services/entity-resolution.service.js';
+import { linkKnownOwners } from '../../entity-resolution/known-owners.service.js';
 import { requestGraphProjection } from '../../graph/request-projection.js';
+import type { Party } from '../../parsers/doc/extract-parties.js';
 import type { PersonRoleInCase } from '../../generated/prisma/enums.js';
 
 /**
@@ -19,16 +21,17 @@ const PERSON_LABELS: ReadonlyArray<[string, PersonRoleInCase]> = [
   ['accused', 'ASSOCIATE'],
 ];
 
-/** The text of each "accused" field the reader found in the file. */
-async function accusedFields(evidenceFileId: string): Promise<string[]> {
+/** What the form itself says: the text of each "accused" field, and the people it has a name field for. */
+async function formFields(evidenceFileId: string): Promise<{ accused: string[]; names: string[] }> {
   const chunks = await prisma.caseNarrativeEmbedding.findMany({
     where: { evidenceFileId },
     select: { recognizedFields: true },
   });
-  return chunks.flatMap((chunk) => {
-    const value = (chunk.recognizedFields as { accusedParticulars?: { value?: string } } | null)?.accusedParticulars?.value;
-    return value ? [value.toLowerCase()] : [];
-  });
+  const fields = chunks.map((chunk) => chunk.recognizedFields as { accusedParticulars?: { value?: string }; parties?: Party[] } | null);
+  return {
+    accused: fields.flatMap((field) => field?.accusedParticulars?.value?.toLowerCase() ?? []),
+    names: fields.flatMap((field) => field?.parties?.map((party) => party.name) ?? []),
+  };
 }
 
 export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: string }) {
@@ -49,10 +52,14 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
       named.set(name.toLowerCase(), { name, label: entity.label });
     }
   }
+  // A name in a labelled field is a person whether or not the extractor noticed it.
+  const { accused, names } = await formFields(input.evidenceFileId);
+  for (const name of names) {
+    if (!named.has(name.toLowerCase())) named.set(name.toLowerCase(), { name, label: 'person' });
+  }
   if (named.size === 0) return 0;
 
   const people = [...named.values()];
-  const accused = await accusedFields(input.evidenceFileId);
   const roles = new Map(
     people.map(({ name, label }) => {
       const statedByFile = accused.some((field) => field.includes(name.toLowerCase()));
@@ -65,6 +72,7 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
     input.evidenceFileId,
     roles,
   );
+  await linkKnownOwners(input.caseId);
   if (resolvedPersons.length > 0) await requestGraphProjection([input.caseId]);
   return resolvedPersons.length;
 }

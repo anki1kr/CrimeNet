@@ -10,6 +10,7 @@ import { readTabularBuffer } from './reader.js';
 import { normaliseCdrRows } from './cdr.importer.js';
 import { normaliseBankRows } from './bank.importer.js';
 import { writeCdrBatch, writeTxBatch } from './writer.js';
+import { linkKnownOwners } from '../entity-resolution/known-owners.service.js';
 import type { WriteResult } from './writer.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type {
@@ -229,6 +230,9 @@ export async function commitImport(
       reasons,
     });
   }
+
+  // Before the import is marked done, so that a failure here can be put right by running it again.
+  await linkKnownOwners(caseId);
 
   const summary: ImportCommitResult = {
     evidenceFileId,

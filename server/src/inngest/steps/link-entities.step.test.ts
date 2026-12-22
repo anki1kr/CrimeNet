@@ -16,6 +16,10 @@ mock.module('../../services/entity-resolution.service.js', () => ({
     return [];
   },
 }));
+const ownersLinkedFor: string[] = [];
+mock.module('../../entity-resolution/known-owners.service.js', () => ({
+  linkKnownOwners: async (caseId: string) => void ownersLinkedFor.push(caseId),
+}));
 mock.module('../../graph/request-projection.js', () => ({ requestGraphProjection: async () => undefined }));
 
 const { linkEntitiesStep } = await import('./link-entities.step.js');
@@ -42,5 +46,14 @@ describe('roles given to people read from a file', () => {
 
     expect(roles.get('Imran Sheikh')).toBe('SUSPECT');
     expect(roles.get('Deepak Verma')).toBe('ASSOCIATE');
+  });
+
+  it('takes a person from a name field the extractor missed, and then links what they own', async () => {
+    entities = [];
+    chunks = [{ recognizedFields: { parties: [{ name: 'Ravi Kumar', phones: ['+919876543210'], accounts: [], vehicles: [] }] } }];
+    await run();
+
+    expect(roles.get('Ravi Kumar')).toBe('ASSOCIATE');
+    expect(ownersLinkedFor.at(-1)).toBe('case-1');
   });
 });
