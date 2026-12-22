@@ -22,12 +22,25 @@ export interface CandidateSide {
 
 export type MatchMethod = 'FUZZY' | 'PHONETIC' | 'SECONDARY_SIGNAL' | 'FACE_EMBEDDING';
 
+/** What the score was made of. Matches queued before this was recorded have only the first two. */
+export interface MatchExplanation {
+  fuzzyScore?: number;
+  caseOverlap?: boolean;
+  finalScore?: number;
+  sharedPhones?: number;
+  sharedAccounts?: number;
+  sharedVehicles?: number;
+  sameDateOfBirth?: boolean | null;
+  nearby?: boolean;
+  faceSimilarity?: number | null;
+}
+
 export interface CandidateDetail {
   id: string;
   matchMethod: MatchMethod | null;
   confidenceScore: number | null;
   /** Null when either side is protected, or nothing was recorded. */
-  explanation: { fuzzyScore?: number; caseOverlap?: boolean; finalScore?: number } | null;
+  explanation: MatchExplanation | null;
   sourcePerson: CandidateSide | null;
   candidatePerson: CandidateSide | null;
 }

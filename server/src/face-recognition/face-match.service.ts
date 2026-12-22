@@ -14,6 +14,7 @@ import type { Role } from '../auth/rbac.policy.js';
  */
 const MIN_SIMILARITY: Record<string, number> = { opencv_sface: 0.363, insightface: 0.4 };
 const STRICTEST = 0.4;
+export const minimumSimilarity = () => MIN_SIMILARITY[env.FACE_MATCH_ENGINE] ?? STRICTEST;
 
 /** Enough neighbours that faces nobody has named do not crowd out the named ones. */
 const NEIGHBOURS = 100;
@@ -30,7 +31,7 @@ export async function matchFace(
   policeStationId?: string | null,
   probeFaceId?: string,
 ): Promise<FaceCandidate[]> {
-  const minimum = MIN_SIMILARITY[env.FACE_MATCH_ENGINE] ?? STRICTEST;
+  const minimum = minimumSimilarity();
   const { matches } = await searchFacesScoped(embedding, role, policeStationId, NEIGHBOURS);
   const scores = new Map<string, number>(
     matches.filter((m) => m.id !== probeFaceId && (m.score ?? 0) >= minimum).map((m) => [m.id, m.score ?? 0]),

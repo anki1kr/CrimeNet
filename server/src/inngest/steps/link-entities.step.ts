@@ -1,6 +1,7 @@
 import prisma from '../../lib/db.js';
 import { resolveExtractedPersons } from '../../services/entity-resolution.service.js';
 import { linkKnownOwners } from '../../entity-resolution/known-owners.service.js';
+import { suggestMatches } from '../../entity-resolution/suggest-matches.service.js';
 import { requestGraphProjection } from '../../graph/request-projection.js';
 import type { Party } from '../../parsers/doc/extract-parties.js';
 import type { PersonRoleInCase } from '../../generated/prisma/enums.js';
@@ -73,6 +74,7 @@ export async function linkEntitiesStep(input: { evidenceFileId: string; caseId: 
     roles,
   );
   await linkKnownOwners(input.caseId);
+  await suggestMatches(input.caseId, resolvedPersons.map((person) => person.id));
   if (resolvedPersons.length > 0) await requestGraphProjection([input.caseId]);
   return resolvedPersons.length;
 }

@@ -27,8 +27,9 @@ interface CandidatePage {
   candidates: Candidate[];
 }
 
-async function fetchCandidates(): Promise<CandidatePage> {
-  const body = await request(`/api/entity-resolution/candidates?status=PENDING&limit=${PAGE_LIMIT}`, {
+async function fetchCandidates(caseId: string): Promise<CandidatePage> {
+  const query = new URLSearchParams({ status: 'PENDING', caseId, limit: String(PAGE_LIMIT) });
+  const body = await request(`/api/entity-resolution/candidates?${query}`, {
     headers: { [INLINE_ERRORS_HEADER]: '1' },
   });
   if (!Array.isArray(body?.data?.candidates)) throw new AppError('The server sent an unexpected reply', 502);
@@ -41,7 +42,7 @@ export function ReviewTab({ caseId }: { caseId: string }) {
 
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['entity-resolution', 'candidates', caseId],
-    queryFn: fetchCandidates,
+    queryFn: () => fetchCandidates(caseId),
     retry: false,
   });
 
@@ -58,7 +59,7 @@ export function ReviewTab({ caseId }: { caseId: string }) {
     },
   });
 
-  // The endpoint returns every case the user can see, so keep this case only.
+  // Likeliest first, as the server sends them. Nothing of another case is shown, whatever arrives.
   const candidates = data?.candidates.filter((candidate) => candidate.caseId === caseId) ?? [];
   const partial = data !== undefined && data.total > data.candidates.length;
 
@@ -71,7 +72,7 @@ export function ReviewTab({ caseId }: { caseId: string }) {
   } else if (candidates.length === 0) {
     body = (
       <div className="p-4">
-        <Note>{partial ? 'No match for this case among those checked.' : 'No pending identity matches for this case.'}</Note>
+        <Note>No pending identity matches for this case.</Note>
       </div>
     );
   } else {
@@ -117,7 +118,7 @@ export function ReviewTab({ caseId }: { caseId: string }) {
       <section className="space-y-4" aria-label="Identity matches">
         <h2 className="text-xl font-semibold">Identity matches</h2>
         {partial && (
-          <Note>Only the newest {data.candidates.length} of {data.total} pending matches across your cases were checked.</Note>
+          <Note>Showing the {data.candidates.length} likeliest of {data.total} pending matches.</Note>
         )}
         {decide.isError && (
           <p role="alert" className="text-sm text-destructive">Decision not saved: {decide.error.message}</p>

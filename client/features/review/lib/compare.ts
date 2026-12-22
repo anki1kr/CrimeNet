@@ -1,13 +1,29 @@
 /** What two records hold in common, and which files name each of them. */
 import type { CaseChartData } from '@/features/link-chart/types';
-import type { CandidateSide, MatchMethod } from '../api/candidate';
+import type { CandidateSide, MatchExplanation, MatchMethod } from '../api/candidate';
 
 export const MATCH_METHODS: Record<MatchMethod, string> = {
   FUZZY: 'Similar spelling of the name',
   PHONETIC: 'Names that sound alike',
-  SECONDARY_SIGNAL: 'Similar name and a case in common',
+  SECONDARY_SIGNAL: 'A similar name, and something else in common',
   FACE_EMBEDDING: 'Similar face',
 };
+
+/** What moved the score, in words. */
+export function reasons(why: MatchExplanation): string[] {
+  const count = (n: number | undefined, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many} in common`] : []);
+  return [
+    ...count(why.sharedPhones, 'phone number', 'phone numbers'),
+    ...count(why.sharedAccounts, 'bank account', 'bank accounts'),
+    ...count(why.sharedVehicles, 'vehicle', 'vehicles'),
+    ...(why.sameDateOfBirth === true ? ['The same date of birth'] : []),
+    ...(why.sameDateOfBirth === false ? ['Different dates of birth, which lowered the score'] : []),
+    ...(typeof why.faceSimilarity === 'number' ? [`Confirmed faces look alike (similarity ${why.faceSimilarity.toFixed(2)}, uncalibrated)`] : []),
+    ...(why.caseOverlap === true ? ['The score was raised for a case in common'] : []),
+    ...(why.caseOverlap === false ? ['No case in common was counted'] : []),
+    ...(why.nearby && !why.caseOverlap ? ['Their cases are from one station or close together'] : []),
+  ];
+}
 
 export interface Identifiers {
   phones: string[];

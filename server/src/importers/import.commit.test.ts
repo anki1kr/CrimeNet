@@ -20,6 +20,10 @@ mock.module('../entity-resolution/known-owners.service.js', () => ({
     ownersLinkedFor.push(caseId);
   },
 }));
+const matchesSuggestedFor: string[] = [];
+mock.module('../entity-resolution/suggest-matches.service.js', () => ({
+  suggestMatches: async (caseId: string) => void matchesSuggestedFor.push(caseId),
+}));
 mock.module('../lib/db.js', () => ({
   default: {
     evidenceFile: {
@@ -68,6 +72,7 @@ describe('commitImport: owners the case already knows', () => {
     csv = 'aparty,bparty,date,time,dir\n9876543210,9123456780,15/04/2026,14:30:00,MO\n';
     const mapping = { aParty: 'aparty', bParty: 'bparty', callDate: 'date', callTime: 'time', direction: 'dir' };
     await commitImport('ev', mapping, null, 'u1');
+    expect(matchesSuggestedFor).toContain('case-1');
     expect(ownersLinkedFor).toEqual(['case-1']);
   });
 

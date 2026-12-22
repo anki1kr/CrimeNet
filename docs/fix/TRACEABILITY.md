@@ -10,12 +10,12 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 758 |
-| broken | 371 |
+| works | 765 |
+| broken | 363 |
 | missing | 123 |
 | stub | 6 |
 | mocked | 1 |
-| superseded | 321 |
+| superseded | 322 |
 | **all** | **1580** |
 
 ## By module
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 561 | 259 | 69 | 2 | 1 | 220 |
+| server | 568 | 251 | 69 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -76,8 +76,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0039 | must | server | Entity resolution uses fuzzy text matching (Neo4j fuzzy full-text `~` or equivalent) to find candidates. | works | Trigram candidate search runs in entity resolution (services/entity-resolution.service.ts:113) |
 | R-0040 | must | server | Entity resolution uses phonetic matching with at least a Soundex/Metaphone baseline. | works | Metaphone keys are computed and matched (services/entity-resolution.service.ts:50) |
 | R-0041 | should | server | A custom phonetic scheme for Indian names is used on top of the baseline. | works | A custom Indian name phonetic key is computed and matched (services/entity-resolution.service.ts:51) |
-| R-0042 | must | server | Candidate scoring uses secondary signals: phone number, vehicle number, DOB, case/location overlap, face-embedding similarity. | broken | Secondary signal is case overlap only (services/entity-resolution.service.ts:138) |
-| R-0043 | must | server | Similar names are never merged automatically; resolution returns ranked candidates with confidence scores. | broken | Only the single best candidate is kept per mention (services/entity-resolution.service.ts:120) |
+| R-0042 | must | server | Candidate scoring uses secondary signals: phone number, vehicle number, DOB, case/location overlap, face-embedding similarity. | works | entity-resolution/secondary-signal.service.ts scores phone, account, vehicle, birth date, case or place, and confirmed faces |
+| R-0043 | must | server | Similar names are never merged automatically; resolution returns ranked candidates with confidence scores. | works | entity-resolution/suggest-matches.service.ts queues up to five per person; the list is ordered by score |
 | R-0044 | must | server | `EntityResolutionCandidate` has status `PENDING`, `CONFIRMED`, `REJECTED`; new candidates start `PENDING`. | works | server/prisma/schema/resolution.prisma:22 statuses with PENDING default [read] |
 | R-0045 | must | server | Only an investigator confirm/reject action moves a candidate from `PENDING` to `CONFIRMED` or `REJECTED`. | works | server/src/routes/entity-resolution.routes.ts:37,43 only permissioned confirm/reject change status [read] |
 | R-0046 | must | server | Neo4j node labels are `Person`, `Phone`, `Vehicle`, `Location`, `BankAccount`, `Case`, `PoliceStation`. | superseded | RESEARCH.md:5776 node model drops PoliceStation; server/src/graph/graph-projector.service.ts:47-139 [read] |
@@ -153,7 +153,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0116 | must | server | A scheduled Inngest job hashes each day's audit entries in one batch and anchors that hash on-chain once per day. | missing | server/src/inngest/audit-verify.ts only verifies the chain nightly; nothing anchors a daily batch hash |
 | R-0117 | must | server | Changing a past audit row makes that day's recomputed hash differ from the anchored one. | missing | no anchored daily audit hash exists to compare a recomputed day against |
 | R-0118 | must | ledger-service | An agency can submit a hash/proof that a record exists so a cross-source link can be confirmed without sharing the raw record. | missing | Ledger routes cover anchor and warrant only (ledger-service/src/routes/anchor.ts:19-121); no route takes another agency hash or proof for cross-source linking |
-| R-0119 | must | server | Bulk financial-transaction access is denied unless a `GrantWarrantAccess` transaction exists on-chain for that case. | broken | Money trail and UPI graph routes require no warrant; only watch-list does (routes/money.routes.ts:28) |
+| R-0119 | must | server | Bulk financial-transaction access is denied unless a `GrantWarrantAccess` transaction exists on-chain for that case. | superseded | DECISIONS.md D-074: only the watch-list needs a warrant |
 | R-0120 | must | server | An `INSPECTOR` cross-station `faceMatch` or `entityResolution` escalation for a case is denied unless a `GrantWarrantAccess` transaction exists for that case ID. | works | server/src/auth/face-scope.middleware.ts:15-27 refuses an inspector beyond own station and audits it (no warrant path can lift it) |
 | R-0121 | must | ledger-service | `GrantWarrantAccess` records the hash of a digitally signed judicial warrant against a case ID. | superseded | RESEARCH.md:5641 WarrantRequest workflow with order reference replaces chaincode call [read] |
 | R-0122 | should | server | A hash of the current graph state (or the diff since the last anchor) is anchored on-chain periodically. | superseded | RESEARCH.md:5640 anchored-object list omits graph state; no GRAPH_SNAPSHOT sender [read] |
@@ -570,12 +570,12 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0533 | should | server | `server/src/face-recognition/` contains no `personData: any`, no `'Suspect:'` check and no `'Unknown Suspect'` literal. | works | grep of server/src/face-recognition finds no personData: any, Suspect: or Unknown Suspect [read] |
 | R-0534 | must | server | `confirmFaceMatch` and `rejectFaceMatch` in `server/src/controllers/face-recognition.controller.ts` are the only paths that set a face identity to confirmed/rejected, and both refuse when `status !== 'PENDING'`. | works | face-recognition.controller.ts:27,80 refuse non-PENDING; only face CONFIRMED/REJECTED writes; routes mounted [read] |
 | R-0535 | should | server | Exported signature `resolveNewFaceIdentity(faceEmbeddingId, evidenceFileId)` is unchanged. | superseded | RESEARCH.md:5909 replaces the function; no resolveNewFaceIdentity in server/src [read] |
-| R-0536 | must | server | `server/src/entity-resolution/resolution-confidence.ts` exports `classifyConfidence(score, thresholds)` returning `'HIGH'` when `score >= high`, `'MEDIUM'` when `score >= medium`, else `'LOW'` (named exports, no default export). | broken | server/src/entity-resolution/resolution-confidence.ts:46 has no caller; server/src/services/entity-resolution.service.ts:153 computes the tier inline |
+| R-0536 | must | server | `server/src/entity-resolution/resolution-confidence.ts` exports `classifyConfidence(score, thresholds)` returning `'HIGH'` when `score >= high`, `'MEDIUM'` when `score >= medium`, else `'LOW'` (named exports, no default export). | works | secondary-signal.service.ts takes the tier from classifyConfidence |
 | R-0537 | must | server | `face-match.service.ts` defines `FACE_MATCH_THRESHOLDS = { high: 0.85, medium: 0.65 }` and `MATCH_THRESHOLD` is the same value as `FACE_MATCH_THRESHOLDS.medium` (one source of truth). | superseded | RESEARCH.md:5908 calibrated thresholds; FACE_MATCH_THRESHOLDS gone, see face-calibration.json [read] |
 | R-0538 | must | server | Each `matchFace()` candidate carries `confidenceTier` computed with `classifyConfidence(match.score, FACE_MATCH_THRESHOLDS)`. | superseded | RESEARCH.md:5908; face-match.service.ts uses getFaceTier from calibration.service.ts [read] |
-| R-0539 | must | server | `entity-resolution.service.ts` uses `TEXT_MATCH_THRESHOLDS = { high: 0.9, medium: 0.8 }`; the fuzzy candidate boundary stays at 0.8. | broken | Score of 0.75 or more is admitted outright (services/entity-resolution.service.ts:10) |
+| R-0539 | must | server | `entity-resolution.service.ts` uses `TEXT_MATCH_THRESHOLDS = { high: 0.9, medium: 0.8 }`; the fuzzy candidate boundary stays at 0.8. | works | secondary-signal.service.ts TEXT_MATCH_THRESHOLDS; a spelling match starts at 0.8 |
 | R-0540 | should | server | The phonetic fallback boundary keeps its old value 0.75 as a named constant (no behaviour change). | works | entity-resolution.service.ts:9,108 named PHONETIC_SENTINEL_SCORE [read] |
-| R-0541 | should | server | No unexplained bare `0.65`, `0.8` or `0.75` literals remain in `server/src/face-recognition/` and `server/src/services/entity-resolution.service.ts`. | broken | Bare hard-coded confidences of 0.9 and 0.8 remain (services/entity-resolution.service.ts:9) |
+| R-0541 | should | server | No unexplained bare `0.65`, `0.8` or `0.75` literals remain in `server/src/face-recognition/` and `server/src/services/entity-resolution.service.ts`. | works | services/entity-resolution.service.ts holds no scores; the weights are named in entity-resolution/secondary-signal.service.ts |
 | R-0542 | could | server | The text-match confidence tier is passed to the `EntityResolutionCandidate` if a suitable field exists, otherwise a TODO states it is computed but not persisted. | works | entity-resolution.service.ts:147 stores tier on candidate; pg_trgm migration now present. [read] |
 | R-0543 | should | docs | `docs/identity-resolution-model.md` exists and states: the rule "Never upgrade an inference into an observation", the HIGH/MEDIUM/LOW tiers, thresholds face 0.65/0.85 and text 0.8/0.9, and an "Out of scope" section naming the unimplemented research framework. | works | docs/identity-resolution-model.md has rule, tiers, both thresholds and Out of Scope section [read] |
 | R-0544 | should | docs | `docs/gap-analysis-v5.md` marks "G — Face Recognition" and "I — Blockchain" as Built and has a "last verified on <date>" note at the top. | superseded | RESEARCH.md:5416 replaces gap-analysis-v5.md with docs/STATUS.md [read] |
@@ -798,7 +798,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0761 | must | server | Mention resolution only considers Persons of the target case. | works | nl-query/cypher-generator.service.ts loads persons filtered by caseLinks caseId. [read] |
 | R-0762 | must | server | Resolved Person ids are passed to Neo4j as query parameters (for example `$personId`), never interpolated into the Cypher string. | superseded | RESEARCH.md:5804 typed parameterised tools replace generated Cypher for resolved persons |
 | R-0763 | must | server | The generated Cypher for a resolved person does not use `CONTAINS` on `fullName`, and `CYPHER_PROMPT` no longer tells the LLM to do so. | superseded | RESEARCH.md:5805; CYPHER_PROMPT is not executed (server/test/no-free-cypher.test.ts:14) |
-| R-0764 | must | server | When a name has more than one plausible Person with no clearly dominant score, the response is a clarifying question listing the candidates, and no Cypher is executed. | broken | Analyzer keeps only resolved mentions and drops the clarification question (rag/analyzer.ts:60) |
+| R-0764 | must | server | When a name has more than one plausible Person with no clearly dominant score, the response is a clarifying question listing the candidates, and no Cypher is executed. | works | rag/workflow.ts analyze ends with the question and the people to pick from |
 | R-0765 | must | server | An ambiguous or unresolved name never falls back to a raw `CONTAINS` match. | works | no code path falls back to CONTAINS on names in Cypher. [read] |
 | R-0766 | must | server | Every NL-query Cypher execution binds `caseId` as a parameter. | superseded | RESEARCH.md:5804 typed case-scoped tools; no generated query is executed |
 | R-0767 | must | server | `validateCypherString()` rejects generated Cypher that does not reference the `$caseId` parameter in a MATCH/WHERE constraint. | superseded | RESEARCH.md:5805 structural caseId injection replaces the includes check, still present in cypher-validator.ts. [read] |
@@ -920,7 +920,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0883 | must | server | `AGENTIC_CYPHER_PROMPT` contains a numbered rule that `$caseId` must appear in MATCH clauses and that the query is rejected without it. | superseded | RESEARCH.md:5804-5805; server/src/nl-query/graph/prompts.ts:1 is imported by nothing |
 | R-0884 | should | server | `AGENTIC_CYPHER_PROMPT` and `CYPHER_PROMPT` remain two separate constants (not merged). | superseded | RESEARCH.md:5804-5805; neither Cypher prompt is executed |
 | R-0885 | must | server | The `generateCypher` node calls `resolveMentionsInCase(state.question, state.caseId)` before calling the LLM. | superseded | RESEARCH.md:5840 rag/analyzer.ts calls resolveMentionsInCase; no generateCypher node. [read] |
-| R-0886 | must | server | When `resolveMentionsInCase` returns `clarificationNeeded`, the agentic graph stops before Cypher generation and returns `clarificationNeeded` in the response. | broken | clarificationNeeded is produced by mention resolution but discarded by the analyzer (rag/analyzer.ts:60) |
+| R-0886 | must | server | When `resolveMentionsInCase` returns `clarificationNeeded`, the agentic graph stops before Cypher generation and returns `clarificationNeeded` in the response. | works | rag/workflow.ts returns clarificationNeeded and choices before anything is looked up |
 | R-0887 | must | server | `generateCypher` stores `cypherParams = { caseId, ...resolvedMentionParams }` in graph state and injects `paramInstructions` (which `$personId_N` to use per mention) into the prompt. | superseded | RESEARCH.md:5805 server-side injection and typed tools replace cypherParams; no node exists. [read] |
 | R-0888 | must | server | `executeCypher` calls `executeNeo4jCypher(state.cypher, state.cypherParams ?? { caseId: state.caseId })`. | superseded | RESEARCH.md:5805 typed tools replace the executeCypher node; executeNeo4jCypher has no caller. [read] |
 | R-0889 | must | server | An agentic-path Cypher string without a literal `$caseId` is rejected by `validateCypherString` and never executed (unless cross-case is explicitly allowed). | superseded | RESEARCH.md:5805 structural scoping replaces literal check; no agentic Cypher executes. [read] |

@@ -16,6 +16,7 @@ mock.module('../lib/db.js', () => ({
     phoneDeviceHistory: { upsert: async () => ({ id: 'hist-1' }) },
     outboxEvent: { create: async () => ({}) },
     caseNarrativeEmbedding: { findMany: async () => [] },
+    person: { findMany: async () => [] },
     $transaction: async (cb: any) => cb()
   }
 }));

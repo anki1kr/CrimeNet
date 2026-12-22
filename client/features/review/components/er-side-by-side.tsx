@@ -11,7 +11,7 @@ import type { CaseChartData } from '@/features/link-chart/types';
 import { InferredMark } from '@/features/people/components/inferred-mark';
 import { unidentified } from '@/features/people/lib/identity';
 import { fetchCandidate, type CandidateDetail, type CandidateSide } from '../api/candidate';
-import { compare, filesFor, identifiers, MATCH_METHODS } from '../lib/compare';
+import { compare, filesFor, identifiers, MATCH_METHODS, reasons } from '../lib/compare';
 
 type EvidenceRef = CaseChartData['evidence'][number];
 
@@ -109,9 +109,7 @@ function Signals({ detail }: { detail: CandidateDetail }) {
         <li>{detail.matchMethod ? MATCH_METHODS[detail.matchMethod] : 'Method not recorded'}</li>
         <li>{detail.confidenceScore === null ? 'Match score not recorded' : `Match score ${percent(detail.confidenceScore)}`}</li>
         {why?.fuzzyScore !== undefined && <li>Name similarity {percent(why.fuzzyScore)}</li>}
-        {why?.caseOverlap !== undefined && (
-          <li>{why.caseOverlap ? 'The score was raised for a case in common' : 'No case in common was counted'}</li>
-        )}
+        {why && reasons(why).map((reason) => <li key={reason}>{reason}</li>)}
       </ul>
       {a.isRedacted || b.isRedacted ? (
         <p>One record is protected, so names and identifiers are not compared here.</p>

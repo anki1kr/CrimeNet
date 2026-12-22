@@ -35,6 +35,7 @@ mock.module('../services/entity-resolution.service.js', () => ({
     return names;
   },
 }));
+mock.module('../entity-resolution/suggest-matches.service.js', () => ({ suggestMatches: async () => 0 }));
 mock.module('../entity-resolution/known-owners.service.js', () => ({ linkKnownOwners: async () => 0 }));
 const read = mock(async () => {});
 mock.module('./steps/anchor-original.step.js', () => ({ anchorOriginalStep: async () => {} }));

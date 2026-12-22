@@ -86,6 +86,25 @@ describe('deciding an identity match', () => {
     expect(document.body).toHaveTextContent('Different: Date of birth');
   });
 
+  it('says what raised and what lowered the score', async () => {
+    show({
+      ...detail,
+      explanation: { fuzzyScore: 1, sharedPhones: 1, sharedAccounts: 0, sharedVehicles: 2, sameDateOfBirth: false, caseOverlap: false, nearby: true, faceSimilarity: null },
+    });
+    await compareNow();
+    expect(await screen.findByText('1 phone number in common')).toBeInTheDocument();
+    expect(screen.getByText('2 vehicles in common')).toBeInTheDocument();
+    expect(screen.getByText('Different dates of birth, which lowered the score')).toBeInTheDocument();
+    expect(screen.getByText('Their cases are from one station or close together')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('bank account in common');
+  });
+
+  it('asks the server for the matches of this case only', async () => {
+    show();
+    await screen.findByText('Merge Ravi Kumar into Ravee Kumar?');
+    expect(fetchMock.mock.calls[0][0]).toContain('caseId=case-1');
+  });
+
   it('asks for a reason and sends it with the decision', async () => {
     show();
     await compareNow();

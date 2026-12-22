@@ -13,12 +13,18 @@ mock.module('../../lib/db.js', () => ({
 mock.module('../../services/entity-resolution.service.js', () => ({
   resolveExtractedPersons: async (_names: string[], _caseId: string, _fileId: string, given: Map<string, string>) => {
     roles = given;
-    return [];
+    return [{ id: 'person-1' }];
   },
 }));
 const ownersLinkedFor: string[] = [];
 mock.module('../../entity-resolution/known-owners.service.js', () => ({
   linkKnownOwners: async (caseId: string) => void ownersLinkedFor.push(caseId),
+}));
+// How many cases had their owners linked by the time matches were looked for.
+const matched: { caseId: string; personIds: string[]; afterOwners: number }[] = [];
+mock.module('../../entity-resolution/suggest-matches.service.js', () => ({
+  suggestMatches: async (caseId: string, personIds: string[]) =>
+    void matched.push({ caseId, personIds, afterOwners: ownersLinkedFor.length }),
 }));
 mock.module('../../graph/request-projection.js', () => ({ requestGraphProjection: async () => undefined }));
 
@@ -55,5 +61,7 @@ describe('roles given to people read from a file', () => {
 
     expect(roles.get('Ravi Kumar')).toBe('ASSOCIATE');
     expect(ownersLinkedFor.at(-1)).toBe('case-1');
+    // Only then can a shared number count towards a match.
+    expect(matched.at(-1)).toEqual({ caseId: 'case-1', personIds: ['person-1'], afterOwners: ownersLinkedFor.length });
   });
 });

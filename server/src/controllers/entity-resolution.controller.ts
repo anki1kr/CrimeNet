@@ -69,7 +69,8 @@ export async function listCandidates(req: Request, res: Response): Promise<void>
         sourcePerson: true,
         candidatePerson: true,
       },
-      orderBy: { createdAt: 'desc' },
+      // The likeliest first; the id keeps pages apart when scores are equal.
+      orderBy: [{ confidenceScore: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit
     })

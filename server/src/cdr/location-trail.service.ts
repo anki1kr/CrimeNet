@@ -17,7 +17,7 @@ import { isIstNight } from '../utils/ist.js';
 const LOCATION_NOTE = 'COVERAGE AREA (INFERENCE) — tower sector wedge, not a GPS point';
 
 // Haversine distance in km between two lat/lng pairs
-function haversineKm(
+export function haversineKm(
   lat1: number, lng1: number,
   lat2: number, lng2: number,
 ): number {

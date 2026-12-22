@@ -1,13 +1,7 @@
 import prisma from '../lib/db.js';
 import type { PersonRoleInCase } from '../generated/prisma/enums.js';
-import { getFuzzyScore } from '../entity-resolution/fuzzy-match.service.js';
-import { isPhoneticMatch } from '../entity-resolution/phonetic-match.service.js';
 import { metaphone } from 'metaphone';
-import { getIndianNameVariantScore } from '../entity-resolution/name-variant-match.service.js';
 import { transliterateIndicToLatin } from '../nlp/transliterate.service.js';
-
-const TEXT_MATCH_THRESHOLDS = { high: 0.90, medium: 0.80 };
-const PHONETIC_SENTINEL_SCORE = 0.75;
 
 export function stripHonorifics(name: string): string {
   let cleaned = name.replace(/\b(?:Shri|Smt|Mohd|Sardar|Dr|Mr|Mrs|Ms)\b\.?/gi, '').trim();
@@ -34,6 +28,10 @@ export function generateIndicPhoneticKey(name: string): string {
   return key;
 }
 
+/**
+ * Records the people named in a file on the case, one record per name. Who may be the same person as
+ * somebody already known is worked out afterwards, by `suggestMatches`.
+ */
 export async function resolveExtractedPersons(
   personNames: string[],
   caseId: string,
@@ -100,86 +98,6 @@ export async function resolveExtractedPersons(
         });
       }
 
-      const existingPending = await tx.entityResolutionCandidate.findFirst({
-        where: { sourcePersonId: newPerson.id, status: 'PENDING' }
-      });
-      
-      if (existingPending) {
-        resolvedPersons.push(newPerson);
-        return; 
-      }
-
-      const candidates = await tx.$queryRaw<any[]>`
-        SELECT id, "fullName", "nameNormalized", "phoneticKeyLat", "phoneticKeyIndic"
-        FROM "person"
-        WHERE id != ${newPerson.id}
-          AND "mergedIntoId" IS NULL
-          AND (
-            "nameNormalized" % ${nameNormalized}
-            OR "phoneticKeyLat" = ${phoneticKeyLat}
-            OR "phoneticKeyIndic" = ${phoneticKeyIndic}
-          )
-        LIMIT 50
-      `;
-
-      let bestScore = 0;
-      let bestCandidateId = null;
-      let bestMethod = null;
-      let tier = null;
-      let explanation: any = null;
-
-      for (const cand of candidates) {
-        const fScore = getFuzzyScore(nameNormalized, cand.nameNormalized || '');
-        let score = fScore;
-        let method = 'FUZZY';
-        
-        if (score < TEXT_MATCH_THRESHOLDS.medium) {
-          if (cand.phoneticKeyLat === phoneticKeyLat || cand.phoneticKeyIndic === phoneticKeyIndic) {
-            score = PHONETIC_SENTINEL_SCORE;
-            method = 'PHONETIC';
-          }
-        }
-
-        const overlaps = await tx.personCase.count({
-          where: { personId: cand.id, caseId }
-        });
-        
-        if (overlaps > 0) {
-          score = Math.min(score + 0.15, 1.0);
-          if (method === 'PHONETIC' || score >= TEXT_MATCH_THRESHOLDS.medium) {
-              method = 'SECONDARY_SIGNAL';
-          }
-        }
-
-        if (score > bestScore && score >= PHONETIC_SENTINEL_SCORE) {
-          bestScore = score;
-          bestCandidateId = cand.id;
-          bestMethod = method;
-          tier = score >= 0.9 ? 'HIGH' : (score >= 0.8 ? 'MEDIUM' : 'LOW');
-          explanation = {
-            fuzzyScore: fScore,
-            caseOverlap: overlaps > 0,
-            finalScore: score
-          };
-        }
-      }
-
-      if (bestCandidateId) {
-        await tx.entityResolutionCandidate.create({
-          data: {
-            entityType: 'PERSON',
-            sourcePersonId: newPerson.id,
-            candidatePersonId: bestCandidateId,
-            matchMethod: bestMethod as any,
-            confidenceScore: bestScore,
-            status: 'PENDING',
-            caseId,
-            tier: tier as any,
-            explanation
-          }
-        });
-      }
-      
       resolvedPersons.push(newPerson);
     });
   }
