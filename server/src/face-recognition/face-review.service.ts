@@ -18,6 +18,9 @@ export interface FaceReviewer {
   policeStationId?: string | null;
 }
 
+/** How many people a face is offered as. */
+const SHOWN = 3;
+
 /** `null` when the face has no stored measurements yet, so nothing can be compared. */
 async function suggestionsFor(faceId: string, user: FaceReviewer): Promise<FaceCandidate[] | null> {
   // Without a station the search would have no boundary.
@@ -44,23 +47,33 @@ export async function listCaseFaces(user: FaceReviewer, caseId: string) {
     take: 100,
   });
 
-  // Comparing faces is a biometric search: recorded before anything is compared.
-  await audit.record({
-    action: 'FACE_MATCH_QUERY',
-    actorType: 'USER',
-    outcome: 'SUCCESS',
-    userId: user.id,
-    caseId,
-    resourceType: 'CASE',
-    resourceId: caseId,
-    metadata: { faces: faces.length },
-  });
+  const record = (outcome: 'SUCCESS' | 'ERROR', matches: Array<{ faceId: string; personId: string; score: number }>) =>
+    audit.record({
+      action: 'FACE_MATCH_QUERY',
+      actorType: 'USER',
+      outcome,
+      userId: user.id,
+      caseId,
+      resourceType: 'CASE',
+      resourceId: caseId,
+      metadata: { faces: faces.length, matches },
+    });
 
-  const rows = [];
-  for (const face of faces) {
-    const found = face.status === 'PENDING' ? await suggestionsFor(face.id, user) : [];
-    rows.push({ face, found });
+  const rows: Array<{ face: (typeof faces)[number]; found: FaceCandidate[] | null }> = [];
+  try {
+    for (const face of faces) {
+      const found = face.status === 'PENDING' ? await suggestionsFor(face.id, user) : [];
+      rows.push({ face, found: found && found.slice(0, SHOWN) });
+    }
+  } catch (error) {
+    await record('ERROR', []);
+    throw error;
   }
+  // Comparing faces is a biometric search: recorded, with what it found, before anyone sees the answer.
+  await record(
+    'SUCCESS',
+    rows.flatMap(({ face, found }) => (found ?? []).map((c) => ({ faceId: face.id, personId: c.person.id, score: c.score }))),
+  );
 
   const suggested = rows.flatMap((row) => row.found?.map((c) => c.person.id) ?? []);
   const inCase = new Set(
@@ -88,7 +101,7 @@ export async function listCaseFaces(user: FaceReviewer, caseId: string) {
           }
         : null,
     comparable: found !== null,
-    suggestions: (found ?? []).slice(0, 3).map((c) => ({
+    suggestions: (found ?? []).map((c) => ({
       personId: c.person.id,
       fullName: c.person.fullName,
       similarity: Math.round(c.score * 100) / 100,

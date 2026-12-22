@@ -68,32 +68,43 @@ export async function searchFaces(req: Request, res: Response): Promise<void> {
 
   const { faces } = await detectAndEmbed(req.file.buffer, req.file.originalname || 'image', req.file.mimetype);
 
-  // Recorded before the gallery is read: if the audit write fails, nothing is disclosed.
-  await audit.record({
-    action: 'FACE_SEARCH',
-    actorType: 'USER',
-    outcome: 'SUCCESS',
-    userId: user.id,
-    purpose: reasonCode,
-    resourceType: 'STATION',
-    resourceId: user.policeStationId ?? undefined,
-    metadata: { scope, reasonCode, facesFound: faces.length },
-  });
+  const record = (outcome: 'SUCCESS' | 'ERROR', matches: Array<{ face: number; personId: string; score: number }>) =>
+    audit.record({
+      action: 'FACE_SEARCH',
+      actorType: 'USER',
+      outcome,
+      userId: user.id,
+      purpose: reasonCode,
+      resourceType: 'STATION',
+      resourceId: user.policeStationId ?? undefined,
+      metadata: { scope, reasonCode, facesFound: faces.length, matches },
+    });
 
   const results = [];
-  for (const face of faces) {
-    const candidates = await matchFace(face.embedding, user.role, searchStationId);
-    results.push({
-      bbox: face.bbox,
-      qualityScore: face.quality_score,
-      restored: face.restored,
-      matches: candidates.map((c) => ({
-        personId: c.person.id,
-        fullName: c.person.fullName,
-        similarity: c.score,
-      })),
-    });
+  try {
+    for (const face of faces) {
+      const candidates = await matchFace(face.embedding, user.role, searchStationId);
+      results.push({
+        bbox: face.bbox,
+        qualityScore: face.quality_score,
+        restored: face.restored,
+        matches: candidates.map((c) => ({
+          personId: c.person.id,
+          fullName: c.person.fullName,
+          similarity: c.score,
+        })),
+      });
+    }
+  } catch (error) {
+    await record('ERROR', []);
+    throw error;
   }
+
+  // Recorded before the answer is sent: if the audit write fails, nothing is disclosed.
+  await record(
+    'SUCCESS',
+    results.flatMap(({ matches }, face) => matches.map((m) => ({ face, personId: m.personId, score: m.similarity }))),
+  );
 
   AppResponse.ok(res, faces.length === 0 ? 'No faces detected' : 'Investigative lead only', { faces: results });
 }

@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 777 |
-| broken | 352 |
+| works | 778 |
+| broken | 351 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 580 | 240 | 68 | 2 | 1 | 221 |
+| server | 581 | 239 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -114,7 +114,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0077 | must | infra | Data is encrypted in transit between all services and at rest in the data stores. | broken | docker-compose.yml wires services over plain http and bolt; no TLS and no at-rest encryption configured |
 | R-0078 | must | server | Face embedding vectors never appear in application logs, API exports or case-file exports. | works | server/src/case-export/case-export.service.ts exports files and manifest only; no embeddings logged [read] |
 | R-0079 | must | server | There is no bulk-export endpoint for face embeddings or for Postgres/Pinecone data without explicit, logged authorization. | works | The only export is per case, behind permission checks (routes/case-export.routes.ts:22) |
-| R-0080 | must | server | Every face-match query writes an audit row with user, timestamp and match score(s). | broken | Face audit metadata carries no match scores (face-recognition/face-review.service.ts:49) |
+| R-0080 | must | server | Every face-match query writes an audit row with user, timestamp and match score(s). | works | One row per search with user, time, the people offered and their scores; a failed search is recorded too (controllers/face-recognition.controller.ts, face-recognition/face-review.service.ts) [test] |
 | R-0081 | must | server | The audit log is append-only: no API or repository method updates or deletes an audit row. | works | Database trigger refuses update and delete of audit rows (server/prisma/migrations/20261216220000_audit_append_only/migration.sql:8) |
 | R-0082 | must | server | API access uses short-lived, rotating, revocable Better Auth session tokens issued by the `bearer` plugin. | broken | Bearer tokens are never rotated (lib/auth.ts:65) |
 | R-0083 | must | face-recognition-service | The service detects faces in an image and returns, per face, a 512-d embedding, a bounding box and a detector confidence. | superseded | RESEARCH.md:5903 default 128-d SFace; face-recognition-service/engines/sface_engine.py returns it [read] |

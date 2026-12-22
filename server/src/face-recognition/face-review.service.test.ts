@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
 let face: Record<string, unknown>;
 let linked = 0;
-let candidates: { person: { id: string } }[] = [];
+let candidates: { person: { id: string; fullName?: string }; score?: number }[] = [];
+let caseFaces: Record<string, unknown>[] = [];
 let writes: { op: string; args: any }[] = [];
-let audited: { action: string; caseId?: string }[] = [];
+let audited: { action: string; caseId?: string; metadata?: unknown }[] = [];
 let auditFails = false;
 
 const record = (op: string) => async (args: unknown) => {
@@ -18,11 +19,11 @@ const tx = {
 
 mock.module('../lib/db.js', () => ({
   default: {
-    faceEmbedding: { findUnique: async () => face },
+    faceEmbedding: { findUnique: async () => face, findMany: async () => caseFaces },
     person: {
       findUnique: async () => ({ id: 'p1', fullName: 'A', aliases: [], status: 'ACTIVE', updatedAt: new Date(), mergedIntoId: null }),
     },
-    personCase: { count: async () => linked },
+    personCase: { count: async () => linked, findMany: async () => [] },
     $transaction: async (run: (client: typeof tx) => Promise<void>) => run(tx),
   },
 }));
@@ -39,7 +40,7 @@ mock.module('../people/people.access.js', () => ({ markedSensitive: async () => 
 mock.module('../vector-search/face-vector.service.js', () => ({ fetchFaceVector: async () => [1, 0] }));
 mock.module('./face-match.service.js', () => ({ matchFace: async () => candidates }));
 
-const { confirmFace, rejectFace } = await import('./face-review.service.js');
+const { confirmFace, listCaseFaces, rejectFace } = await import('./face-review.service.js');
 
 const officer = { id: 'u1', role: 'INSPECTOR' as const, policeStationId: 's1' };
 
@@ -88,5 +89,25 @@ describe('deciding a face', () => {
   it('keeps another station out', async () => {
     face.policeStationId = 's2';
     await expect(confirmFace(officer, 'f1', 'p1')).rejects.toThrow('another police station');
+  });
+});
+
+describe('listing the faces of a case', () => {
+  beforeEach(() => {
+    caseFaces = [{ id: 'f1', status: 'PENDING', personId: null, qualityScore: 0.8, createdAt: new Date(), reviewedAt: null, evidenceFile: { id: 'e1', originalFileName: 'a.jpg' }, person: null }];
+    candidates = [0.9, 0.8, 0.7, 0.6].map((score, i) => ({ person: { id: `p${i}`, fullName: 'N' }, score }));
+  });
+
+  it('records the people it offers with their scores, and no others', async () => {
+    const [shown] = await listCaseFaces(officer, 'c1');
+    expect(shown!.suggestions.map((s) => s.personId)).toEqual(['p0', 'p1', 'p2']);
+    expect(audited.map((a) => [a.action, a.metadata])).toEqual([
+      ['FACE_MATCH_QUERY', { faces: 1, matches: [0.9, 0.8, 0.7].map((score, i) => ({ faceId: 'f1', personId: `p${i}`, score })) }],
+    ]);
+  });
+
+  it('answers nothing when the search cannot be recorded', async () => {
+    auditFails = true;
+    await expect(listCaseFaces(officer, 'c1')).rejects.toThrow('audit is down');
   });
 });

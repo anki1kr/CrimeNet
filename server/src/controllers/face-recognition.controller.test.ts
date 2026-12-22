@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { Request, Response } from 'express';
 
 let audited: Array<Record<string, unknown>> = [];
+let candidates: Array<{ person: { id: string; fullName: string }; score: number }> = [];
+let searchFails = false;
 let matchedStations: Array<string | null | undefined> = [];
 
 mock.module('../lib/db.js', () => ({ default: {} }));
@@ -12,7 +14,8 @@ mock.module('../audit/audit.service.js', () => ({
 mock.module('../face-recognition/face-match.service.js', () => ({
   matchFace: async (_embedding: number[], _role: string, station?: string | null) => {
     matchedStations.push(station);
-    return [];
+    if (searchFails) throw new Error('index is down');
+    return candidates;
   },
 }));
 
@@ -23,6 +26,8 @@ let sentBody: RequestInit['body'];
 
 beforeEach(() => {
   audited = [];
+  candidates = [];
+  searchFails = false;
   matchedStations = [];
   sentBody = undefined;
   globalThis.fetch = (async (_url: string, init?: RequestInit) => {
@@ -64,6 +69,20 @@ describe('face search', () => {
     expect(audited).toHaveLength(1);
     expect(Object.values(AuditAction) as string[]).toContain(audited[0]!.action as string);
     expect(audited[0]!.userId).toBe('u1');
+  });
+
+  it('records who was offered and how close the faces were', async () => {
+    candidates = [{ person: { id: 'p1', fullName: 'A' }, score: 0.71 }];
+    await call({});
+    expect(audited).toHaveLength(1);
+    expect(audited[0]).toMatchObject({ outcome: 'SUCCESS', metadata: { matches: [{ face: 0, personId: 'p1', score: 0.71 }] } });
+  });
+
+  it('records a search that failed', async () => {
+    searchFails = true;
+    await call({}).catch(() => undefined);
+    expect(audited).toHaveLength(1);
+    expect(audited[0]).toMatchObject({ outcome: 'ERROR', metadata: { matches: [] } });
   });
 
   it('keeps a station search inside the station', async () => {
