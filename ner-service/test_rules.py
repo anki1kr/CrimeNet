@@ -104,9 +104,41 @@ def test_dates_words_and_unknown_codes_are_not_plates(text):
 
 @pytest.mark.parametrize("plate", [
     "MH 01 AB 1234", "MH01AB1234", "UP-32-AB-1234", "DL 1 CAB 1234", "TG 09 EA 4321", "22 BH 1234 AA",
+    "DL-3C-AB-1234", "DL 3C AB 1234", "DL3CAB1234",
 ])
 def test_real_plates_are_found(plate):
     assert [e["text"] for e in found(f"Car {plate} left.", "vehicle")] == [plate]
+
+
+def test_one_vehicle_has_one_spelling():
+    for plate in ("DL-3C-AB-1234", "DL 3C AB 1234", "DL3CAB1234", "DL 03 CAB 1234"):
+        assert [e["normalized"] for e in found(plate, "vehicle")] == ["DL3CAB1234"]
+
+
+@pytest.mark.parametrize("scanned, plate", [
+    ("MH 12 AB 12O4", "MH12AB1204"), ("MH I2 AB 1234", "MH12AB1234"), ("DLO3CAB1234", "DL3CAB1234"),
+])
+def test_a_plate_the_scan_misread_is_corrected_but_marked_less_certain(scanned, plate):
+    [entity] = found(f"Car {scanned} left.", "vehicle")
+    assert (entity["text"], entity["normalized"]) == (scanned, plate)
+    assert entity["confidence"] < 1
+
+
+def test_a_corrected_plate_survives_a_surer_model():
+    from models import merge_spans
+    text = "Car MH 12 AB 12O4 left."
+    [rule] = found(text, "vehicle")
+    model = {**rule, "normalized": rule["text"], "confidence": 0.92, "source": "gliner"}
+    assert [e["normalized"] for e in merge_spans([model, rule])] == ["MH12AB1204"]
+    # A person the rule merely repeats does not displace the model's reading.
+    person = {"start": 0, "end": 4, "text": "Ravi", "label": "person", "normalized": "Ravi", "confidence": 0.9, "source": "rule"}
+    surer = {**person, "end": 10, "text": "Ravi Kumar", "confidence": 0.95, "source": "gliner"}
+    assert merge_spans([person, surer]) == [surer]
+
+
+@pytest.mark.parametrize("text", ["OR I AM OOPS", "AS 1O JAN 2O26", "UP TO II A OOII", "MH OI AB 1234"])
+def test_capitals_with_too_few_digits_are_not_plates(text):
+    assert found(text, "vehicle") == []
 
 
 def relations(text):

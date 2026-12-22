@@ -143,7 +143,8 @@ export function extractParties(text: string): Party[] {
       const ifsc = value.toUpperCase().match(IFSC)?.[0];
       if (accountNumber) party.accounts.push({ accountNumber, ...(ifsc && { ifsc }) });
     } else if (VEHICLE_LABEL.test(label)) {
-      const plate = value.toUpperCase().replace(/[\s-]/g, '');
+      // Delhi's office number is written both ways, DL 03 C and DL 3 C.
+      const plate = value.toUpperCase().replace(/[\s-]/g, '').replace(/^DL0(?=\d)/, 'DL');
       if (PLATE.test(plate)) party.vehicles.push(plate);
     }
   }

@@ -39,6 +39,9 @@ def normalize_mobile(mobile: str) -> str:
 
 # State and union territory codes on number plates, including ones replaced but still on the road.
 INDIAN_STATES = r'(?:AP|AR|AS|BR|CG|GA|GJ|HR|HP|JH|KA|KL|MP|MH|MN|ML|MZ|NL|OD|OR|PB|RJ|SK|TN|TS|TG|TR|UP|UK|UA|WB|AN|CH|DN|DD|DL|JK|LA|LD|PY)'
+# The letters after the office number. Delhi writes the first of them against the number: DL-3C-AB-1234.
+SERIES = r'(?:[A-Z][-\s]?[A-Z]{1,2}|[A-Z]{1,3})'
+MISREAD_PLATE = rf'\b({INDIAN_STATES})[-\s]?([\dOI]{{1,2}})[-\s]?({SERIES})[-\s]?([\dOI]{{4}})\b'
 
 # "AS 12 JAN 2026" in a statement written in capitals is a date, not an Assam plate.
 WRITTEN_DATE = re.compile(r'^[A-Z]{2}\s+\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+(?:19|20)\d{2}$')
@@ -58,7 +61,7 @@ PATTERNS = {
     'email': r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,7}\b',
     'url': r'\b(?:https?://)?(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&//=]*)\b',
     'crypto': r'\b(?:bc1|[13])[a-zA-HJ-NP-Z0-9]{25,39}\b|\b0x[a-fA-F0-9]{40}\b|\bT[A-Za-z1-9]{33}\b',
-    'vehicle': rf'\b(?:{INDIAN_STATES}[-\s]?\d{{1,2}}[-\s]?[A-Z]{{1,3}}[-\s]?\d{{4}}|(?:\d{{2}}[-\s]?)?BH[-\s]?\d{{4}}[-\s]?[A-Z]{{1,2}})\b',
+    'vehicle': rf'\b(?:{INDIAN_STATES}[-\s]?\d{{1,2}}[-\s]?{SERIES}[-\s]?\d{{4}}|(?:\d{{2}}[-\s]?)?BH[-\s]?\d{{4}}[-\s]?[A-Z]{{1,2}})\b',
     'fir': r'\bFIR\s*(?:NO\.?|Number)?\s*\d{1,4}\s*/\s*\d{2,4}\b',
     'law_section': r'\b(?:u/s|section|sec\.?)\s*\d{1,3}[A-Z]?(?:\s*of\s*[A-Za-z\s]+)?\b',
     'amount': r'(?:rs\.?|rupees|₹|\$)\s*\d+(?:,\d+)*(?:\.\d+)?|\b\d+(?:,\d+)*(?:\.\d+)?\s*(?:rs\.?|rupees)',
@@ -67,6 +70,37 @@ PATTERNS = {
 
 # Plates are written in capitals; in any other case these letters are ordinary words.
 CASE_SENSITIVE = {'vehicle'}
+
+def normalize_plate(plate: str) -> str:
+    """One spelling for one vehicle: no spaces or hyphens, and Delhi's 'DL 03 C' as 'DL 3 C'."""
+    return re.sub(r'^DL0(?=\d)', 'DL', re.sub(r'[-\s]', '', plate))
+
+def misread_plates(text: str, taken) -> list:
+    """
+    Plates where a scan gave the letter O or I in place of the digit 0 or 1. The text is reported as it
+    stands in the file, with the corrected plate beside it and less confidence than a clean reading.
+    """
+    found = []
+    for match in re.finditer(MISREAD_PLATE, text):
+        state, office, series, number = match.groups()
+        if any(match.start() < end and start < match.end() for start, end in taken):
+            continue
+        # Enough real digits must remain, or ordinary capitals would pass for a plate.
+        if not re.search(r'\d', office) or len(re.findall(r'\d', number)) < 2:
+            continue
+        digits = str.maketrans('OI', '01')
+        if WRITTEN_DATE.match(match.group(0).translate(digits)):
+            continue
+        found.append({
+            "start": match.start(),
+            "end": match.end(),
+            "text": match.group(0),
+            "label": "vehicle",
+            "normalized": normalize_plate(state + office.translate(digits) + series + number.translate(digits)),
+            "confidence": 0.7,
+            "source": "rule",
+        })
+    return found
 
 def extract_rules(text: str) -> Dict[str, Any]:
     entities = []
@@ -103,6 +137,7 @@ def extract_rules(text: str) -> Dict[str, Any]:
                 normalized = normalize_mobile(val)
             elif label == 'vehicle':
                 if WRITTEN_DATE.match(val): continue
+                normalized = normalize_plate(val)
             elif label == 'date':
                 parsed = dateparser.parse(val)
                 if parsed:
@@ -119,6 +154,9 @@ def extract_rules(text: str) -> Dict[str, Any]:
                 "confidence": 1.0,
                 "source": "rule"
             })
+
+    clean = [(e["start"], e["end"]) for e in entities if e["label"] == "vehicle"]
+    entities += misread_plates(text, clean)
 
     kin_entities, relations = kinship(text)
     entities += kin_entities

@@ -75,6 +75,15 @@ def extract_models(text: str, lang: str) -> List[Dict[str, Any]]:
             
     return entities
 
+def corrects(rule: Dict[str, Any], model: Dict[str, Any]) -> bool:
+    """True when a rule read the same thing as the model and also worked out what it should say."""
+    return (
+        rule.get('source') == 'rule' and model.get('source') != 'rule'
+        and rule['label'] == model['label']
+        and rule['start'] <= model['start'] and rule['end'] >= model['end']
+        and rule.get('normalized') not in (None, rule['text'])
+    )
+
 def merge_spans(entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     # Sort by confidence (descending), then length (descending), then start index
     sorted_entities = sorted(entities, key=lambda x: (-x.get('confidence', 0.0), -(x['end'] - x['start']), x['start']))
@@ -82,9 +91,12 @@ def merge_spans(entities: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     
     for ent in sorted_entities:
         overlap = False
-        for m in merged:
+        for i, m in enumerate(merged):
             if max(ent['start'], m['start']) < min(ent['end'], m['end']):
                 overlap = True
+                # The model is surer of the kind of thing it saw, but only the rule knows the corrected form.
+                if corrects(ent, m):
+                    merged[i] = ent
                 break
         if not overlap:
             merged.append(ent)
