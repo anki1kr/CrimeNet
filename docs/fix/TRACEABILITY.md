@@ -10,9 +10,9 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 753 |
+| works | 757 |
 | broken | 372 |
-| missing | 127 |
+| missing | 123 |
 | stub | 6 |
 | mocked | 1 |
 | superseded | 321 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 28 | 8 | 7 | 0 | 0 | 2 |
-| server | 557 | 259 | 73 | 2 | 1 | 220 |
+| server | 561 | 259 | 69 | 2 | 1 | 220 |
 
 ## Rows
 
@@ -714,7 +714,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0677 | must | server | For each CDR row, a `Phone` row is upserted for both the calling and the called number, matched on phone number; the same number seen twice produces one `Phone` row. | works | Both numbers of every row are upserted once per distinct number (importers/writer.ts:88) |
 | R-0678 | must | server | `Phone.number` has a unique constraint in `schema.prisma`, with a migration if it was missing. | works | prisma/schema/entities.prisma:60 Phone.number is unique. [read] |
 | R-0679 | should | server | IMSI and IMEI from a CDR row are stored on the calling party's `Phone` when that phone is first seen. | superseded | RESEARCH.md:5668 IMEI/IMSI go to target subscriber via PhoneDeviceHistory, not calling party. [read] |
-| R-0680 | must | server | CDR import creates an `Ownership` edge Phone→Person only when a Person already in the same case has that phone number as a known number. | missing | server/src/importers/writer.ts:26 and :69 upsert phones but never create an Ownership link to a known person |
+| R-0680 | must | server | CDR import creates an `Ownership` edge Phone→Person only when a Person already in the same case has that phone number as a known number. | works | A phone is linked only when a file of the case lists it under a person already on the case (entity-resolution/known-owners.service.ts); seen in both file orders 2026-12-22 [test] |
 | R-0681 | must | server | CDR import never creates a `Person`; a number with no matching Person stays an unowned `Phone`. | works | importers/writer.ts creates only Phone, PhoneDeviceHistory and CallRecord rows, never Person. [read] |
 | R-0682 | must | server | One `CallRecord` is created per valid CSV row with `caseId`, `callerPhoneId`, `calleePhoneId`, `occurredAt` (from `start_time`), `durationSeconds` (from `duration_sec`) and `sourceEvidenceId` = the evidence file id. | works | One call record per valid row is built with case, phones, time and duration (importers/writer.ts:134) |
 | R-0683 | should | server | `CallRecord.reliability` is set through `source-reliability.service.ts` scoring for CDR-type evidence when available; otherwise `SourceReliabilityTier.MEDIUM`. | broken | Confidence score now comes from the reliability service but the tier is hard-coded HIGH (importers/writer.ts:130) |
@@ -752,13 +752,13 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0715 | must | server | A label not in `FIELD_LABEL_MAP` is kept in `unrecognizedFields` with its value, not dropped. | works | parsers/doc/extract-structured-fields.ts keeps unmapped short or spaced-colon labels in unrecognizedFields. [read] |
 | R-0716 | must | server | The extractor returns `{ recognizedFields, unrecognizedFields, narrativeText }`; `narrativeText` contains only text that did not match the label:value pattern. | superseded | RESEARCH.md:5725 whole-document parser replaces split; current code also leaves labelled lines in narrativeText. [read] |
 | R-0717 | must | server | From the sample FIR form, the extractor returns `firNumber` `34916B12`, `fullName` `Mrs Conchita Delgado`, `phoneNumber` `+16519730442`, `imei` `51-443317-588102-0`, `vehicleRegistrationNumber` `OY67AZX`. | superseded | RESEARCH.md:5725 replaces the sample-form extractor with a statutory FIR parser |
-| R-0718 | must | server | Recognised structured fields (name, phone, vehicle registration, etc.) are passed directly to entity-resolution / Phone / Vehicle creation without going through NER. | missing | server/src/inngest/steps/link-entities.step.ts:26-29 uses only accusedParticulars; no Phone or Vehicle rows are created from fields |
-| R-0719 | must | server | Data from a labelled field gets a higher default confidence tier than the same data found by narrative NER. | missing | labelled fields get no higher confidence tier than narrative NER anywhere in server/src/inngest/steps |
+| R-0718 | must | server | Recognised structured fields (name, phone, vehicle registration, etc.) are passed directly to entity-resolution / Phone / Vehicle creation without going through NER. | works | Name, phone, account and vehicle fields go straight to people and their assets (parsers/doc/extract-parties.ts, inngest/steps/link-entities.step.ts) [test] |
+| R-0719 | must | server | Data from a labelled field gets a higher default confidence tier than the same data found by narrative NER. | broken | A labelled number is stored as MEDIUM and 0.8, but a labelled name carries no higher tier than one found in prose (entity-resolution/known-owners.service.ts) [read] |
 | R-0720 | must | server | For a document with recognised label:value lines, only `narrativeText` is sent to ner-service `/extract`. | missing | server/src/inngest/steps/extract-entities.step.ts:15-16 sends each full chunk text to the NER service |
 | R-0721 | must | server | A document with no recognisable label:value lines is sent to NER in full, same as before the change. | works | Every non-empty chunk is sent to NER whether or not it has labelled fields (inngest/steps/extract-entities.step.ts:16) |
 | R-0722 | must | server | `recognizedFields` and `unrecognizedFields` are persisted with the existing NER-entity storage (the `extractedEntities` pattern on `CaseNarrativeEmbedding`), not in a new parallel location. | works | chunk-and-persist.step.ts:33-34 writes recognizedFields and unrecognizedFields on CaseNarrativeEmbedding. [read] |
 | R-0723 | must | server | Tests for the extractor use an in-repo fixture string and do not fetch PDFs from another repository. | works | parsers/doc/extract-structured-fields.test.ts uses inline fixture text and passes. [test] |
-| R-0724 | must | server | A Hindi, Gujarati or Marathi FIR form yields its labelled person/phone/vehicle fields instead of near-zero output. | broken | server/src/parsers/doc/extract-structured-fields.ts:47-65 has Indic informant and accused labels but no phone or vehicle fields |
+| R-0724 | must | server | A Hindi, Gujarati or Marathi FIR form yields its labelled person/phone/vehicle fields instead of near-zero output. | works | Hindi, Marathi and Gujarati forms gave the person, phone and vehicle on the running stack 2026-12-22 (parsers/doc/extract-parties.ts) [test] |
 | R-0725 | must | ner-service | `/extract` detects the language of the input text as its first step. | works | ner-service/main.py runs langdetect.detect first in POST /extract. [read] |
 | R-0726 | must | ner-service | `ai4bharat/IndicNER` is loaded once at service startup next to spaCy `en_core_web_sm`, not per request. | works | ner-service/models.py loads ai4bharat/IndicNER once at module import. [read] |
 | R-0727 | must | ner-service | `requirements.txt` lists `transformers` and `torch`. | works | ner-service/requirements.txt lists torch and transformers. [read] |
@@ -907,7 +907,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0870 | could | server | (derived) When the checkpointer becomes Postgres-backed, its connection setting is documented in `server/.env.example`. | works | checkpointer uses DATABASE_URL, documented in .env.example. [read] |
 | R-0871 | must | server | An approved graph write leaves a record of who approved what, with the state before and after. | broken | Approved writes record no before and after values (nl-query/graph-write-executor.service.ts:11) |
 | R-0872 | must | server | Every agent tool call (graph read, write proposal, image match, CSV import) receives the case id from server-side request context, not from LLM output. | works | rag/workflow.ts takes caseId from the request state, never from model output. [read] |
-| R-0873 | must | server | After ingesting an FIR and its CDR/transaction files, the person's Phone and BankAccount nodes are linked to that Person by Ownership edges (no orphan asset nodes for known owners). | missing | server/src/importers/writer.ts creates no Ownership rows; only chat approval does (server/src/nl-query/graph-write-executor.service.ts:149) |
+| R-0873 | must | server | After ingesting an FIR and its CDR/transaction files, the person's Phone and BankAccount nodes are linked to that Person by Ownership edges (no orphan asset nodes for known owners). | works | Phone, account and vehicle are linked to their person after the FIR and after each import, unconfirmed until an officer confirms (entity-resolution/known-owners.service.ts); seen 2026-12-22 [test] |
 | R-0874 | must | server | `handleNlQuery` in `server/src/controllers/nl-query.controller.ts` declares `sessionUser` from `req.session?.user` and builds `user = { id, role, policeStationId }` before `user.id` is read, so `POST /api/nl-query` no longer throws `ReferenceError`. | superseded | RESEARCH.md:5840 new orchestration needs only userId; controllers/nl-query.controller.ts declares sessionUser. [read] |
 | R-0875 | must | server | `handleChatQuery` does the same session-user extraction, so `POST /api/nl-query/chat` no longer throws `ReferenceError`. | works | controllers/nl-query.controller.ts handleChatQuery declares sessionUser before use; typecheck passes. [test] |
 | R-0876 | must | server | `handleNlQuery` and `handleChatQuery` throw `AppError.unauthorized('Not authenticated')` (HTTP 401) when no session user exists. | works | controllers/nl-query.controller.ts throws AppError.unauthorized(401) without a session. [read] |
