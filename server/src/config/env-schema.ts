@@ -91,7 +91,9 @@ export const envSchema = z.object({
   EGRESS_MODE: z.enum(['open', 'restricted', 'airgapped']).default('restricted'),
   // Comma-separated extra hostnames permitted in restricted/airgapped mode (e.g. local vLLM host)
   EGRESS_ALLOWLIST: z.string().optional(),
-  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: z.string().default('ROUTINE'),
+  // NONE: no case text goes to a provider outside the network, whatever the case.
+  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: z.enum(['NONE', 'ROUTINE', 'SENSITIVE', 'RESTRICTED']).default('ROUTINE'),
+  IN_BOUNDARY_HOSTS: z.string().optional(),
   VECTOR_STORE: z.enum(['pgvector', 'pinecone']).default('pgvector'),
   RERANKER_PROVIDER: z.enum(['pinecone', 'http', 'none']).default('none'),
   RERANKER_BASE_URL: z.string().optional(),

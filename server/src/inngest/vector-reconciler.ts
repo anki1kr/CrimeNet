@@ -1,3 +1,5 @@
+import { withCaseData } from '../security/case-data.js';
+import { AppError } from '../types/app-error.js';
 import { inngest } from './client.js';
 import prisma from '../lib/db.js';
 import { getVectorStore } from '../providers/vector-store.factory.js';
@@ -24,53 +26,46 @@ export const vectorReconciler = inngest.createFunction(
           pineconeSyncedAt: null,
           updatedAt: { lte: tenMinsAgo }
         },
+        orderBy: { updatedAt: 'asc' },
         take: BATCH_SIZE,
       });
 
       if (pendingNarratives.length === 0) return 0;
 
       const provider = new OpenAIEmbeddingProvider();
-      
-      // Batch embedding
-      const textsToEmbed = pendingNarratives.map(n => n.textSnippet);
-      const embeddings = await provider.embed(textsToEmbed);
-
       const store = getVectorStore(); // Defaults to narrative/hybrid index
-      
-      // Group by namespace (caseId)
-      const byNamespace: Record<string, any[]> = {};
-      
-      for (let i = 0; i < pendingNarratives.length; i++) {
-        const row = pendingNarratives[i]!;
-        const vector = embeddings[i]!;
-        
-        const namespace = `case:${row.caseId}`;
-        if (!byNamespace[namespace]) byNamespace[namespace] = [];
-        
-        byNamespace[namespace].push({
-          id: row.id,
-          values: vector,
-          metadata: {
-            caseId: row.caseId,
-            evidenceFileId: row.evidenceFileId || undefined,
-            chunkId: row.id,
-            page: row.page || undefined,
-            chunkIndex: row.chunkIndex,
-            embeddingModel: row.embeddingModel,
-          }
-        });
+      const byCase = Map.groupBy(pendingNarratives, (row) => row.caseId);
+      let indexed = 0;
+
+      for (const [caseId, rows] of byCase) {
+        const where = { id: { in: rows.map((row) => row.id) } };
+        try {
+          await withCaseData(caseId, async () => {
+            const embeddings = await provider.embed(rows.map((row) => row.textSnippet));
+            await store.upsert(`case:${caseId}`, rows.map((row, i) => ({
+              id: row.id,
+              values: embeddings[i]!,
+              metadata: {
+                caseId: row.caseId,
+                evidenceFileId: row.evidenceFileId || undefined,
+                chunkId: row.id,
+                page: row.page || undefined,
+                chunkIndex: row.chunkIndex,
+                embeddingModel: row.embeddingModel,
+              },
+            })));
+          });
+        } catch (error) {
+          if (!(error instanceof AppError && error.statusCode === 403)) throw error;
+          // This case may not leave the network. It goes to the back, so it does not hold up the rest.
+          await prisma.caseNarrativeEmbedding.updateMany({ where, data: { updatedAt: new Date() } });
+          continue;
+        }
+        await prisma.caseNarrativeEmbedding.updateMany({ where, data: { pineconeSyncedAt: new Date() } });
+        indexed += rows.length;
       }
 
-      for (const [namespace, records] of Object.entries(byNamespace)) {
-        await store.upsert(namespace, records);
-      }
-
-      await prisma.caseNarrativeEmbedding.updateMany({
-        where: { id: { in: pendingNarratives.map(n => n.id) } },
-        data: { pineconeSyncedAt: new Date() }
-      });
-
-      return pendingNarratives.length;
+      return indexed;
     });
 
     // 2. Process Face Embeddings

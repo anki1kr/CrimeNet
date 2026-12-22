@@ -1,5 +1,6 @@
 import prisma from '../lib/db.js';
 import { env } from '../env.js';
+import { withCaseData } from '../security/case-data.js';
 import { AppError } from '../types/app-error.js';
 import crypto from 'node:crypto';
 import type { CaseJournalEntry as JournalEntry, ChatThreadStatus, FactKind, FactSourceType, FactStatus, JournalEntryKind } from '../generated/prisma/client.js';
@@ -43,8 +44,8 @@ export class DefaultMemoryStore implements MemoryStore {
   private store = getVectorStore();
   private embeddingProvider = new OpenAIEmbeddingProvider();
 
-  private async embedText(text: string): Promise<number[]> {
-    const vecs = await this.embeddingProvider.embed([text]);
+  private async embedText(caseId: string, text: string): Promise<number[]> {
+    const vecs = await withCaseData(caseId, () => this.embeddingProvider.embed([text]));
     return vecs[0]!;
   }
 
@@ -132,7 +133,7 @@ export class DefaultMemoryStore implements MemoryStore {
     if (!this.canSearchByMeaning) return fact;
 
     // Vectorise
-    const embedding = await this.embedText(payload.content);
+    const embedding = await this.embedText(caseId, payload.content);
     await this.store.upsert(`mem:${caseId}`, [{
       id: `fact:${fact.id}`,
       values: embedding,
@@ -162,7 +163,7 @@ export class DefaultMemoryStore implements MemoryStore {
         take: topK,
       });
     }
-    const embedding = await this.embedText(query);
+    const embedding = await this.embedText(caseId, query);
     const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,
       topK,
@@ -189,7 +190,7 @@ export class DefaultMemoryStore implements MemoryStore {
     });
     if (!this.canSearchByMeaning) return;
 
-    const embedding = await this.embedText(summary);
+    const embedding = await this.embedText(caseId, summary);
     await this.store.upsert(`mem:${caseId}`, [{
       id: `journal:${entry.id}`,
       values: embedding,
@@ -204,7 +205,7 @@ export class DefaultMemoryStore implements MemoryStore {
 
   async searchJournal(caseId: string, query: string, topK: number = 5): Promise<any[]> {
     if (!this.canSearchByMeaning) return this.listJournal(caseId, topK);
-    const embedding = await this.embedText(query);
+    const embedding = await this.embedText(caseId, query);
     const result = await this.store.query(`mem:${caseId}`, {
       vector: embedding,
       topK,

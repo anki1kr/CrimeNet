@@ -65,7 +65,7 @@ describe('Egress Control - Data Classification', () => {
         }
       });
     } catch (err: any) {
-      if (err.message.includes('Data classification policy violation: blocked SENSITIVE')) {
+      if (err.message.includes('marked sensitive')) {
         blocked = true;
       }
     } finally {
@@ -87,7 +87,7 @@ describe('Egress Control - Data Classification', () => {
         }
       });
     } catch (err: any) {
-      if (err.message.includes('Data classification policy violation')) {
+      if (err.statusCode === 403) {
         threw = true;
       }
     } finally {
@@ -109,7 +109,7 @@ describe('Egress Control - Data Classification', () => {
         }
       });
     } catch (err: any) {
-      if (err.message.includes('Data classification policy violation')) {
+      if (err.statusCode === 403) {
         threw = true;
       }
     } finally {

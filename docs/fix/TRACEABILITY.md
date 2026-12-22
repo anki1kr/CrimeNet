@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 783 |
-| broken | 346 |
+| works | 784 |
+| broken | 345 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 585 | 235 | 68 | 2 | 1 | 221 |
+| server | 586 | 234 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -1292,7 +1292,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-1255 | must | ner-service | The service has a batch endpoint, a `/readyz` that verifies models are loaded, and model weights baked into the image (no runtime downloads) | broken | No batch endpoint, /readyz is static (ner-service/main.py:84-86) and weights download at first start |
 | R-1256 | must | ner-service | ner-service pipeline modules are under 300 lines each | works | wc: ner-service main.py 86, models.py 92, rules.py 139 lines [read] |
 | R-1257 | must | server | Table `ExtractedEntity(id, evidenceFileId, chunkId, label, text, normalized, start, end, confidence, source)` exists, a batch ner-client with retries and timeouts writes to it, and entities are no longer written to Pinecone metadata | works | inngest/steps/extract-entities.step.ts:16-31 writes ExtractedEntity; ner-client.service.test passes [test] |
-| R-1258 | must | server | A document-level FIR parser (statutory numbered layout; English/Hindi/Gujarati/Marathi labels) runs on the whole document before chunking, fields carry page and offsets, and synthetic-only labels ('system user id') are deleted | broken | PDF, DOCX and image chunks keep the labelled fields (server/test/parser-fields.test.ts); parsing is not over the whole document and multi-line values are missed [test] |
+| R-1258 | must | server | A document-level FIR parser (statutory numbered layout; English/Hindi/Gujarati/Marathi labels) runs on the whole document before chunking, fields carry page and offsets, and synthetic-only labels ('system user id') are deleted | broken | The printed NCRB form is read whole, with English and Hindi labels and values over several lines (server/src/parsers/pdf/fir-form.ts); other languages' wording of the form, page numbers on fields and DOCX or photo copies of it are not covered |
 | R-1259 | must | ner-service | A small labelled set with precision/recall thresholds runs in CI | missing | No labelled set or precision and recall threshold test; CI runs the unit tests only (scripts/verify.sh:35, ner-service/test_main.py:12) |
 | R-1260 | must | ner-service | Sample FIR fixtures produce the expected entities with offsets | missing | No sample FIR fixture or offset assertions (ner-service/test_main.py:26-48) |
 | R-1261 | must | server | ER candidate generation uses `pg_trgm` with a GIN index on normalised names plus stored phonetic keys; no in-memory full scan of persons | works | Trigram and phonetic key candidate search is in place (services/entity-resolution.service.ts:113) |
@@ -1403,7 +1403,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-1366 | must | server | `EGRESS_MODE` is open / restricted / airgapped; every outbound HTTP call goes through `safeFetch()` with a host allowlist; in airgapped mode a non-allowlisted host throws and is logged | broken | Plain fetch is still used for service calls (face-recognition/face-service.client.ts:36) |
 | R-1367 | must | server | A lint rule or test fails on direct `fetch()` or axios use outside the `safeFetch` wrapper | missing | no lint rule or test forbids direct fetch; raw fetch at server/src/parsers/pdf/extract-pages.ts:16 and other service clients |
 | R-1368 | must | server | A startup self-check prints every active external dependency and whether data leaves the boundary | broken | Startup check omits storage, database, graph and mail (utils/startup-check.ts:4) |
-| R-1369 | must | server | `EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS` defaults to ROUTINE; calls carrying SENSITIVE/RESTRICTED case data to a provider not marked `in-boundary` are refused | broken | No caller sends the data classification header (utils/fetch.ts:63) |
+| R-1369 | must | server | `EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS` defaults to ROUTINE; calls carrying SENSITIVE/RESTRICTED case data to a provider not marked `in-boundary` are refused | works | server/src/utils/fetch.ts assertMayLeave refuses by the case's own classification, and refuses a call that names no case; server/src/security/case-data.test.ts; live: a sensitive case answered 403 and nothing was sent |
 | R-1370 | must | infra | Compose uses Postgres image `pgvector/pgvector:pg16` and migrations create extensions `vector`, `pg_trgm`, `unaccent` | broken | docker-compose.yml:36 uses pg17, not pg16, and no migration creates the unaccent extension |
 | R-1371 | must | docs | `docs/DEPLOYMENT-TOPOLOGIES.md` describes (A) cloud dev, (B) India-hosted VPC, (C) on-prem/air-gapped with sizing hints, exact env for each and the CERT-In log and NTP requirements | broken | docs/DEPLOYMENT-TOPOLOGIES.md gives sizing for on-prem only, partial env lists and no NTP or log duty for cloud dev |
 | R-1372 | must | server | The full pipeline runs in a test profile with only in-process fakes and `EGRESS_MODE=airgapped`, and the egress test proves nothing else is contacted | missing | server/test/egress.test.ts only unit-tests safeFetch; no full airgapped pipeline run |

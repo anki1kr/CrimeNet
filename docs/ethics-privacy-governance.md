@@ -8,5 +8,17 @@ For all demonstration and synthetic dataset generation purposes, we STRICTLY use
 **NO REAL INDIVIDUAL'S LIKENESS IS USED.**
 This ensures that the entity resolution and face-matching algorithms can be reliably tested without inadvertently scraping, storing, or processing the biometric data of real, unwitting individuals. 
 
-## Case Relevancy and PII Redaction
-CrimeNet includes an automated privacy pass in its ingestion pipeline. If a natural language processing model extracts an entity (e.g., a bystander name) from an FIR, and that entity does not syntactically or semantically match any known case suspects, a K-anonymity redaction algorithm obscures the identity (e.g. `Redacted-Civilian-a4b1`). This prevents mass surveillance dragnet scenarios while preserving the structural validity of the intelligence graph.
+## Where case text is processed
+Reading a file happens on CrimeNet's own servers and nowhere else: text and tables from PDFs, OCR (Tesseract), names and places (GLiNER and IndicNER), numbers and dates (rules), and faces. These are trained models used as they are. They do not learn from case files, and no case file is used to train one.
+
+Two things can send case text to another company, and both are optional:
+
+| Part | What is sent | When |
+|---|---|---|
+| Case assistant (`LLM_*`) | The question, and the parts of the case needed to answer it | Only when an officer asks a question, and nightly to shorten long conversations |
+| Search by meaning (`EMBEDDING_*`, `PINECONE_*`, `RERANKER_*`) | Text of the case, or numbers worked out from it | When a file is indexed or searched, if a provider is set |
+
+`EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS` sets the most sensitive kind of case whose text may go out. The default is `ROUTINE`: a case marked sensitive or restricted is refused. `NONE` sends no case text at all. A model inside your own network may read every case; if its address has a dot in it, list it in `IN_BOUNDARY_HOSTS`.
+
+## People who are not relevant to a case
+Names of bystanders found in a file are stored as they were read. `redactNonRelevantPii` exists but nothing calls it yet (R-0021 in `docs/fix/TRACEABILITY.md`).

@@ -86,7 +86,8 @@ export const ENV_DOCS: Record<keyof Env, EnvDoc> = {
   NODE_ENV: optional('development, production or test.'),
   EGRESS_MODE: optional('open, restricted or airgapped.'),
   EGRESS_ALLOWLIST: optional('Extra hosts allowed outbound, comma separated.'),
-  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: optional('Highest classification that may leave the network.'),
+  EXTERNAL_PROVIDER_ALLOWED_CLASSIFICATIONS: optional('Highest case classification whose text may leave the network: NONE, ROUTINE, SENSITIVE or RESTRICTED.'),
+  IN_BOUNDARY_HOSTS: optional('Hosts with a dot in their name that are still inside your network, comma separated.'),
 
   S3_REGION: optional('Storage region.'),
   S3_FORCE_PATH_STYLE: optional('true for local storage.'),

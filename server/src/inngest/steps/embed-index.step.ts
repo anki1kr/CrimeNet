@@ -1,8 +1,13 @@
 import prisma from '../../lib/db.js';
 import { getVectorStore } from '../../providers/vector-store.factory.js';
+import { withCaseData } from '../../security/case-data.js';
 import { OpenAIEmbeddingProvider } from '../../providers/embedding.provider.js';
 
-export async function embedAndIndexStep(input: { evidenceFileId: string; caseId: string }) {
+export function embedAndIndexStep(input: { evidenceFileId: string; caseId: string }) {
+  return withCaseData(input.caseId, () => embedAndIndex(input));
+}
+
+async function embedAndIndex(input: { evidenceFileId: string; caseId: string }) {
   const pendingNarratives = await prisma.caseNarrativeEmbedding.findMany({
     where: {
       evidenceFileId: input.evidenceFileId,

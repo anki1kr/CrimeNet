@@ -4,6 +4,7 @@ import { OpenAIEmbeddingProvider } from '../providers/embedding.provider.js';
 import { getRerankerProvider } from '../providers/reranker.provider.js';
 import { hybridSearchEnabled, toHybridQuery } from '../providers/sparse.provider.js';
 import { env } from '../env.js';
+import { withCaseData } from '../security/case-data.js';
 import prisma from '../lib/db.js';
 import { dropDecoys } from '../dlp/tripwire-scope.js';
 
@@ -13,10 +14,18 @@ export interface SemanticSearchResult {
   score?: number;
 }
 
-export async function searchCaseNarrative(
+export function searchCaseNarrative(
   caseId: string,
   queries: { retrievalQuery: string; rerankQuery: string },
   k: number = 5,
+): Promise<SemanticSearchResult[]> {
+  return withCaseData(caseId, () => search(caseId, queries, k));
+}
+
+async function search(
+  caseId: string,
+  queries: { retrievalQuery: string; rerankQuery: string },
+  k: number,
 ): Promise<SemanticSearchResult[]> {
   const namespace = `case:${caseId}`;
   const store = getVectorStore();
@@ -26,12 +35,12 @@ export async function searchCaseNarrative(
 
   // 1. Embed query
   const [denseVector] = await embeddingProvider.embed([queries.retrievalQuery]);
-  const search = hybridSearchEnabled()
+  const vectors = hybridSearchEnabled()
     ? await toHybridQuery(queries.retrievalQuery, denseVector!)
     : { vector: denseVector! };
 
   // 2. Query vector store
-  const rawResults = await store.query(namespace, { ...search, topK: fetchCount });
+  const rawResults = await store.query(namespace, { ...vectors, topK: fetchCount });
 
   if (rawResults.length === 0) return [];
 

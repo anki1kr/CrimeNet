@@ -1,6 +1,8 @@
 import { inngest } from '../inngest/client.js';
+import { AppError } from '../types/app-error.js';
 import prisma from '../lib/db.js';
 import { runTextLlm } from '../lib/llm-harness.js';
+import { withCaseData } from '../security/case-data.js';
 import { logger } from '../utils/logger.js';
 
 export const memoryConsolidationJob = inngest.createFunction(
@@ -21,11 +23,16 @@ export const memoryConsolidationJob = inngest.createFunction(
       for (const t of threads) {
         if (t.messages.length > 20) {
           const contentToSummarize = t.messages.map((m: any) => `${m.role}: ${m.content}`).join('\n');
-          const summaryText = await runTextLlm({
+          const summaryText = await withCaseData(t.caseId, () => runTextLlm({
             prompt: `Summarize the following chat thread:\n\n{context}`,
             input: { context: contentToSummarize },
             context: 'memory-consolidation'
+          })).catch((error: unknown) => {
+            // One case whose text may not leave must not stop the summaries of the others.
+            if (error instanceof AppError && error.statusCode === 403) return null;
+            throw error;
           });
+          if (summaryText === null) continue;
           
           await prisma.threadSummary.upsert({
             where: { threadId: t.id },

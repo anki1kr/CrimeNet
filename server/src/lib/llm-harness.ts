@@ -21,12 +21,16 @@ import { featureState } from '../config/features.js';
  * Applies API keys, timeouts, and max retry limits from the environment.
  */
 import { DefaultLLMProvider } from '../providers/llm.provider.js';
+import { assertMayLeave } from '../utils/fetch.js';
 
 const llmProvider = new DefaultLLMProvider();
 
 export function getHarnessLlm(overrides?: { temperature?: number }) {
   return llmProvider.getHarnessLlm(overrides);
 }
+
+/** Said here first: the model's client would retry the refusal and report it as a lost connection. */
+const checkBoundary = () => assertMayLeave(env.LLM_BASE_URL || 'https://api.openai.com/v1');
 
 // ── Circuit Breaker State ──
 let consecutiveFailures = 0;
@@ -75,6 +79,7 @@ export async function runStructuredLlm<T>({
   input: Record<string, any>;
   context: string;
 }): Promise<T> {
+  await checkBoundary();
   // Tool calling is what compatible endpoints have in common. Their JSON-schema modes differ: some
   // reject an optional field, others a field of any type.
   const llm = getHarnessLlm().withStructuredOutput(schema, { method: 'functionCalling' });
@@ -109,6 +114,7 @@ export async function runTextLlm({
   input: Record<string, any>;
   context: string;
 }): Promise<string> {
+  await checkBoundary();
   const llm = getHarnessLlm();
   const promptTemplate =
     typeof prompt === 'string' ? PromptTemplate.fromTemplate(prompt) : prompt;

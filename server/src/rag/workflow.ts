@@ -1,3 +1,4 @@
+import { withCaseData } from '../security/case-data.js';
 import { StateGraph, END, START, Command } from '@langchain/langgraph';
 import { RagGraphAnnotation, type RagGraphState } from './state.js';
 import { AppError } from '../types/app-error.js';
@@ -206,7 +207,7 @@ export async function submitChatQuery(
     groundednessScore: null,
   };
 
-  await agenticRagApp.invoke(stateUpdate, config);
+  await withCaseData(caseId, () => agenticRagApp.invoke(stateUpdate, config));
 
   const snapshot = await agenticRagApp.getState(config);
   if (snapshot.next && snapshot.next.length > 0) {
@@ -274,7 +275,8 @@ export async function resumeChatQuery(threadId: string, decision: 'approve' | 'r
   if (deciding.has(threadId)) throw AppError.conflict(409, 'This change is already being decided.');
   deciding.add(threadId);
   try {
-    await agenticRagApp.invoke(new Command({ resume: { decision, by: approverId } }), config);
+    const { caseId } = snapshot.values as RagGraphState;
+    await withCaseData(caseId, () => agenticRagApp.invoke(new Command({ resume: { decision, by: approverId } }), config));
   } finally {
     deciding.delete(threadId);
   }
