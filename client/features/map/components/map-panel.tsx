@@ -37,13 +37,13 @@ export interface MapPanelProps {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function riskColor(score: number): string {
-  if (score >= 0.66) return 'bg-destructive/20 text-destructive border-destructive/30';
+  if (score > 0.66) return 'bg-destructive/20 text-destructive border-destructive/30';
   if (score >= 0.33) return 'bg-amber-500/20 text-amber-700 border-amber-500/30 dark:text-amber-400';
   return 'bg-emerald-500/20 text-emerald-700 border-emerald-500/30 dark:text-emerald-400';
 }
 
 function riskLabel(score: number): string {
-  if (score >= 0.66) return 'High';
+  if (score > 0.66) return 'High';
   if (score >= 0.33) return 'Moderate';
   return 'Low';
 }

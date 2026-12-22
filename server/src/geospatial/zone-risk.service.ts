@@ -61,8 +61,9 @@ function timeDecay(ageInDays: number): number {
 }
 
 export function toRisk(rawScore: number): { riskScore: number; band: RiskBand } {
-  const riskScore = Math.min(rawScore / FULL_SCORE, 1);
-  const band: RiskBand = riskScore >= 0.66 ? 'RED' : riskScore >= 0.33 ? 'AMBER' : 'GREEN';
+  // Four places, so a raw 3.3 is 0.33 and not 0.32999..., which would fall in the band below.
+  const riskScore = Math.round(Math.min(rawScore / FULL_SCORE, 1) * 10_000) / 10_000;
+  const band: RiskBand = riskScore > 0.66 ? 'RED' : riskScore >= 0.33 ? 'AMBER' : 'GREEN';
   return { riskScore, band };
 }
 

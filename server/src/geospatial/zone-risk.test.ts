@@ -14,4 +14,11 @@ describe('zone scoring', () => {
     expect(toRisk(10)).toEqual({ riskScore: 1, band: 'RED' });
     expect(toRisk(40).riskScore).toBe(1);
   });
+
+  it('puts 0.33 and 0.66 in amber and starts red above 0.66', () => {
+    expect(toRisk(3.29).band).toBe('GREEN');
+    expect(toRisk(3.3)).toEqual({ riskScore: 0.33, band: 'AMBER' });
+    expect(toRisk(6.6)).toEqual({ riskScore: 0.66, band: 'AMBER' });
+    expect(toRisk(6.61).band).toBe('RED');
+  });
 });
