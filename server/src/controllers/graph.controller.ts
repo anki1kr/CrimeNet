@@ -10,6 +10,7 @@ import {
 import {
   explainCentrality,
   explainCommunity,
+  explainFrequencyAnomaly,
   explainLinkPrediction,
   explainTransactionAnomaly,
 } from '../explainability/graph-explainer.service.js';
@@ -141,13 +142,11 @@ export async function getAnomalies(req: Request, res: Response): Promise<void> {
   const caseId = req.params.caseId as string;
   if (!caseId) throw AppError.badRequest(400, 'caseId is required');
 
-  const [rawTxnAnomalies] = await Promise.all([
-    detectTransactionAnomalies(caseId),
-  ]);
-
-  const transactionAnomalies = rawTxnAnomalies.map(explainTransactionAnomaly);
-
-  AppResponse.ok(res, 'Anomalies detected.', { transactionAnomalies });
+  const { amounts, busyDays } = await detectTransactionAnomalies(caseId);
+  AppResponse.ok(res, 'Anomalies detected.', {
+    transactionAnomalies: amounts.map(explainTransactionAnomaly),
+    frequencyAnomalies: busyDays.map(explainFrequencyAnomaly),
+  });
 }
 
 // ── Edges ────────────────────────────────────────────────────────────────────

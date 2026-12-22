@@ -33,7 +33,7 @@ const graph: CaseGraph = {
   communities: ready([]),
   predictions: ready([{ data: { node1Id: 'a', node1Name: 'Asha', node2Id: 'b', node2Name: 'Bilal', commonNeighbors: 1, jaccardScore: 1, adamicAdarScore: 1.44 }, explanation: 'One shared connection.' }]),
   anomalies: ready({
-    transactionAnomalies: [{ data: { transactionId: 't1', fromAccountId: 'x', toAccountId: 'y', amount: 900000, occurredAt: '2026-01-05T00:00:00.000Z', zScore: 4.2, isIqrOutlier: true, method: 'both' }, explanation: 'Far above the rest.' }],
+    transactionAnomalies: [{ data: { transactionId: 't1', fromAccountId: 'x', toAccountId: 'y', amount: 900000, occurredAt: '2026-01-05T00:00:00.000Z', zScore: 4.2, isIqrOutlier: true, method: 'both', comparedWith: 'account' }, explanation: 'Far above the rest.' }],
   }),
 };
 
@@ -71,6 +71,16 @@ describe('why is this flagged', () => {
     render(<ChartInspector {...base} pickedLink={transfer.id} findings={findingsFor({ link: transfer }, fresh, quiet)} />);
     expect(why()).toHaveTextContent('First in touch just before the incident');
     expect(why()).toHaveTextContent('5 Jan 2026');
+    expect(within(why()).getByRole('button', { name: 'f3.pdf' })).toBeInTheDocument();
+  });
+
+  it('explains a busy day on an account, with the file of that day', () => {
+    const busy = { data: { accountId: 'x', day: '2026-01-05', count: 9, usualPerDay: 0.3, daysCompared: 30, zScore: 12, isIqrOutlier: true, method: 'both' as const }, explanation: '9 transfers on one account.' };
+    const day = { ...graph, anomalies: ready({ transactionAnomalies: [], frequencyAnomalies: [busy] }) };
+    const node = chart.nodes.find((n) => n.id === 'x')!;
+    render(<ChartInspector {...base} pickedNode="x" findings={findingsFor({ node }, chart, day)} />);
+    expect(why()).toHaveTextContent('9 transfers in one day');
+    expect(why()).toHaveTextContent('against the 30 days before');
     expect(within(why()).getByRole('button', { name: 'f3.pdf' })).toBeInTheDocument();
   });
 

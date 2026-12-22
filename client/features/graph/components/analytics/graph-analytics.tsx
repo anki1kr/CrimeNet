@@ -15,7 +15,13 @@ export function GraphAnalytics({ graph }: { graph: CaseGraph }) {
     { key: 'centrality', findings: graph.centrality.status === 'ready' ? graph.centrality.data : [] },
     { key: 'communities', findings: graph.communities.status === 'ready' ? graph.communities.data : [] },
     { key: 'predictions', findings: graph.predictions.status === 'ready' ? graph.predictions.data : [] },
-    { key: 'anomalies', findings: graph.anomalies.status === 'ready' ? graph.anomalies.data.transactionAnomalies : [] },
+    {
+      key: 'anomalies',
+      findings:
+        graph.anomalies.status === 'ready'
+          ? [...(graph.anomalies.data.frequencyAnomalies ?? []), ...graph.anomalies.data.transactionAnomalies]
+          : [],
+    },
   ];
 
   return (

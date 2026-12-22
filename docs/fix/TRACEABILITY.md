@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 775 |
-| broken | 354 |
+| works | 776 |
+| broken | 353 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 578 | 242 | 68 | 2 | 1 | 221 |
+| server | 579 | 241 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -87,7 +87,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0050 | must | server | Centrality analytics provide degree, betweenness, eigenvector and PageRank. | broken | No eigenvector centrality (graph/analytics/centrality.service.ts:18) |
 | R-0051 | must | server | Community detection (Louvain or Girvan–Newman) assigns nodes to communities. | works | Community detection is implemented and wired (graph/analytics/community.service.ts:11) |
 | R-0052 | must | server | Link prediction returns scores using common-neighbors, Jaccard and Adamic-Adar. | works | Link prediction is implemented and wired (graph/analytics/link-prediction.service.ts:43) |
-| R-0053 | must | server | Transaction anomaly detection uses rolling z-score/IQR on amount and frequency (statistical, no trained model). | broken | Anomaly detection is amount only (graph/anomaly/anomaly-detection.service.ts:21) |
+| R-0053 | must | server | Transaction anomaly detection uses rolling z-score/IQR on amount and frequency (statistical, no trained model). | works | Amounts against the account's last 30 transfers and transfers a day against its last 30 days, by z-score and IQR (graph/anomaly/anomaly-detection.service.ts) [test] |
 | R-0054 | must | server | Communication anomaly detection uses sliding-window burst counts on call/message volume. | works | server/src/cdr/burst-sql.service.ts:10 and server/src/cdr/bursts.ts:11 sliding window, routed at server/src/routes/cdr.routes.ts:31 (no client screen calls it) |
 | R-0055 | must | server | A "new-edge-before-incident" heuristic flags edges first seen shortly before an incident date. | works | graph/anomaly/new-contacts.ts, shown on the link chart and the case overview |
 | R-0056 | should | server | Timeline analysis shows how the network changed over time. | works | server/src/routes/index.ts:84 mounts the case timeline, client/features/timeline/components/unified-timeline.tsx:60 reads it; link chart has a From/To filter |

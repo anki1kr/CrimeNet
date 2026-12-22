@@ -34,6 +34,18 @@ export type AnomalyRow = Explained<{
   zScore: number | null;
   isIqrOutlier: boolean;
   method: 'z_score' | 'iqr' | 'both';
+  comparedWith: 'account' | 'case';
+}>;
+export type BusyDayRow = Explained<{
+  accountId: string;
+  /** The day in India, as YYYY-MM-DD. */
+  day: string;
+  count: number;
+  usualPerDay: number;
+  daysCompared: number;
+  zScore: number | null;
+  isIqrOutlier: boolean;
+  method: 'z_score' | 'iqr' | 'both';
 }>;
 export interface CaseEdge {
   id: string;
@@ -100,7 +112,7 @@ export function useCaseGraph(caseId: string) {
     centrality: useDataset<CentralityRow[]>(caseId, 'centrality', isList),
     communities: useDataset<CommunityRow[]>(caseId, 'communities', isList),
     predictions: useDataset<PredictionRow[]>(caseId, 'link-predictions', isList),
-    anomalies: useDataset<{ transactionAnomalies: AnomalyRow[] }>(caseId, 'anomalies', (v) =>
+    anomalies: useDataset<{ transactionAnomalies: AnomalyRow[]; frequencyAnomalies?: BusyDayRow[] }>(caseId, 'anomalies', (v) =>
       isList((v as { transactionAnomalies?: unknown } | undefined)?.transactionAnomalies),
     ),
   };

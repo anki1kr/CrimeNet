@@ -14,11 +14,17 @@ export interface Picked {
 const TIES = new Set<ChartLink['kind']>(['seen-with', 'association']);
 
 const CENTRALITY = { pagerank: 'PageRank', degree: 'Degree', betweenness: 'Betweenness', eigenvector: 'Eigenvector' };
-const ANOMALY = {
-    z_score: 'Z-score against the other transfers on this case',
+const OUTLIER = {
+    z_score: 'Z-score',
     iqr: '1.5 times the interquartile range',
     both: 'Z-score and interquartile range',
 };
+const COMPARED = {
+    account: 'against the earlier transfers on the same account',
+    case: 'against the other transfers on this case',
+};
+/** The day in India, as YYYY-MM-DD. */
+const indiaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 
 /** Why the analysis says what it says about the picked box or line, down to the files. */
@@ -45,7 +51,7 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
             return {
                 key: `anomaly:${data.transactionId}`,
                 heading: `Unusual transfer of ${rupees.format(data.amount)}`,
-                method: ANOMALY[data.method],
+                method: `${OUTLIER[data.method]}, ${COMPARED[data.comparedWith]}`,
                 scores: [
                     ['Date', day.format(new Date(data.occurredAt))],
                     ...(data.zScore === null ? [] : [['Z-score', data.zScore.toFixed(2)] as [string, string]]),
@@ -102,7 +108,30 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
     }
 
     if (node?.kind === 'account') {
-        return unusual(anomalies.filter(({ data }) => data.fromAccountId === node.id || data.toAccountId === node.id));
+        const busy = graph.anomalies.status === 'ready' ? (graph.anomalies.data.frequencyAnomalies ?? []) : [];
+        const transfers = chart.links
+            .filter((l) => l.kind === 'money' && (l.source === node.id || l.target === node.id))
+            .flatMap((l) => l.events);
+        return [
+            ...busy
+                .filter(({ data }) => data.accountId === node.id)
+                .map(({ data, explanation }): ChartFinding => ({
+                    key: `busy-day:${data.day}`,
+                    heading: `${data.count} transfers in one day`,
+                    method: `${OUTLIER[data.method]}, against the ${data.daysCompared} days before`,
+                    scores: [
+                        ['Date', day.format(new Date(data.day))],
+                        ['Usual transfers a day', data.usualPerDay.toFixed(1)],
+                        ...(data.zScore === null ? [] : [['Z-score', data.zScore.toFixed(2)] as [string, string]]),
+                    ],
+                    explanation,
+                    sources: files(
+                        transfers.filter((e) => indiaDay.format(new Date(e.at)) === data.day).flatMap((e) => e.evidenceId ?? []),
+                    ),
+                    basis: 'the transfers of that day',
+                })),
+            ...unusual(anomalies.filter(({ data }) => data.fromAccountId === node.id || data.toAccountId === node.id)),
+        ];
     }
     if (node?.kind !== 'person') return [];
 

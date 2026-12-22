@@ -1,7 +1,7 @@
 import type { CentralityResult } from '../graph/analytics/centrality.service.js';
 import type { CommunityMember } from '../graph/analytics/community.service.js';
 import type { LinkPrediction } from '../graph/analytics/link-prediction.service.js';
-import type { TransactionAnomaly } from '../graph/anomaly/anomaly-detection.service.js';
+import type { FrequencyAnomaly, TransactionAnomaly } from '../graph/anomaly/anomaly-detection.service.js';
 
 export interface Explained<T> {
   data: T;
@@ -57,25 +57,27 @@ export function explainLinkPrediction(result: LinkPrediction): Explained<LinkPre
   };
 }
 
-/**
- * Generates human-readable explanations for transaction anomalies.
- */
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+function reasons(result: { zScore: number | null; isIqrOutlier: boolean; method: string }): string {
+  const found: string[] = [];
+  if (result.zScore !== null && result.method !== 'iqr') found.push(`its z-score is ${result.zScore.toFixed(2)}`);
+  if (result.isIqrOutlier) found.push('it is outside 1.5 times the interquartile range');
+  return found.join(' and ');
+}
+
 export function explainTransactionAnomaly(result: TransactionAnomaly): Explained<TransactionAnomaly> {
-  const reasons: string[] = [];
-  if (result.zScore !== null && result.zScore > 3) {
-    reasons.push(`a Z-Score of ${result.zScore.toFixed(2)} (>3σ deviation)`);
-  }
-  if (result.isIqrOutlier) {
-    reasons.push(`failing the 1.5×IQR boundary test`);
-  }
-
-  const amt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(result.amount);
-  const reasonText = reasons.length > 0 ? reasons.join(' and ') : 'unusual volume';
-
+  const against =
+    result.comparedWith === 'account' ? 'the earlier transfers on the same account' : 'the other transfers on this case';
   return {
     data: result,
-    explanation: `Transaction of ${amt} flagged as anomalous due to ${reasonText}.`,
+    explanation: `Transfer of ${rupees.format(result.amount)} stands out against ${against}: ${reasons(result)}.`,
   };
 }
 
-
+export function explainFrequencyAnomaly(result: FrequencyAnomaly): Explained<FrequencyAnomaly> {
+  return {
+    data: result,
+    explanation: `${result.count} transfers on one account on ${result.day}. It had ${result.usualPerDay.toFixed(1)} a day in the ${result.daysCompared} days before: ${reasons(result)}.`,
+  };
+}
