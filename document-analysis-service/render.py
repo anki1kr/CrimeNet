@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 import limits
 from auth import verify_internal_key
-from text_page import render_text_page
+from text_page import readable_json, render_text_page
 
 router = APIRouter()
 
@@ -86,6 +86,8 @@ def _rasterize_page(file_bytes: bytes, mime_type: str, page: int, dpi: int) -> I
                 os.remove(tmp_path)
     elif mime_type == "text/plain":
         return render_text_page(file_bytes, page, dpi)
+    elif mime_type == "application/json":
+        return render_text_page(readable_json(file_bytes), page, dpi)
     else:
         # Image file (PNG, JPEG, TIFF, etc.)
         img = limits.open_image(file_bytes).convert("RGBA")
@@ -197,6 +199,8 @@ async def render_page(
         mime_type = "application/pdf"
     elif lower_key.endswith((".txt", ".csv")):
         mime_type = "text/plain"
+    elif lower_key.endswith(".json"):
+        mime_type = "application/json"
     else:
         mime_type = "image/jpeg"
 

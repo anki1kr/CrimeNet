@@ -7,9 +7,9 @@ import { Integrity, ReadDetails, Steps } from './file-facts';
 import { PageView } from './page-view';
 
 const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
-export const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff', 'text/plain', 'text/csv'];
+export const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff', 'text/plain', 'text/csv', 'application/json'];
 /** Kinds the server draws as more than one page. */
-export const PAGED = ['application/pdf', 'text/plain', 'text/csv'];
+export const PAGED = ['application/pdf', 'text/plain', 'text/csv', 'application/json'];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

@@ -24,7 +24,7 @@ interface IngestArgs {
   sourceType?: EvidenceSourceType;
 }
 
-const ALLOWED_EXTS = ['.pdf', '.docx', '.doc', '.xlsx', '.xls', '.csv', '.txt', '.jpeg', '.jpg', '.png', '.webp', '.tiff', '.heic', '.svg'];
+const ALLOWED_EXTS = ['.pdf', '.docx', '.doc', '.xlsx', '.xls', '.csv', '.txt', '.json', '.jpeg', '.jpg', '.png', '.webp', '.tiff', '.heic', '.svg'];
 const ALLOWED_MIMES = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -33,6 +33,7 @@ const ALLOWED_MIMES = [
   'application/vnd.ms-excel',
   'text/csv',
   'text/plain',
+  'application/json',
   'image/jpeg',
   'image/png',
   'image/webp',
@@ -145,9 +146,13 @@ export async function ingest({
   if (declaredMime === 'application/vnd.ms-excel' && extname(fileName).toLowerCase() === '.csv' && isText) {
     declaredMime = 'text/csv';
   }
+  // Some systems send a .json file with no type or as plain bytes.
+  if (extname(fileName).toLowerCase() === '.json' && isText && (!declaredMime || declaredMime === 'application/octet-stream' || declaredMime === 'text/json')) {
+    declaredMime = 'application/json';
+  }
   if (declaredMime === 'image/svg+xml' && headBuffer.toString().includes('<svg')) {
     detectedMime = 'image/svg+xml';
-  } else if (declaredMime === 'text/csv' || declaredMime === 'text/plain') {
+  } else if (declaredMime === 'text/csv' || declaredMime === 'text/plain' || declaredMime === 'application/json') {
     // text files don't have magic bytes always
     if (!headBuffer.includes(0x00)) {
       detectedMime = declaredMime; // assume text if no null bytes
@@ -214,6 +219,8 @@ export async function ingest({
   
   if (detectedMime.startsWith('image/')) {
     suggested = 'PHOTO';
+  } else if (detectedMime === 'application/json') {
+    suggested = 'SOCIAL_MEDIA';
   } else if (headStr.includes('caller') || headStr.includes('imei') || headStr.includes('cell_id')) {
     suggested = 'CDR';
   } else if (headStr.includes('account') && (headStr.includes('balance') || headStr.includes('transaction') || headStr.includes('deposit'))) {

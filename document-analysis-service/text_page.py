@@ -3,6 +3,8 @@ Draws a page of a plain-text evidence file, so it can be watermarked like a scan
 Latin and Devanagari are drawn with their own fonts, run by run, because one font
 does not hold both.
 """
+import json
+
 from PIL import Image, ImageDraw, ImageFont
 
 PAGE_WIDTH_IN, PAGE_HEIGHT_IN, MARGIN_IN = 8.27, 11.69, 0.7
@@ -16,6 +18,15 @@ def _decode(data: bytes) -> str:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         return data.decode("cp1252", errors="replace")
+
+
+def readable_json(data: bytes) -> bytes:
+    """A JSON export laid out one field per line, so a file saved on one line can be read on a page."""
+    try:
+        parsed = json.loads(_decode(data))
+    except ValueError:
+        return data
+    return json.dumps(parsed, indent=2, ensure_ascii=False).encode("utf-8")
 
 
 def _font(name: str, size: int):
@@ -50,9 +61,12 @@ def _width(line: str, fonts) -> float:
 
 def _wrap(text: str, fonts, limit: int):
     for paragraph in text.replace("\t", "    ").splitlines() or [""]:
+        # Leading spaces are kept on the first line, so nesting in a laid-out export still shows.
+        body = paragraph.lstrip(" ")
+        indent = paragraph[: len(paragraph) - len(body)]
         line = ""
-        for word in paragraph.split(" "):
-            candidate = f"{line} {word}" if line else word
+        for word in body.split(" "):
+            candidate = f"{line} {word}" if line else indent + word
             if _width(candidate, fonts) <= limit:
                 line = candidate
                 continue

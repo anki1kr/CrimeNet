@@ -26,3 +26,4 @@ import './image/chunk-image.js';
 import './doc/chunk-doc.js';
 import './csv/csv.parser.js';
 import './text/chunk-text.js';
+import './json/chunk-json.js';

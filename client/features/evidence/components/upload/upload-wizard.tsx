@@ -80,7 +80,7 @@ export function UploadWizard({ caseId }: { caseId: string }) {
       >
         <UploadCloud className="h-8 w-8 text-muted-foreground" />
         <span className="font-medium">Choose evidence files or drop them here</span>
-        <span className="text-xs text-muted-foreground">PDF, images, Word documents and CSV</span>
+        <span className="text-xs text-muted-foreground">PDF, images, Word documents, CSV and JSON exports</span>
         <input
           type="file"
           multiple

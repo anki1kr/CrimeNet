@@ -130,3 +130,17 @@ def test_watermark_keeps_its_opacity():
     # Red at WATERMARK_OPACITY over white lowers green to 255 - opacity where the text is solid.
     lowest_green = marked.getchannel("G").getextrema()[0]
     assert lowest_green <= 255 - WATERMARK_OPACITY + 5
+
+
+def test_readable_json_lays_out_one_line_exports():
+    from text_page import readable_json
+    laid_out = readable_json('{"posts":[{"author":"रवि","text":"Meet at 9"}]}'.encode("utf-8")).decode("utf-8")
+    assert laid_out.splitlines()[:3] == ["{", '  "posts": [', "    {"]
+    assert '"author": "रवि"' in laid_out
+    assert readable_json(b'{"broken": [') == b'{"broken": ['
+
+
+def test_text_page_keeps_leading_indent():
+    from text_page import _wrap, _font, LATIN_FONT, DEVANAGARI_FONT
+    fonts = {False: _font(LATIN_FONT, 20), True: _font(DEVANAGARI_FONT, 20)}
+    assert list(_wrap('{\n  "a": [\n    1\n  ]\n}', fonts, 800)) == ["{", '  "a": [', "    1", "  ]", "}"]
