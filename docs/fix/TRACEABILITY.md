@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 757 |
-| broken | 372 |
+| works | 758 |
+| broken | 371 |
 | missing | 123 |
 | stub | 6 |
 | mocked | 1 |
@@ -28,7 +28,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | face-recognition-service | 18 | 4 | 1 | 0 | 0 | 8 |
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
-| ner-service | 28 | 8 | 7 | 0 | 0 | 2 |
+| ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
 | server | 561 | 259 | 69 | 2 | 1 | 220 |
 
 ## Rows
@@ -69,7 +69,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0032 | must | server | Adding a new source type needs only a new parser registration; orchestration code is unchanged. | broken | Orchestration still routes by hard-coded MIME checks, not by parser registration (inngest/functions/process-evidence.ts:47) |
 | R-0033 | must | infra | No ingestion route is reachable from outside without passing the zero-trust gateway. | broken | Gateway token check is written (server/src/security/zero-trust-gateway.middleware.ts:9) but no file imports it and no proxy fronts the evidence routes (server/src/routes/evidence.routes.ts:10) |
 | R-0034 | must | ner-service | NER returns these entity types: person name/alias, phone number, vehicle plate, location, organization, weapon, date/event. | works | ner-service/rules.py:71 plate/phone; ner-service/models.py:23 person, location, organization, weapon, date [read] |
-| R-0035 | must | ner-service | Vehicle-plate extraction handles the Indian format and applies fuzzy OCR correction (e.g. O/0, I/1 confusion). | broken | ner-service/rules.py:71,86 matches plates but nothing corrects O/0 or I/1 confusion |
+| R-0035 | must | ner-service | Vehicle-plate extraction handles the Indian format and applies fuzzy OCR correction (e.g. O/0, I/1 confusion). | works | Delhi plates are read and O/0, I/1 slips in the digits corrected with less confidence (ner-service/rules.py, models.py); seen on the running stack 2026-12-22 [test] |
 | R-0036 | must | ner-service | Relation extraction returns relations for "X called Y", "X transferred money to Y", "X seen at location Z with W". | works | Called, transferred, seen-at and seen-with relations, English only (ner-service/relations.py and its tests) [test] |
 | R-0037 | must | server | NER output is passed to entity resolution (C.1) and is available as the fallback name signal for face identity (Module G). | superseded | NER names feed entity resolution; the face name fallback was dropped by decision D-054 (inngest/steps/link-entities.step.ts:62) |
 | R-0038 | could | ner-service | Indic-language (Hindi/regional) NER is supported. | works | ner-service/models.py:7-20 runs IndicNER for Indic languages when the model loads [read] |
