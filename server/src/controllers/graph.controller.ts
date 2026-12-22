@@ -37,6 +37,14 @@ async function withoutProtectedNames<T extends object>(caseId: string, rows: T[]
   });
 }
 
+/** An owner or a tie may be known from another case's file; that case's file is not named here. */
+async function withOwnFiles<T extends { sourceEvidenceIds: string[] }>(caseId: string, rows: T[]): Promise<T[]> {
+  const ids = [...new Set(rows.flatMap((row) => row.sourceEvidenceIds))];
+  const own = await prisma.evidenceFile.findMany({ where: { id: { in: ids }, caseId }, select: { id: true } });
+  const known = new Set(own.map((file) => file.id));
+  return rows.map((row) => ({ ...row, sourceEvidenceIds: row.sourceEvidenceIds.filter((id) => known.has(id)) }));
+}
+
 // ── Analytics Polling Helper ──────────────────────────────────────────────────
 
 async function getOrComputeAnalytics(caseId: string, kind: string, topK?: number) {
@@ -86,7 +94,7 @@ export async function getCentrality(req: Request, res: Response): Promise<void> 
     return { ...explained, photoR2Key: photoMap.get(r.personId) };
   });
   
-  AppResponse.ok(res, 'Centrality scores computed.', results);
+  AppResponse.ok(res, 'Centrality scores computed.', await withOwnFiles(caseId, results));
 }
 
 // ── Communities ──────────────────────────────────────────────────────────────
@@ -111,7 +119,7 @@ export async function getCommunities(req: Request, res: Response): Promise<void>
   
   const results = rawResults.map(r => explainCommunity(r, sizes.get(r.communityId)!));
   
-  AppResponse.ok(res, 'Communities detected.', results);
+  AppResponse.ok(res, 'Communities detected.', await withOwnFiles(caseId, results));
 }
 
 // ── Link prediction ──────────────────────────────────────────────────────────
@@ -133,7 +141,7 @@ export async function getLinkPredictions(req: Request, res: Response): Promise<v
   const rawResults = await withoutProtectedNames(caseId, analytics.payload as any[]);
   const results = rawResults.map(explainLinkPrediction);
   
-  AppResponse.ok(res, 'Link predictions computed.', results);
+  AppResponse.ok(res, 'Link predictions computed.', await withOwnFiles(caseId, results));
 }
 
 // ── Anomalies ────────────────────────────────────────────────────────────────

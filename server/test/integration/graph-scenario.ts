@@ -27,13 +27,13 @@ const SEED = `
          (pa3)-[:INVOLVED_IN {caseId: $caseA}]->(a), (pa4)-[:INVOLVED_IN {caseId: $caseA}]->(a),
          (pb1)-[:INVOLVED_IN {caseId: $caseB}]->(b)
   CREATE (ph1:Phone {id: $ph1, number: '1'}), (ph2:Phone {id: $ph2, number: '2'}), (phb:Phone {id: $phb, number: '3'})
-  CREATE (pa1)-[:OWNS {id: 'own1'}]->(ph1), (pa2)-[:OWNS {id: 'own2', caseId: $caseB}]->(ph2),
+  CREATE (pa1)-[:OWNS {id: 'own1', sourceEvidenceId: 'file-own1'}]->(ph1), (pa2)-[:OWNS {id: 'own2', caseId: $caseB}]->(ph2),
          (pb1)-[:OWNS {id: 'own3'}]->(phb)
-  CREATE (ph1)-[:CALLED {id: 'call-a', caseId: $caseA, occurredAt: '2026-05-01T00:00:00.000Z'}]->(ph2),
+  CREATE (ph1)-[:CALLED {id: 'call-a', caseId: $caseA, sourceEvidenceId: 'file-call', occurredAt: '2026-05-01T00:00:00.000Z'}]->(ph2),
          (ph2)-[:CALLED {id: 'call-b', caseId: $caseB, occurredAt: '2026-05-02T00:00:00.000Z'}]->(phb)
-  CREATE (pa2)-[:ASSOCIATED_WITH {id: 'as23'}]->(pa3), (pa2)-[:ASSOCIATED_WITH {id: 'as24', caseId: $caseB}]->(pa4),
+  CREATE (pa2)-[:ASSOCIATED_WITH {id: 'as23', sourceEvidenceId: 'file-23'}]->(pa3), (pa2)-[:ASSOCIATED_WITH {id: 'as24', caseId: $caseB, sourceEvidenceId: 'file-24'}]->(pa4),
          (pa3)-[:ASSOCIATED_WITH {id: 'as3x'}]->(pb1), (pa4)-[:ASSOCIATED_WITH {id: 'as4x', caseId: $caseA}]->(pb1),
-         (pa1)-[:CO_OCCURRED_WITH {id: 'co13b', caseId: $caseB}]->(pa3)
+         (pa1)-[:CO_OCCURRED_WITH {id: 'co13b', caseId: $caseB, sourceEvidenceId: 'file-other-case'}]->(pa3)
   CREATE (ac1:BankAccount {id: $ac1, accountNumber: '11'}), (ac2:BankAccount {id: $ac2, number: '22'}),
          (ac3:BankAccount {id: $ac3, number: '33'}), (ac4:BankAccount {id: $ac4, number: '44'})
   CREATE (pa1)-[:OWNS {id: 'own4'}]->(ac1)
@@ -91,11 +91,16 @@ export async function graphScenario(run: CypherRunner): Promise<Check[]> {
   check('centrality people', central.map((r) => r.personId).sort(), [PA1, PA2, PA3, PA4].sort());
   check('centrality top', central[0]?.personId, PA2);
   check('centrality degree of the hub', central[0]?.degreeScore, 3);
+  check('files behind the hub', central[0]?.sourceEvidenceIds, ['file-23', 'file-24', 'file-call', 'file-own1']);
+  const eigen = new Map(central.map((r) => [r.personId, r.eigenvectorScore]));
+  check('eigenvector is highest at the hub', [PA1, PA3, PA4].every((id) => eigen.get(id)! > 0 && eigen.get(id)! < eigen.get(PA2)!), true);
   const communities = await getCaseCommunities(CASE_A, run);
   check('community people', communities.map((r) => r.personId).sort(), [PA1, PA2, PA3, PA4].sort());
+  check('community fit', communities.every((r) => Number.isFinite(r.modularity)), true);
 
   const links = await predictLinks(CASE_A, 5, run);
   check('link prediction', links.map((l) => [l.node1Id, l.node2Id]), [[PA3, PA4]]);
+  check('files behind a possible link', links[0]?.sourceEvidenceIds, ['file-23', 'file-24']);
   check('analysis of an empty case', await getCaseCentrality(cuid('nocase'), run), []);
   return checks;
 }

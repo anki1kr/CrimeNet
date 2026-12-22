@@ -6,6 +6,10 @@ import { INLINE_ERRORS } from '@/lib/api/inline-errors';
 export interface Explained<T> {
   data: T;
   explanation: string;
+  algorithm: string;
+  score: number | null;
+  /** The files whose records went into it. */
+  sourceEvidenceIds: string[];
 }
 export type CentralityRow = Explained<{
   personId: string;
@@ -14,8 +18,9 @@ export type CentralityRow = Explained<{
   algorithm: 'degree' | 'betweenness' | 'eigenvector' | 'pagerank';
   degreeScore: number;
   betweennessScore: number;
+  eigenvectorScore: number;
 }>;
-export type CommunityRow = Explained<{ personId: string; fullName: string | null; communityId: number }>;
+export type CommunityRow = Explained<{ personId: string; fullName: string | null; communityId: number; modularity: number }>;
 export type PredictionRow = Explained<{
   node1Id: string;
   node1Name: string | null;

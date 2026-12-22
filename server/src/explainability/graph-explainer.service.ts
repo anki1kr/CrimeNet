@@ -6,6 +6,10 @@ import type { FrequencyAnomaly, TransactionAnomaly } from '../graph/anomaly/anom
 export interface Explained<T> {
   data: T;
   explanation: string;
+  algorithm: string;
+  score: number | null;
+  /** The files whose records went into it. */
+  sourceEvidenceIds: string[];
 }
 
 /**
@@ -30,7 +34,7 @@ export function explainCentrality(result: CentralityResult): Explained<Centralit
       explanation = `Centrality score of ${scoreFmt} via ${result.algorithm}.`;
   }
 
-  return { data: result, explanation };
+  return { data: result, explanation, algorithm: result.algorithm, score: result.score, sourceEvidenceIds: result.sourceEvidenceIds };
 }
 
 /**
@@ -40,6 +44,9 @@ export function explainCommunity(result: CommunityMember, communitySize: number)
   return {
     data: result,
     explanation: `Assigned to Community #${result.communityId} via the Louvain algorithm. This community contains ${communitySize} strongly connected members.`,
+    algorithm: 'louvain',
+    score: result.modularity,
+    sourceEvidenceIds: result.sourceEvidenceIds,
   };
 }
 
@@ -53,7 +60,10 @@ export function explainLinkPrediction(result: LinkPrediction): Explained<LinkPre
 
   return {
     data: result,
-    explanation: `Predicted link based on ${cn} shared connections. Jaccard similarity is ${jaccard}, and Adamic-Adar score is ${aa}, indicating a high likelihood of an unrecorded relationship.`,
+    explanation: `Predicted link based on ${cn} shared connections. Jaccard similarity is ${jaccard}, and Adamic-Adar score is ${aa}, from the people they share. It is a reason to look, not a recorded link.`,
+    algorithm: 'jaccard_adamic_adar',
+    score: result.jaccardScore,
+    sourceEvidenceIds: result.sourceEvidenceIds,
   };
 }
 
@@ -72,6 +82,9 @@ export function explainTransactionAnomaly(result: TransactionAnomaly): Explained
   return {
     data: result,
     explanation: `Transfer of ${rupees.format(result.amount)} stands out against ${against}: ${reasons(result)}.`,
+    algorithm: result.method,
+    score: result.zScore,
+    sourceEvidenceIds: result.sourceEvidenceIds,
   };
 }
 
@@ -79,5 +92,8 @@ export function explainFrequencyAnomaly(result: FrequencyAnomaly): Explained<Fre
   return {
     data: result,
     explanation: `${result.count} transfers on one account on ${result.day}. It had ${result.usualPerDay.toFixed(1)} a day in the ${result.daysCompared} days before: ${reasons(result)}.`,
+    algorithm: result.method,
+    score: result.zScore,
+    sourceEvidenceIds: result.sourceEvidenceIds,
   };
 }

@@ -21,6 +21,7 @@ export interface TransactionAnomaly {
   isIqrOutlier: boolean;
   method: Method;
   comparedWith: 'account' | 'case';
+  sourceEvidenceIds: string[];
 }
 
 export interface FrequencyAnomaly {
@@ -35,6 +36,7 @@ export interface FrequencyAnomaly {
   isIqrOutlier: boolean;
   method: Method;
   transactionIds: string[];
+  sourceEvidenceIds: string[];
 }
 
 interface Transfer {
@@ -43,6 +45,7 @@ interface Transfer {
   toAccountId: string | null;
   amount: number;
   occurredAt: Date;
+  sourceEvidenceId: string | null;
 }
 
 const WINDOW = 30;
@@ -85,6 +88,9 @@ function judge(value: number, base: Baseline, zThreshold: number) {
   return { zScore, isIqrOutlier, method };
 }
 
+const filesOf = (transfers: Transfer[]) =>
+  [...new Set(transfers.flatMap((t) => t.sourceEvidenceId ?? []))].sort();
+
 const accountsOf = (t: Transfer) =>
   [...new Set([t.fromAccountId, t.toAccountId])].filter((id): id is string => id !== null);
 
@@ -113,6 +119,7 @@ export function unusualAmounts(transfers: Transfer[], zThreshold = 3): Transacti
         occurredAt: t.occurredAt,
         ...verdicts[0],
         comparedWith,
+        sourceEvidenceIds: filesOf([t]),
       });
     }
     for (const id of accounts) earlier.set(id, [...(earlier.get(id) ?? []), t.amount].slice(-WINDOW));
@@ -121,14 +128,14 @@ export function unusualAmounts(transfers: Transfer[], zThreshold = 3): Transacti
 }
 
 export function busyDays(transfers: Transfer[], zThreshold = 3): FrequencyAnomaly[] {
-  const byAccount = new Map<string, Map<number, string[]>>();
+  const byAccount = new Map<string, Map<number, Transfer[]>>();
   for (const t of transfers) {
     const day = indiaDay(t.occurredAt);
     for (const id of accountsOf(t)) {
-      const days = byAccount.get(id) ?? new Map<number, string[]>();
-      const ids = days.get(day) ?? [];
-      ids.push(t.id);
-      days.set(day, ids);
+      const days = byAccount.get(id) ?? new Map<number, Transfer[]>();
+      const sameDay = days.get(day) ?? [];
+      sameDay.push(t);
+      days.set(day, sameDay);
       byAccount.set(id, days);
     }
   }
@@ -136,22 +143,23 @@ export function busyDays(transfers: Transfer[], zThreshold = 3): FrequencyAnomal
   const found: FrequencyAnomaly[] = [];
   for (const [accountId, days] of byAccount) {
     const firstDay = Math.min(...days.keys());
-    for (const [day, transactionIds] of days) {
+    for (const [day, onDay] of days) {
       const daysCompared = Math.min(WINDOW, day - firstDay);
-      if (transactionIds.length < MIN_IN_A_DAY || daysCompared < MIN_DAYS) continue;
+      if (onDay.length < MIN_IN_A_DAY || daysCompared < MIN_DAYS) continue;
       // A day without a transfer counts as zero.
       const before = Array.from({ length: daysCompared }, (_, i) => days.get(day - 1 - i)?.length ?? 0);
       const base = baselineOf(before);
-      const verdict = judge(transactionIds.length, base, zThreshold);
-      if (!verdict || transactionIds.length < base.mean) continue;
+      const verdict = judge(onDay.length, base, zThreshold);
+      if (!verdict || onDay.length < base.mean) continue;
       found.push({
         accountId,
         day: new Date(day * DAY_MS).toISOString().slice(0, 10),
-        count: transactionIds.length,
+        count: onDay.length,
         usualPerDay: base.mean,
         daysCompared,
         ...verdict,
-        transactionIds,
+        transactionIds: onDay.map((t) => t.id),
+        sourceEvidenceIds: filesOf(onDay),
       });
     }
   }
@@ -164,7 +172,7 @@ export async function detectTransactionAnomalies(
   const rows = await prisma.transaction.findMany({
     where: { caseId },
     orderBy: { occurredAt: 'asc' },
-    select: { id: true, fromAccountId: true, toAccountId: true, amount: true, occurredAt: true },
+    select: { id: true, fromAccountId: true, toAccountId: true, amount: true, occurredAt: true, sourceEvidenceId: true },
   });
   const transfers = rows.map((row) => ({ ...row, amount: Number(row.amount) }));
   return { amounts: unusualAmounts(transfers), busyDays: busyDays(transfers) };

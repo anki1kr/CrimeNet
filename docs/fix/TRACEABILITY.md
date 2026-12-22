@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 778 |
-| broken | 351 |
+| works | 780 |
+| broken | 349 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 581 | 239 | 68 | 2 | 1 | 221 |
+| server | 583 | 237 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -84,7 +84,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0047 | must | server | A `Person` node carries a photo thumbnail reference and links to its embeddings. | missing | server/src/graph/graph-projector.service.ts:68-69 and server/src/graph/writer/person.writer.ts:20-23 set no thumbnail or embedding link |
 | R-0048 | must | server | Edge types are `Call`, `Transaction`, `CoOccurrence`, `FamilyOrAssociate`, `Ownership`, `Communication`, `PhysicalProximity`. | broken | Communication and PhysicalProximity edges are not projected to the graph (graph/graph-projector.service.ts:16) |
 | R-0049 | must | server | Every edge stores a timestamp, a source and a confidence score. | broken | Association, ownership, mention and involvement edges carry no timestamp, and the last two carry no source (graph/graph-projector.service.ts:222) |
-| R-0050 | must | server | Centrality analytics provide degree, betweenness, eigenvector and PageRank. | broken | No eigenvector centrality (graph/analytics/centrality.service.ts:18) |
+| R-0050 | must | server | Centrality analytics provide degree, betweenness, eigenvector and PageRank. | works | PageRank, degree, betweenness and eigenvector from GDS (graph/analytics/centrality.service.ts) [test on Neo4j] |
 | R-0051 | must | server | Community detection (Louvain or Girvan–Newman) assigns nodes to communities. | works | Community detection is implemented and wired (graph/analytics/community.service.ts:11) |
 | R-0052 | must | server | Link prediction returns scores using common-neighbors, Jaccard and Adamic-Adar. | works | Link prediction is implemented and wired (graph/analytics/link-prediction.service.ts:43) |
 | R-0053 | must | server | Transaction anomaly detection uses rolling z-score/IQR on amount and frequency (statistical, no trained model). | works | Amounts against the account's last 30 transfers and transfers a day against its last 30 days, by z-score and IQR (graph/anomaly/anomaly-detection.service.ts) [test] |
@@ -95,7 +95,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0058 | must | client | The graph view (reagraph) supports zoom, expanding a node's neighbours and filtering by time and by case. | works | chart-canvas.tsx:118-134 zoom, chart-inspector.tsx:132 add neighbours, chart-toolbar.tsx From/To time filter, one chart per case route |
 | R-0059 | must | client | `Person` nodes render a face-crop thumbnail when one is available. | missing | Chart person nodes draw a type icon only (client/features/link-chart/components/entity-node.tsx:8 and :24); no face crop |
 | R-0060 | must | client | Every AI-generated insight has a "Why is this flagged?" panel showing source records, algorithm and score. | broken | The link chart shows method, score and explanation with the files on the lines; the server sends no source record ids, so these may not be the inputs used [test] |
-| R-0061 | must | server | Each AI insight API response includes its source records, algorithm name and score. | broken | Graph explanations carry no source records (explainability/graph-explainer.service.ts:14) |
+| R-0061 | must | server | Each AI insight API response includes its source records, algorithm name and score. | works | Every graph and transfer finding carries algorithm, score and sourceEvidenceIds, taken from the same ties the score uses (explainability/graph-explainer.service.ts) [test on Neo4j] |
 | R-0062 | must | client | The dashboard has a natural-language query box. | works | use-agent-chat.ts:49-52 shows the answer and sources; panel opened from cases/[caseId]/page.tsx:79-85 (read-only roles are covered by R-0811) |
 | R-0063 | must | server | The NL-query endpoint turns a question into Cypher with an LLM, using `case-narratives` Pinecone matches as RAG context. | superseded | RESEARCH.md:5804-5805 replaces generated Cypher with typed tools; note server/src/rag/workflow.ts:43,47 still passes empty graphFacts |
 | R-0064 | must | server | A case-file export embeds provenance: who queried, what, when, and the filters that produced it. | broken | Export manifest omits the queries and filters used (case-export/export-manifest.service.ts:30) |

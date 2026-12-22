@@ -68,7 +68,7 @@ services:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?run scripts/setup-env.ts first}
       NEO4J_PLUGINS: '["graph-data-science","apoc"]'
       NEO4J_dbms_security_procedures_unrestricted: gds.*
-      NEO4J_dbms_security_procedures_allowlist: gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.louvain.stream,gds.graph.project,gds.graph.drop,gds.util.asNode,apoc.merge.node
+      NEO4J_dbms_security_procedures_allowlist: gds.pageRank.stream,gds.degree.stream,gds.betweenness.stream,gds.louvain.stream,gds.louvain.stats,gds.eigenvector.stream,gds.graph.project,gds.graph.drop,gds.util.asNode,apoc.merge.node
     volumes:
       - neo4jdata:/data
       - neo4jplugins:/plugins

@@ -10,7 +10,7 @@ export interface Picked {
     link?: ChartLink;
 }
 
-/** The kinds of line the server's graph analysis walks between people. */
+/** The kinds of line a possible link is worked out from. */
 const TIES = new Set<ChartLink['kind']>(['seen-with', 'association']);
 
 const CENTRALITY = { pagerank: 'PageRank', degree: 'Degree', betweenness: 'Betweenness', eigenvector: 'Eigenvector' };
@@ -23,8 +23,6 @@ const COMPARED = {
     account: 'against the earlier transfers on the same account',
     case: 'against the other transfers on this case',
 };
-/** The day in India, as YYYY-MM-DD. */
-const indiaDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 const day = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 
 /** Why the analysis says what it says about the picked box or line, down to the files. */
@@ -40,14 +38,7 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
     const otherEnd = (l: ChartLink, id: string) => (l.source === id ? l.target : l.source);
 
     const unusual = (rows: typeof anomalies): ChartFinding[] =>
-        rows.map(({ data, explanation }) => {
-            const money = chart.links.find(
-                (l) => l.kind === 'money' && l.source === data.fromAccountId && l.target === data.toAccountId,
-            );
-            const exact = money?.events.filter(
-                (e) => e.amount === data.amount && Date.parse(e.at) === Date.parse(data.occurredAt),
-            );
-            const ids = exact?.length ? exact.flatMap((e) => e.evidenceId ?? []) : (money?.evidenceIds ?? []);
+        rows.map(({ data, explanation, sourceEvidenceIds }) => {
             return {
                 key: `anomaly:${data.transactionId}`,
                 heading: `Unusual transfer of ${rupees.format(data.amount)}`,
@@ -58,7 +49,7 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
                     ['Outside the interquartile range', data.isIqrOutlier ? 'Yes' : 'No'],
                 ],
                 explanation,
-                sources: files(ids),
+                sources: files(sourceEvidenceIds),
                 basis: 'this transfer',
             };
         });
@@ -84,12 +75,9 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
         if (link.kind !== 'predicted') return fresh;
         return predictions
             .filter(({ data }) => data.node1Id === link.source && data.node2Id === link.target)
-            .map(({ data, explanation }) => {
+            .map(({ data, explanation, sourceEvidenceIds }) => {
                 const near = new Set(tiesOf(data.node1Id).map((l) => otherEnd(l, data.node1Id)));
                 const shared = [...new Set(tiesOf(data.node2Id).map((l) => otherEnd(l, data.node2Id)))].filter((id) => near.has(id));
-                const behind = [...tiesOf(data.node1Id), ...tiesOf(data.node2Id)].filter(
-                    (l) => shared.includes(l.source) || shared.includes(l.target),
-                );
                 return {
                     key: `prediction:${link.id}`,
                     heading: 'Possible link, recorded nowhere',
@@ -101,7 +89,7 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
                         ['Adamic-Adar', data.adamicAdarScore.toFixed(2)],
                     ],
                     explanation,
-                    sources: files(behind.flatMap((l) => l.evidenceIds)),
+                    sources: files(sourceEvidenceIds),
                     basis: 'the lines to the shared connections',
                 };
             });
@@ -109,13 +97,10 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
 
     if (node?.kind === 'account') {
         const busy = graph.anomalies.status === 'ready' ? (graph.anomalies.data.frequencyAnomalies ?? []) : [];
-        const transfers = chart.links
-            .filter((l) => l.kind === 'money' && (l.source === node.id || l.target === node.id))
-            .flatMap((l) => l.events);
         return [
             ...busy
                 .filter(({ data }) => data.accountId === node.id)
-                .map(({ data, explanation }): ChartFinding => ({
+                .map(({ data, explanation, sourceEvidenceIds }): ChartFinding => ({
                     key: `busy-day:${data.day}`,
                     heading: `${data.count} transfers in one day`,
                     method: `${OUTLIER[data.method]}, against the ${data.daysCompared} days before`,
@@ -125,9 +110,7 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
                         ...(data.zScore === null ? [] : [['Z-score', data.zScore.toFixed(2)] as [string, string]]),
                     ],
                     explanation,
-                    sources: files(
-                        transfers.filter((e) => indiaDay.format(new Date(e.at)) === data.day).flatMap((e) => e.evidenceId ?? []),
-                    ),
+                    sources: files(sourceEvidenceIds),
                     basis: 'the transfers of that day',
                 })),
             ...unusual(anomalies.filter(({ data }) => data.fromAccountId === node.id || data.toAccountId === node.id)),
@@ -135,12 +118,11 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
     }
     if (node?.kind !== 'person') return [];
 
-    const sources = files(tiesOf(node.id).flatMap((l) => l.evidenceIds));
-    const basis = 'the recorded ties of this person';
+    const basis = 'the calls, transfers and ties of this person';
     return [
         ...centrality
             .filter(({ data }) => data.personId === node.id)
-            .map(({ data, explanation }): ChartFinding => ({
+            .map(({ data, explanation, sourceEvidenceIds }): ChartFinding => ({
                 key: `centrality:${data.algorithm}`,
                 heading: 'Influence on this case',
                 method: CENTRALITY[data.algorithm],
@@ -148,23 +130,25 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
                     ['Score', data.score.toFixed(3)],
                     ['Direct ties', String(data.degreeScore)],
                     ['Betweenness', data.betweennessScore.toFixed(3)],
+                    ['Eigenvector', data.eigenvectorScore.toFixed(3)],
                 ],
                 explanation,
-                sources,
+                sources: files(sourceEvidenceIds),
                 basis,
             })),
         ...communities
             .filter(({ data }) => data.personId === node.id)
-            .map(({ data, explanation }): ChartFinding => ({
+            .map(({ data, explanation, sourceEvidenceIds }): ChartFinding => ({
                 key: `community:${data.communityId}`,
                 heading: 'Group on this case',
                 method: 'Louvain community detection',
                 scores: [
                     ['Group number', String(data.communityId)],
+                    ['Fit of the groups (modularity)', data.modularity.toFixed(2)],
                     ['People in it', String(communities.filter((r) => r.data.communityId === data.communityId).length)],
                 ],
                 explanation,
-                sources,
+                sources: files(sourceEvidenceIds),
                 basis,
             })),
     ];

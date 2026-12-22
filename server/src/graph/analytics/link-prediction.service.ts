@@ -11,6 +11,8 @@ export interface LinkPrediction {
   commonNeighbors: number;
   jaccardScore: number;
   adamicAdarScore: number;
+  /** The files that record the ties to the people they share. */
+  sourceEvidenceIds: string[];
 }
 
 const TIES = 'CO_OCCURRED_WITH|ASSOCIATED_WITH';
@@ -29,14 +31,15 @@ const PREDICT = `
     AND ${relInCase('r1')} AND ${relInCase('r2')}
     AND NONE(person IN [p1, p2, shared] WHERE person.id IN $decoys)
     AND NOT EXISTS { MATCH (p1)-[direct:${TIES}]-(p2) WHERE ${relInCase('direct')} }
-  WITH p1, p2, collect(DISTINCT shared) AS neighbours
-  WITH p1, p2, neighbours, size(neighbours) AS cnCount, ${degreeOf('p1')} AS d1, ${degreeOf('p2')} AS d2
+  WITH p1, p2, collect(DISTINCT shared) AS neighbours,
+       collect(DISTINCT r1.sourceEvidenceId) + collect(DISTINCT r2.sourceEvidenceId) AS files
+  WITH p1, p2, files, neighbours, size(neighbours) AS cnCount, ${degreeOf('p1')} AS d1, ${degreeOf('p2')} AS d2
   UNWIND neighbours AS cn
-  WITH p1, p2, cnCount, d1, d2, ${degreeOf('cn')} AS cnDegree
-  WITH p1, p2, cnCount, d1, d2,
+  WITH p1, p2, files, cnCount, d1, d2, ${degreeOf('cn')} AS cnDegree
+  WITH p1, p2, files, cnCount, d1, d2,
        sum(CASE WHEN cnDegree > 1 THEN 1.0 / log(cnDegree) ELSE 0.0 END) AS adamicAdar
   RETURN p1.id AS node1Id, p1.fullName AS node1Name, p2.id AS node2Id, p2.fullName AS node2Name,
-         cnCount, (1.0 * cnCount) / (d1 + d2 - cnCount) AS jaccard, adamicAdar
+         cnCount, (1.0 * cnCount) / (d1 + d2 - cnCount) AS jaccard, adamicAdar, files
   ORDER BY cnCount DESC, jaccard DESC, node1Id, node2Id
   LIMIT $topK
 `;
@@ -56,5 +59,6 @@ export async function predictLinks(
     commonNeighbors: row.cnCount as number,
     jaccardScore: row.jaccard as number,
     adamicAdarScore: row.adamicAdar as number,
+    sourceEvidenceIds: [...new Set(row.files as string[])].sort(),
   }));
 }

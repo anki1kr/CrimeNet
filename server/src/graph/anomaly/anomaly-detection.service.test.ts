@@ -8,6 +8,7 @@ const transfer = (amount: number, at: string, from: string | null = 'a', to: str
   toAccountId: to,
   amount,
   occurredAt: new Date(at),
+  sourceEvidenceId: `file-of-${at.slice(0, 10)}`,
 });
 const onDay = (day: number, time = '10:00:00') => `2026-11-${String(day).padStart(2, '0')}T${time}Z`;
 const daily = (amounts: number[], from = 'a', to: string | null = null) =>
@@ -26,7 +27,7 @@ describe('unusual amounts', () => {
     const rows = daily([100, 101, 99, 100, 102, 100, 99, 101, 10000]);
     const found = unusualAmounts(rows);
     expect(found.map((f) => f.transactionId)).toEqual([rows[8]!.id]);
-    expect(found[0]).toMatchObject({ method: 'both', comparedWith: 'account' });
+    expect(found[0]).toMatchObject({ method: 'both', comparedWith: 'account', sourceEvidenceIds: ['file-of-2026-11-09'] });
   });
 
   it('judges an account by its own history, not by a richer account on the case', () => {
@@ -63,6 +64,7 @@ describe('busy days', () => {
     expect(found[0]).toMatchObject({ accountId: 'a', day: '2026-11-12', count: 6, daysCompared: 11 });
     expect(found[0]!.usualPerDay).toBeCloseTo(3 / 11);
     expect(found[0]!.transactionIds).toEqual(burst.map((t) => t.id));
+    expect(found[0]!.sourceEvidenceIds).toEqual(['file-of-2026-11-12']);
   });
 
   it('leaves an account alone that is always this busy', () => {
