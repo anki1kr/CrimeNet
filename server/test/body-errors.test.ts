@@ -30,7 +30,7 @@ describe('request bodies the JSON reader refuses', () => {
   it('answers an oversized body with 413', async () => {
     const res = await send(JSON.stringify({ note: 'x'.repeat(2_000) }));
     expect(res.status).toBe(413);
-    expect((await res.json()).message).toBe('The request body is too large');
+    expect(await res.json()).toMatchObject({ message: 'The request body is too large' });
   });
 
   it('still passes a good body through', async () => {
