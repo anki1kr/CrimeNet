@@ -34,7 +34,7 @@ async function zip(entries: [string, string][]): Promise<string> {
 }
 
 function signed(manifest: string, files: [string, string][], signature = sign(manifest)) {
-  return zip([['manifest.json', manifest], ['manifest.sig', signature], ['report.pdf', 'pdf'], ...files]);
+  return zip([['manifest.json', manifest], ['manifest.sig', signature], ['report.pdf', 'pdf'], ['anchor.json', '{}'], ...files]);
 }
 
 describe('export package check', () => {

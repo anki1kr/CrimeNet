@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 780 |
-| broken | 349 |
+| works | 783 |
+| broken | 346 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -22,14 +22,14 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Module | works | broken | missing | stub | mocked | superseded |
 |---|---|---|---|---|---|---|
-| client | 60 | 68 | 22 | 0 | 0 | 20 |
+| client | 61 | 67 | 22 | 0 | 0 | 20 |
 | docs | 30 | 10 | 4 | 1 | 0 | 9 |
 | document-analysis-service | 5 | 9 | 2 | 0 | 0 | 6 |
 | face-recognition-service | 18 | 4 | 1 | 0 | 0 | 8 |
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 583 | 237 | 68 | 2 | 1 | 221 |
+| server | 585 | 235 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -94,12 +94,12 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0057 | could | server | Network resilience simulation reports fragmentation after removing a node. | missing | no node-removal or fragmentation simulation in server/src/graph or server/src/routes |
 | R-0058 | must | client | The graph view (reagraph) supports zoom, expanding a node's neighbours and filtering by time and by case. | works | chart-canvas.tsx:118-134 zoom, chart-inspector.tsx:132 add neighbours, chart-toolbar.tsx From/To time filter, one chart per case route |
 | R-0059 | must | client | `Person` nodes render a face-crop thumbnail when one is available. | missing | Chart person nodes draw a type icon only (client/features/link-chart/components/entity-node.tsx:8 and :24); no face crop |
-| R-0060 | must | client | Every AI-generated insight has a "Why is this flagged?" panel showing source records, algorithm and score. | broken | The link chart shows method, score and explanation with the files on the lines; the server sends no source record ids, so these may not be the inputs used [test] |
+| R-0060 | must | client | Every AI-generated insight has a "Why is this flagged?" panel showing source records, algorithm and score. | works | The chart's panel shows method, score and the files the server says each finding used (client/features/link-chart/findings.ts) [test, live API] |
 | R-0061 | must | server | Each AI insight API response includes its source records, algorithm name and score. | works | Every graph and transfer finding carries algorithm, score and sourceEvidenceIds, taken from the same ties the score uses (explainability/graph-explainer.service.ts) [test on Neo4j] |
 | R-0062 | must | client | The dashboard has a natural-language query box. | works | use-agent-chat.ts:49-52 shows the answer and sources; panel opened from cases/[caseId]/page.tsx:79-85 (read-only roles are covered by R-0811) |
 | R-0063 | must | server | The NL-query endpoint turns a question into Cypher with an LLM, using `case-narratives` Pinecone matches as RAG context. | superseded | RESEARCH.md:5804-5805 replaces generated Cypher with typed tools; note server/src/rag/workflow.ts:43,47 still passes empty graphFacts |
-| R-0064 | must | server | A case-file export embeds provenance: who queried, what, when, and the filters that produced it. | broken | Export manifest omits the queries and filters used (case-export/export-manifest.service.ts:30) |
-| R-0065 | must | server | A case-file export includes the on-chain transaction ID that anchors that export. | broken | Anchor happens after the zip upload and the transaction id is not in the package (case-export/case-export.service.ts:127) |
+| R-0064 | must | server | A case-file export embeds provenance: who queried, what, when, and the filters that produced it. | works | manifest.json names the officer, station, time and the files asked for; the PDF prints the same (case-export/export-manifest.service.ts) [live] |
+| R-0065 | must | server | A case-file export includes the on-chain transaction ID that anchors that export. | works | The manifest is anchored before the package is built; anchor.json and the PDF carry the ledger entry (case-export/package-anchor.ts) [live] |
 | R-0066 | must | server | A user's role comes only from the app's own data (`InvitedUser` → `user.role`); no claim from Google is used to set or change a role. | works | server/src/auth/invite-only.hook.ts copies invite role; lib/auth.ts role field has input false [read] |
 | R-0067 | must | server | For `INSPECTOR`, face-match scoping is applied as the Pinecone metadata filter `{ policeStationId: { $eq: userStationId } }` inside the query, not by filtering results afterwards. | works | Station filter is passed inside the vector query itself (vector-search/face-vector.service.ts:56) |
 | R-0068 | must | server | A background job computes rolling z-scores on each user's query volume/velocity from the audit log and flags outliers. | superseded | RESEARCH.md:5529 replaces z-score with median and MAD baselines, tracked by R-1488 |

@@ -25,6 +25,7 @@ mock.module('../src/lib/db.js', () => ({
     evidenceFile: {
       findMany: async () => [{ id: 'ev-1', storageKey: 'k', originalFileName: `statement of ${NAME}.txt`, sha256Hash: hello, sha512Hash: 'b', ledgerTxId: null }],
     },
+    user: { findUniqueOrThrow: async () => ({ id: 'sup-1', name: 'Officer', role: 'SUPERVISOR', policeStation: null }) },
     auditLog: {
       findMany: async () => [{ action: 'EVIDENCE_VIEW', createdAt: new Date(), userId: 'u1', actorType: 'USER', purpose: `Read for ${NAME}`, resourceType: 'evidence', resourceId: 'ev-1' }],
     },

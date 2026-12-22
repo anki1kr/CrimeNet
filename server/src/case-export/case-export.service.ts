@@ -8,7 +8,7 @@ import { sha256Of } from './package-entries.js';
 import { AppError } from '../types/app-error.js';
 import { generatePdfReport } from './export-pdf.service.js';
 import { uploadStream, downloadStream } from '../storage/object-store.js';
-import { anchorOnLedger } from '../ledger/ledger-client.service.js';
+import { anchorManifest } from './package-anchor.js';
 import { audit } from '../audit/audit.service.js';
 import { logger } from '../utils/logger.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -38,9 +38,8 @@ export async function createCaseExport(
 
     // 2. Fetch Evidence Files
     const whereClause: Prisma.EvidenceFileWhereInput = { caseId };
-    if (filters?.evidenceIds && filters.evidenceIds.length > 0) {
-      whereClause.id = { in: filters.evidenceIds };
-    }
+    const picked = filters?.evidenceIds?.length ? filters.evidenceIds : null;
+    if (picked) whereClause.id = { in: picked };
     const found = await prisma.evidenceFile.findMany({ where: whereClause });
     const files = await dropDecoys('EVIDENCE_FILE', found, (f) => f.id);
 
@@ -64,9 +63,13 @@ export async function createCaseExport(
     });
 
     // 4. Build Manifest
+    const { policeStation, ...officer } = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, name: true, role: true, policeStation: { select: { name: true } } },
+    });
     const manifest = buildExportManifest(
       caseId,
-      userId,
+      { exportId: record.id, requestedBy: { ...officer, station: policeStation?.name ?? null }, filters: { evidenceIds: picked } },
       files.map((f) => ({ ...f, originalFileName: mask(f.originalFileName) })),
       auditLogs.map((log) => ({ ...log, purpose: log.purpose && mask(log.purpose) })),
     );
@@ -97,8 +100,9 @@ export async function createCaseExport(
       }
     }
 
-    // 6. Generate PDF Report
-    const pdfBuffer = await generatePdfReport(manifest);
+    // 6. Anchor the manifest first, so that the package can say where the ledger holds it
+    const anchor = await anchorManifest(record.id, manifestHash);
+    const pdfBuffer = await generatePdfReport(manifest, anchor);
 
     // 7. Create ZIP archive stream
     const archive = new ZipArchive({ zlib: { level: 9 } });
@@ -117,6 +121,8 @@ export async function createCaseExport(
         archive.append(signature, { name: 'manifest.sig' });
       }
 
+      archive.append(JSON.stringify(anchor, null, 2), { name: 'anchor.json' });
+
       // Append PDF
       archive.append(pdfBuffer, { name: 'report.pdf' });
 
@@ -134,21 +140,7 @@ export async function createCaseExport(
     }
     await uploadPromise;
 
-    // 8. Anchor on Ledger (Fire & Forget)
-    let ledgerAnchorId: string | undefined;
-    try {
-      const anchorResp = await anchorOnLedger({
-        type: 'EXPORT_MANIFEST',
-        resourceType: 'CaseExport',
-        resourceId: record.id,
-        payloadHash: manifestHash
-      });
-      ledgerAnchorId = anchorResp?.id;
-    } catch (err) {
-      logger.warn(err, '[case-export] ledger anchor failed');
-    }
-
-    // 9. Update Record
+    // 8. Update Record
     record = await prisma.caseExport.update({
       where: { id: record.id },
       data: {
@@ -157,12 +149,12 @@ export async function createCaseExport(
         manifestHash,
         ed25519Signature: signature,
         signingKeyFingerprint: fingerprint,
-        ledgerAnchorId: ledgerAnchorId || null,
+        ledgerAnchorId: anchor.ledgerEntryId,
         completedAt: new Date(),
       }
     });
 
-    // 10. Audit
+    // 9. Audit
     await audit.record({
       action: 'EXPORT',
       actorType: 'USER',

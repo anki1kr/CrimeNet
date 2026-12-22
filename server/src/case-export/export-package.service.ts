@@ -12,7 +12,7 @@ const MAX_ENTRIES = 5000;
 const MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 /** Written by the export itself and not listed among the evidence files. */
-const UNSIGNED_EXTRAS = new Set(['report.pdf']);
+const UNSIGNED_EXTRAS = new Set(['report.pdf', 'anchor.json']);
 
 export type FileStatus = 'match' | 'altered' | 'missing';
 

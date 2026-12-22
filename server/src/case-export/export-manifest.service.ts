@@ -18,18 +18,36 @@ export interface ManifestEvent {
   details: string;
 }
 
+/** Who asked for the package. */
+export interface ExportRequester {
+  id: string;
+  name: string;
+  role: string | null;
+  /** Their police station. */
+  station: string | null;
+}
+
+export interface ExportFilters {
+  /** The files that were picked, or null when every file of the case was asked for. */
+  evidenceIds: string[] | null;
+}
+
 export interface ExportManifest {
   version: string;
   generatedAt: string;
   caseId: string;
   exportedBy: string;
+  /** These three are absent from packages made before they were recorded. */
+  exportId?: string;
+  requestedBy?: ExportRequester;
+  filters?: ExportFilters;
   files: ManifestFileEntry[];
   chainOfCustody: ManifestEvent[];
 }
 
 export function buildExportManifest(
   caseId: string,
-  exportedByUserId: string,
+  request: { exportId: string; requestedBy: ExportRequester; filters: ExportFilters },
   files: EvidenceFile[],
   auditLogs: AuditLog[]
 ): ExportManifest {
@@ -51,10 +69,11 @@ export function buildExportManifest(
   }));
 
   return {
-    version: '1.0',
+    version: '1.1',
     generatedAt: new Date().toISOString(),
     caseId,
-    exportedBy: exportedByUserId,
+    exportedBy: request.requestedBy.id,
+    ...request,
     files: fileEntries,
     chainOfCustody: events,
   };
