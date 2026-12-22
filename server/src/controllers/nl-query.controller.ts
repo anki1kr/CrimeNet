@@ -20,16 +20,23 @@ const caseIdSchema = z.string().trim().min(1).max(100);
 const questionSchema = z.string().trim().min(1).max(4000);
 const threadIdSchema = z.string().trim().min(1).max(100);
 
-const querySchema = z.object({ caseId: caseIdSchema, question: questionSchema });
+/** Who was meant, once the officer has been asked. A form field holds the ids with commas between. */
+const personIdsSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+  z.array(z.string().trim().min(1).max(100)).max(10).default([]),
+);
+const querySchema = z.object({ caseId: caseIdSchema, question: questionSchema, personIds: personIdsSchema });
 const chatSchema = querySchema.extend({ threadId: threadIdSchema.optional() });
 const resumeSchema = z.object({ decision: z.enum(['approve', 'reject']) });
 
 export async function handleNlQuery(req: Request, res: Response): Promise<void> {
   const user = sessionUser(req);
-  const { caseId, question } = querySchema.parse(req.body ?? {});
+  const { caseId, question, personIds } = querySchema.parse(req.body ?? {});
   await authoriseCase(user, caseId, 'read');
 
-  const result = await executeAgenticNlQuery(caseId, user.id, question, await mayOnCase(user, caseId, 'proposeWrite'));
+  const result = await executeAgenticNlQuery(
+    caseId, user.id, question, await mayOnCase(user, caseId, 'proposeWrite'), personIds,
+  );
 
   await logAuditAction({
     userId: user.id,
@@ -139,14 +146,14 @@ export async function handleChatQuery(req: Request, res: Response): Promise<void
   const { fields, evidenceFileId } = await readChatForm(req, (form, stream, info) =>
     storeAttachment(user, form, stream, info),
   );
-  const { caseId, question, threadId } = chatSchema.parse(fields);
+  const { caseId, question, threadId, personIds } = chatSchema.parse(fields);
   await authoriseCase(user, caseId, 'read');
   if (threadId) await assertUsableThread(threadId, user.id, caseId);
   const actualThreadId = threadId ?? randomUUID();
 
   // An attached file goes through evidence intake; it does not propose a graph write.
   const proposals = (await mayOnCase(user, caseId, 'proposeWrite')) ? ('save' as const) : ('none' as const);
-  const result = await submitChatQuery(caseId, user.id, question, actualThreadId, { proposals });
+  const result = await submitChatQuery(caseId, user.id, question, actualThreadId, { proposals, chosenPersonIds: personIds });
   await logAuditAction({
     userId: user.id,
     action: 'NL_QUERY',

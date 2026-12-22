@@ -1,5 +1,6 @@
 import { Annotation } from '@langchain/langgraph';
 import { z } from 'zod';
+import type { PersonChoice } from '../nl-query/cypher-generator.service.js';
 import type { RetrievedChunk } from './retriever.js';
 export type WriteProposal = 
   | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
@@ -48,6 +49,10 @@ export const RagGraphAnnotation = Annotation.Root({
   intent: Annotation<'LOOKUP' | 'NARRATIVE' | 'GRAPH' | 'HYBRID' | 'WRITE' | 'SMALLTALK' | null>(),
   standaloneQuestion: Annotation<string | null>(),
   extractedEntities: Annotation<Record<string, unknown>[]>(),
+  /** People the officer picked after being asked which one was meant. */
+  chosenPersonIds: Annotation<string[]>(),
+  clarificationNeeded: Annotation<string | null>(),
+  choices: Annotation<PersonChoice[]>(),
   
   // Retrieval output
   ragContext: Annotation<RetrievedChunk[]>(),

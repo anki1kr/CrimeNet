@@ -7,5 +7,7 @@ import { metaphone } from 'metaphone';
  */
 export function isPhoneticMatch(a: string, b: string): boolean {
   if (!a || !b) return false;
-  return metaphone(a) === metaphone(b);
+  // A name in another script has no key, and two missing keys are not a match.
+  const key = metaphone(a);
+  return key !== '' && key === metaphone(b);
 }

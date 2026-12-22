@@ -132,13 +132,18 @@ describe('who may have a change proposed', () => {
 
   it('lets the case owner propose in the chat', async () => {
     await chatForm({ caseId: 'case-mine', question: 'link them' });
-    expect(proposals()).toEqual({ proposals: 'save' });
+    expect(proposals()).toEqual({ proposals: 'save', chosenPersonIds: [] });
+  });
+
+  it('passes on who the officer meant', async () => {
+    await chatForm({ caseId: 'case-mine', question: 'where was Ravi?', personIds: 'p1,p2' });
+    expect(proposals()).toEqual({ proposals: 'save', chosenPersonIds: ['p1', 'p2'] });
   });
 
   it('does not let a view-only assignment propose', async () => {
     assignmentRole = 'VIEWER';
     await chatForm({ caseId: 'case-mine', question: 'link them' });
-    expect(proposals()).toEqual({ proposals: 'none' });
+    expect(proposals()).toEqual({ proposals: 'none', chosenPersonIds: [] });
   });
 
   it('tells the one-off query whether the caller could propose at all', async () => {

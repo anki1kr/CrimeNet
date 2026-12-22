@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { describeChange } from '../describe-change';
-import type { ChatMessage } from '../types';
+import type { AskedQuestion, ChatMessage, PersonChoice } from '../types';
 
 export type { ChatMessage, WriteProposal, AnswerSource } from '../types';
 
@@ -19,11 +19,11 @@ function reply(message: Omit<ChatMessage, 'id' | 'role'>): ChatMessage {
  * Roles that may not propose changes ask through POST /api/nl-query: one question at a time,
  * with no attachment and nothing to approve.
  */
-async function askOnly(caseId: string, question: string) {
+async function askOnly(caseId: string, { question, personIds }: AskedQuestion) {
   const res = await fetch('/api/nl-query', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ caseId, question }),
+    body: JSON.stringify({ caseId, question, ...(personIds.length > 0 ? { personIds } : {}) }),
   });
   // 409 is the server's answer to a question that reads as a change to the chart.
   if (res.status === 409) throw new Error('That asks for a change to the link chart, which your role cannot make.');
@@ -38,19 +38,20 @@ export function useAgentChat(caseId: string, { readOnly = false }: { readOnly?: 
   const add = (message: ChatMessage) => setMessages((prev) => [...prev, message]);
 
   const chatMutation = useMutation({
-    mutationFn: async ({ question, file }: { question: string; file?: File | null }) => {
-      if (readOnly) return askOnly(caseId, question);
+    mutationFn: async ({ question, file, personIds = [] }: { question: string; file?: File | null; personIds?: string[] }) => {
+      if (readOnly) return askOnly(caseId, { question, personIds });
       const formData = new FormData();
       formData.append('caseId', caseId);
       formData.append('question', question);
       formData.append('threadId', threadId);
+      if (personIds.length > 0) formData.append('personIds', personIds.join(','));
       if (file) formData.append('file', file);
 
       const res = await fetch('/api/nl-query/chat', { method: 'POST', body: formData });
       if (!res.ok) throw await refusal(res, 'The question could not be answered.');
       return res.json();
     },
-    onSuccess: ({ data }) => {
+    onSuccess: ({ data }, { question, personIds = [] }) => {
       if (data.pendingApproval) {
         const { proposal, proposalType, resolvedNames } = data.pendingApproval;
         if (data.canApprove === false) {
@@ -69,6 +70,7 @@ export function useAgentChat(caseId: string, { readOnly = false }: { readOnly?: 
           content: result?.answer ?? result?.message ?? 'No answer was returned.',
           sources: data.sources ?? [],
           groundednessScore: data.groundednessScore,
+          ...(data.choices?.length ? { choices: data.choices, asked: { question, personIds } } : {}),
         }),
       );
     },
@@ -106,9 +108,20 @@ export function useAgentChat(caseId: string, { readOnly = false }: { readOnly?: 
     [chatMutation, isAwaitingApproval],
   );
 
+  /** Asks the same question again, now about the person picked. */
+  const choosePerson = (asked: AskedQuestion, choice: PersonChoice) => {
+    if (isAwaitingApproval) return;
+    setMessages((prev) => [
+      ...prev.map((m) => (m.asked === asked ? { ...m, choices: undefined } : m)),
+      { id: crypto.randomUUID(), role: 'user', content: choice.label },
+    ]);
+    chatMutation.mutate({ question: asked.question, personIds: [...asked.personIds, choice.personId] });
+  };
+
   return {
     messages,
     sendMessage,
+    choosePerson,
     isAwaitingApproval,
     isLoading: chatMutation.isPending || resumeMutation.isPending,
     approveProposal: () => resumeMutation.mutate('approve'),

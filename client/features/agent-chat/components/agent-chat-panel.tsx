@@ -17,7 +17,7 @@ export function AgentChatPanel({ caseId }: { caseId: string }) {
   const checking = usePermissions().isPending;
   const readOnly = !canProposeWrite;
   const canAsk = canRead || canProposeWrite;
-  const { messages, sendMessage, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId, { readOnly });
+  const { messages, sendMessage, choosePerson, isAwaitingApproval, isLoading, approveProposal, rejectProposal } = useAgentChat(caseId, { readOnly });
   const [input, setInput] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [openFile, setOpenFile] = useState<{ id: string; page: number | null } | null>(null);
@@ -72,7 +72,28 @@ export function AgentChatPanel({ caseId }: { caseId: string }) {
                 </p>
               );
             }
-            return <Answer key={message.id} message={message} onOpenFile={(id, page) => setOpenFile({ id, page })} />;
+            const { asked, choices } = message;
+            return (
+              <div key={message.id} className="space-y-3">
+                <Answer message={message} onOpenFile={(id, page) => setOpenFile({ id, page })} />
+                {asked && choices && (
+                  <div role="group" aria-label="Who did you mean?" className="flex flex-col items-start gap-2">
+                    {choices.map((choice) => (
+                      <Button
+                        key={choice.personId}
+                        size="sm"
+                        variant="outline"
+                        className="h-auto max-w-full whitespace-normal py-1.5 text-left"
+                        disabled={blocked}
+                        onClick={() => choosePerson(asked, choice)}
+                      >
+                        {choice.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
           })}
 
           {isLoading && !isAwaitingApproval && <p className="text-sm text-muted-foreground">Reading the case files…</p>}

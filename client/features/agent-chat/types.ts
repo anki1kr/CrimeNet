@@ -21,6 +21,18 @@ export interface AnswerSource {
   text: string;
 }
 
+/** One of several people a name in the question fits. */
+export interface PersonChoice {
+  personId: string;
+  label: string;
+}
+
+/** A question, with the people already picked for the names in it. */
+export interface AskedQuestion {
+  question: string;
+  personIds: string[];
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'agent';
@@ -30,6 +42,9 @@ export interface ChatMessage {
   /** Share of the answer its sources support; null when that could not be checked. */
   groundednessScore?: number | null;
   attachment?: string;
+  /** Who the officer may have meant, and the question to ask again once they say. */
+  choices?: PersonChoice[];
+  asked?: AskedQuestion;
   isPendingApproval?: boolean;
   proposal?: WriteProposal;
   proposalType?: string;

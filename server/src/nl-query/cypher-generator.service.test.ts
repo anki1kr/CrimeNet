@@ -83,6 +83,53 @@ describe('resolveMentionsInCase', () => {
     expect(res.clarificationNeeded).toContain("I found 2 people matching 'John Doe' in this case");
   });
 
+  const twoRavis = [
+    { id: 'ravi-1', fullName: 'Ravi Kumar', aliases: [], caseLinks: [{ role: 'SUSPECT' }], mentions: [{ evidenceFile: { originalFileName: 'fir.pdf' } }] },
+    { id: 'ravi-2', fullName: 'Ravi Kumar', aliases: [], caseLinks: [{ role: 'WITNESS' }], mentions: [] },
+  ];
+
+  it('tells people of one name apart, and answers about the one picked', async () => {
+    mockPrisma.person.findMany.mockResolvedValue(twoRavis as any);
+    const asked = await resolveMentionsInCase('Did Ravi Kumar call anyone?', 'case-1');
+    expect(asked.choices).toEqual([
+      { personId: 'ravi-1', label: 'Ravi Kumar (suspect, named in fir.pdf)' },
+      { personId: 'ravi-2', label: 'Ravi Kumar (witness)' },
+    ]);
+
+    const picked = await resolveMentionsInCase('Did Ravi Kumar call anyone?', 'case-1', ['ravi-2']);
+    expect(picked.clarificationNeeded).toBeUndefined();
+    expect(picked.resolved).toEqual([{ mention: 'Ravi Kumar', personId: 'ravi-2', picked: 'Ravi Kumar (witness)' }]);
+  });
+
+  it('ignores a pick that is not a person of the case', async () => {
+    mockPrisma.person.findMany.mockResolvedValue(twoRavis as any);
+    expect((await resolveMentionsInCase('Did Ravi Kumar call?', 'case-1', ['stranger'])).choices).toHaveLength(2);
+  });
+
+  it('asks which one when only a first name is given, but not when the full name is', async () => {
+    mockPrisma.person.findMany.mockResolvedValue([
+      { id: 'a', fullName: 'Ravi Kumar', aliases: [] },
+      { id: 'b', fullName: 'Ravi Sharma', aliases: [] },
+      { id: 'c', fullName: 'Ravi', aliases: ['Chhotu'] },
+    ] as any);
+    expect((await resolveMentionsInCase('Where does Chhotu live?', 'case-1')).resolved[0]?.personId).toBe('c');
+    expect((await resolveMentionsInCase('Where was Ravi Sharma?', 'case-1')).resolved[0]?.personId).toBe('b');
+    mockPrisma.person.findMany.mockResolvedValue([
+      { id: 'a', fullName: 'Ravi Kumar', aliases: [] },
+      { id: 'b', fullName: 'Ravi Sharma', aliases: [] },
+    ] as any);
+    expect((await resolveMentionsInCase('Where was Ravi?', 'case-1')).choices).toHaveLength(2);
+  });
+
+  it('is not held up by a capitalised word that only sounds like some names', async () => {
+    mockPrisma.person.findMany.mockResolvedValue([
+      { id: 'a', fullName: 'Bunk', aliases: [] },
+      { id: 'b', fullName: 'Benic', aliases: [] },
+    ] as any);
+    const res = await resolveMentionsInCase('What does the Bank record say?', 'case-1');
+    expect(res.clarificationNeeded).toBeUndefined();
+  });
+
   it('does not treat sentence-initial verbs as person names', async () => {
     mockPrisma.person.findMany.mockResolvedValue([]);
 

@@ -38,6 +38,8 @@ const SENTENCE_INITIAL_STOPWORDS = new Set([
 export interface ResolvedMention {
   mention: string;
   personId: string;
+  /** Who the officer said was meant, when the name alone did not settle it. */
+  picked?: string;
 }
 
 const PERSON_LABELS = new Set(['person', 'accused', 'complainant', 'victim', 'witness']);
@@ -61,89 +63,126 @@ async function namesViaNer(text: string): Promise<string[]> {
   }
 }
 
+type CasePerson = {
+  id: string;
+  fullName: string | null;
+  aliases: string[];
+  caseLinks: { role: string }[];
+  mentions: { evidenceFile: { originalFileName: string } }[];
+};
+
+/** Enough to tell two people of one name apart. */
+function describePerson(person: CasePerson): string {
+  const file = person.mentions?.[0]?.evidenceFile.originalFileName;
+  const roles = [...new Set((person.caseLinks ?? []).map((link) => link.role.toLowerCase()))];
+  const details = [...roles, ...(file ? [`named in ${file}`] : [])].join(', ');
+  const name = person.fullName ?? person.aliases[0] ?? 'Unknown';
+  return details ? `${name} (${details})` : name;
+}
+
+export interface PersonChoice {
+  personId: string;
+  label: string;
+}
+
+export interface MentionResolution {
+  resolved: ResolvedMention[];
+  /** Set when a name fits several people. The caller must ask, not guess. */
+  clarificationNeeded?: string;
+  choices?: PersonChoice[];
+}
+
+const MAX_CHOICES = 8;
+
+const nameWords = (name: string) => name.toLowerCase().split(/[\s.,]+/).filter(Boolean);
+
+/** Every word of one name is in the other: "Ravi" and "Ravi Kumar", in any script. */
+function sharesWholeWords(a: string, b: string): boolean {
+  const [left, right] = [nameWords(a), nameWords(b)];
+  const inside = (x: string[], y: string[]) => x.length > 0 && x.every((word) => y.includes(word));
+  return inside(left, right) || inside(right, left);
+}
+
+function mentionScore(mention: string, name: string): number {
+  const spelling = Math.max(getFuzzyScore(mention, name), getIndianNameVariantScore(mention, name));
+  if (sharesWholeWords(mention, name)) return Math.max(spelling, 0.95);
+  if (spelling >= TEXT_MATCH_THRESHOLDS.medium) return spelling;
+  return isPhoneticMatch(mention, name) ? PHONETIC_SENTINEL_SCORE : 0;
+}
+
+/** Capitalised phrases, without the question words a sentence starts with ("Did Ravi Kumar"). */
+function capitalisedPhrases(question: string): string[] {
+  return (question.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) ?? [])
+    .map((phrase) => {
+      const parts = phrase.split(/\s+/);
+      while (parts.length > 0 && SENTENCE_INITIAL_STOPWORDS.has(parts[0]!.toLowerCase())) parts.shift();
+      return parts.join(' ');
+    })
+    .filter((phrase) => phrase.length > 2);
+}
+
 /**
- * Resolves name mentions in a question to Person IDs scoped to the given case.
+ * Finds the people of this case that a question names. A name that fits several of them equally
+ * well is not guessed at: the reply then carries the question to put to the officer instead.
  *
- * Flow:
- *   1. Call NER service (handles Devanagari, mixed-script, lowercase).
- *   2. Fall back to simple capitalized-phrase regex if NER unavailable.
- *   3. For each candidate name: filter sentence-initial stopwords.
- *   4. Search case persons by Postgres ilike (Unicode-aware) + fuzzy matching.
- *   5. Return clarification if ambiguous; resolved IDs otherwise.
+ * `chosen` are the people the officer picked when asked. An id that is not on this case is ignored.
  */
 export async function resolveMentionsInCase(
   question: string,
   caseId: string,
-): Promise<{ resolved: ResolvedMention[]; clarificationNeeded?: string }> {
-  // Step 1: NER extraction
-  const nerPersonNames = await namesViaNer(question);
+  chosen: string[] = [],
+): Promise<MentionResolution> {
+  const recognised = await namesViaNer(question);
+  const mentions = [...new Set([...recognised, ...capitalisedPhrases(question)])];
+  if (mentions.length === 0) return { resolved: [] };
 
-  // Step 2: Capitalized-phrase regex fallback (only for Latin script)
-  const regexMatches = (question.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [])
-    .filter(m => m.length > 2 && !SENTENCE_INITIAL_STOPWORDS.has(m.toLowerCase()));
-
-  // Merge, deduplicate
-  const allMentions = Array.from(new Set([...nerPersonNames, ...regexMatches]));
-  if (allMentions.length === 0) return { resolved: [] };
-
-  // Step 3: Load case persons (Postgres, Unicode-aware)
-  const personsInCase = await prisma.person.findMany({
+  const people = await prisma.person.findMany({
     where: { caseLinks: { some: { caseId } } },
-    select: { id: true, fullName: true, aliases: true },
+    select: {
+      id: true,
+      fullName: true,
+      aliases: true,
+      caseLinks: { where: { caseId }, select: { role: true } },
+      mentions: { where: { evidenceFile: { caseId } }, select: { evidenceFile: { select: { originalFileName: true } } }, take: 1 },
+    },
   });
 
   const resolved: ResolvedMention[] = [];
+  for (const mention of mentions) {
+    const fitting = people
+      .map((person) => ({
+        person,
+        score: Math.max(0, ...[person.fullName, ...person.aliases].map((name) => (name ? mentionScore(mention, name) : 0))),
+      }))
+      .filter(({ score }) => score >= PHONETIC_SENTINEL_SCORE)
+      .sort((a, b) => b.score - a.score);
+    if (fitting.length === 0) continue;
 
-  for (const mention of allMentions) {
-    const lowerMention = mention.toLowerCase();
-    let bestCandidates: { person: typeof personsInCase[0]; score: number }[] = [];
-
-    for (const p of personsInCase) {
-      let maxScore = 0;
-
-      const checkScore = (val: string | null) => {
-        if (!val) return;
-        const s1 = getFuzzyScore(lowerMention, val.toLowerCase());
-        maxScore = Math.max(maxScore, s1);
-        if (maxScore < TEXT_MATCH_THRESHOLDS.medium) {
-          maxScore = Math.max(maxScore, getIndianNameVariantScore(mention, val));
-        }
-        if (maxScore < TEXT_MATCH_THRESHOLDS.medium && isPhoneticMatch(mention, val)) {
-          maxScore = Math.max(maxScore, PHONETIC_SENTINEL_SCORE);
-        }
-        // Devanagari: simple substring check (both stored as Unicode)
-        if (val.includes(mention) || mention.includes(val)) {
-          maxScore = Math.max(maxScore, 0.95);
-        }
-      };
-
-      checkScore(p.fullName);
-      for (const alias of p.aliases) checkScore(alias);
-
-      if (maxScore >= PHONETIC_SENTINEL_SCORE) {
-        bestCandidates.push({ person: p, score: maxScore });
-      }
+    const best = fitting[0]!.score;
+    // The very name beats every near one.
+    const plausible = fitting.filter(({ score }) => (best === 1 ? score === 1 : best - score < 0.05));
+    const picked = plausible.find(({ person }) => chosen.includes(person.id));
+    if (plausible.length === 1) {
+      resolved.push({ mention, personId: plausible[0]!.person.id });
+      continue;
     }
-
-    if (bestCandidates.length === 0) continue;
-
-    bestCandidates.sort((a, b) => b.score - a.score);
-    const topScore = bestCandidates[0]!.score;
-    const plausible = bestCandidates.filter(c => Math.abs(c.score - topScore) < 0.05);
-
-    if (plausible.length > 1) {
-      const names = plausible
-        .map(c => `${c.person.fullName || 'Unknown'} (ID: ${c.person.id})`)
-        .join(', ');
-      return {
-        resolved: [],
-        clarificationNeeded: `I found ${plausible.length} people matching '${mention}' in this case: ${names}. Which one did you mean?`,
-      };
+    if (picked) {
+      resolved.push({ mention, personId: picked.person.id, picked: describePerson(picked.person) });
+      continue;
     }
+    // Any capitalised word may sound like a name. That alone is no reason to hold up the answer.
+    if (best < TEXT_MATCH_THRESHOLDS.medium && !recognised.includes(mention)) continue;
 
-    resolved.push({ mention, personId: plausible[0]!.person.id });
+    const choices = plausible
+      .slice(0, MAX_CHOICES)
+      .map(({ person }) => ({ personId: person.id, label: describePerson(person) }));
+    const more = plausible.length > choices.length ? ` and ${plausible.length - choices.length} more` : '';
+    return {
+      resolved: [],
+      clarificationNeeded: `I found ${plausible.length} people matching '${mention}' in this case: ${choices.map((c) => c.label).join('; ')}${more}. Which one did you mean?`,
+      choices,
+    };
   }
-
   return { resolved };
 }
 

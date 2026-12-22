@@ -18,15 +18,30 @@ const proposeWrite = (state: RagGraphState) => legacyNodes.proposeWrite(state as
 const executeWrite = (state: RagGraphState) => legacyNodes.executeWrite(state as any);
 const cancelWrite = (state: RagGraphState) => legacyNodes.cancelWrite(state as any);
 
+/** The question, with a note on who is meant where the officer had to say. */
+function withPicks(question: string, state: RagGraphState): string {
+  const notes = (state.extractedEntities || []).flatMap((e) => (e.picked ? [`"${e.mention}" here means ${e.picked}.`] : []));
+  return [question, ...notes].join(' ');
+}
+
 export async function analyze(state: RagGraphState) {
   const context = state.recentMessages?.map(m => m.content).join('\n') || '';
-  const analysis = await analyzeQuery(state.question, context, state.caseId);
+  const analysis = await analyzeQuery(state.question, context, state.caseId, state.chosenPersonIds ?? []);
   const update = {
     intent: analysis.intent,
     writeProposal: null as RagGraphState['writeProposal'],
     standaloneQuestion: analysis.standaloneQuestion,
     extractedEntities: analysis.extractedEntities as unknown as Record<string, unknown>[],
   };
+  // An answer about the wrong person is worse than a question back. A change does its own asking.
+  if (analysis.clarificationNeeded && analysis.intent !== 'WRITE' && analysis.intent !== 'SMALLTALK') {
+    return {
+      ...update,
+      clarificationNeeded: analysis.clarificationNeeded,
+      choices: analysis.choices,
+      results: [{ answer: analysis.clarificationNeeded, citations: {} }],
+    };
+  }
   // A caller who may not queue a change gets no proposal: the run ends here and nothing waits.
   if (analysis.intent !== 'WRITE' || state.proposals !== 'save') return update;
 
@@ -36,7 +51,7 @@ export async function analyze(state: RagGraphState) {
 }
 
 export async function retrieveNodes(state: RagGraphState) {
-  const q = state.standaloneQuestion || state.question;
+  const q = withPicks(state.standaloneQuestion || state.question, state);
   const intent = state.intent || 'NARRATIVE';
 
   const people = (state.extractedEntities || []).flatMap((e) => (typeof e.personId === 'string' ? [e.personId] : []));
@@ -72,7 +87,7 @@ export async function refine(state: RagGraphState) {
 export async function synthesize(state: RagGraphState, config: any) {
   // If incorrect, we don't use context
   const chunks = state.ragContextUsed ? state.ragContext : [];
-  const synthesis = await synthesizeAnswer(state.question, chunks, state.graphFacts || [], {
+  const synthesis = await synthesizeAnswer(withPicks(state.question, state), chunks, state.graphFacts || [], {
     caseId: state.caseId,
     userId: state.userId,
     threadId: config.configurable?.thread_id || ''
@@ -98,6 +113,7 @@ export async function verify(state: RagGraphState) {
 export function routeIntentNode(state: RagGraphState) {
   // A change that could not be matched to records has already been answered.
   if (state.intent === 'WRITE') return state.writeProposal ? 'validateProposal' : END;
+  if (state.clarificationNeeded) return END;
   return 'retrieveNodes';
 }
 
@@ -173,7 +189,10 @@ export async function submitChatQuery(
     recentMessages,
     // Deny by default, and never carried over from an earlier turn of the thread.
     proposals: 'none' as RagGraphState['proposals'],
+    chosenPersonIds: [],
     ...initialState,
+    clarificationNeeded: null,
+    choices: [],
     ragContextUsed: false,
     ragGrade: null,
     ragContext: [],
@@ -230,8 +249,11 @@ export async function submitChatQuery(
       facts: finalState.graphFacts ?? [],
       files: finalState.graphFiles ?? [],
     }),
+    ...(finalState.clarificationNeeded
+      ? { clarificationNeeded: finalState.clarificationNeeded, choices: finalState.choices }
+      : {}),
     // null when the answer could not be checked; absent where there was nothing to check.
-    groundednessScore: finalState.intent === 'WRITE' ? undefined : (finalState.groundednessScore ?? null),
+    groundednessScore: finalState.intent === 'WRITE' || finalState.clarificationNeeded ? undefined : (finalState.groundednessScore ?? null),
     ragGrade: finalState.ragGrade,
     ragContextUsed: finalState.ragContextUsed,
     mode: 'llm',
@@ -266,10 +288,14 @@ export async function executeAgenticNlQuery(
   userId: string,
   question: string,
   mayPropose: boolean,
+  chosenPersonIds: string[] = [],
 ) {
   const { randomUUID } = await import('crypto');
   const threadId = randomUUID();
-  const res = await submitChatQuery(caseId, userId, question, threadId, { proposals: mayPropose ? 'chat-only' : 'none' });
+  const res = await submitChatQuery(caseId, userId, question, threadId, {
+    proposals: mayPropose ? 'chat-only' : 'none',
+    chosenPersonIds,
+  });
   if ('pendingApproval' in res) {
     throw AppError.conflict(409, 'This request needs approval. Use the case chat.');
   }
