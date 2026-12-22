@@ -1,8 +1,10 @@
 import { describe, expect, it, mock } from 'bun:test';
 
 let stored: number | null = null;
+const order: string[] = [];
 const tx = {
-  person: { findFirst: async () => ({ id: 'p1' }) },
+  $executeRaw: async (sql: TemplateStringsArray, key: string) => void order.push(`${sql.join('?')} ${key}`),
+  person: { findFirst: async () => (order.push('look'), { id: 'p1' }) },
   personCase: { upsert: async () => ({}) },
   personEvidenceMention: {
     upsert: async ({ create }: { create: { confidence: number } }) => void (stored ??= create.confidence),
@@ -27,6 +29,14 @@ describe('how sure a file makes us of a person', () => {
     stored = null;
     await read([['Mr. Ravi Kumar', 0.8], ['Ravi Kumar', 0.5]]);
     expect(stored as number | null).toBe(0.8);
+  });
+
+  it('looks for the person only once it holds the lock of the case', async () => {
+    order.length = 0;
+    await read([['Ravi Kumar', 0.5]]);
+    expect(order[0]).toContain('pg_advisory_xact_lock');
+    expect(order[0]).toContain('case-1');
+    expect(order[1]).toBe('look');
   });
 
   it('is never certain of a name when nobody said where it was read', async () => {

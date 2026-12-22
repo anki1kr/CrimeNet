@@ -61,6 +61,8 @@ export async function resolveExtractedPersons(
     const role = roles.get(rawName) ?? 'ASSOCIATE';
 
     await prisma.$transaction(async (tx) => {
+      // Two files read at once can name the same person; without this each would add its own record.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`people-named:${caseId}`}))`;
       let newPerson = await tx.person.findFirst({
         where: {
           nameNormalized,
