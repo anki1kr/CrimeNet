@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Gitleaks scans the pushed commit range, so it needs the commits before it.
+          # Gitleaks scans the whole history.
           fetch-depth: 0
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned on purpose
@@ -49,7 +49,12 @@ jobs:
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        # The scanner itself. Its GitHub action asks for a paid licence whenever GitHub rate-limits it.
+        # v8.24.3, pinned on purpose.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 \
+            git /repo --redact --no-banner --exit-code 1
       - name: Syft SBOM
         uses: anchore/sbom-action@v0
         with:
