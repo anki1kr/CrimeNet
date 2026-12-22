@@ -64,6 +64,17 @@ export function errorHandler(
         return;
     }
 
+    // The JSON body reader's own errors: a body that does not parse, or one over the size limit.
+    const bodyError = error as { type?: unknown; status?: unknown } | null;
+    if (typeof bodyError?.type === 'string' && bodyError.type.startsWith('entity.') && typeof bodyError.status === 'number'
+        && bodyError.status >= 400 && bodyError.status < 500) {
+        const message = bodyError.type === 'entity.parse.failed' ? 'The request body is not valid JSON'
+            : bodyError.type === 'entity.too.large' ? 'The request body is too large'
+            : 'The request body could not be read';
+        sendError(bodyError.status, message);
+        return;
+    }
+
     if (error instanceof multer.MulterError) {
         sendError(400, error.message);
         return;
