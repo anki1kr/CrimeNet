@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 750 |
-| broken | 375 |
+| works | 753 |
+| broken | 372 |
 | missing | 127 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 28 | 8 | 7 | 0 | 0 | 2 |
-| server | 554 | 262 | 73 | 2 | 1 | 220 |
+| server | 557 | 259 | 73 | 2 | 1 | 220 |
 
 ## Rows
 
@@ -45,7 +45,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0008 | must | server | A health-check endpoint exists for the Docker Compose stack to depend on. | works | server/src/routes/health.routes.ts:13 liveness route, mounted routes/index.ts:56 at /healthz [read] |
 | R-0009 | should | infra | Compose services use the health-check endpoint for `healthcheck`/`depends_on` conditions. | works | docker-compose.yml:187-196 server service_healthy; server/Dockerfile:25-26 HEALTHCHECK calls /healthz [read] |
 | R-0010 | must | client | Next.js route-level auth gating blocks navigation to protected pages for users without a session (not only a failed data fetch). | works | client/proxy.ts redirects; features/auth/lib/auth-routes.ts protects all but / and /login [read] |
-| R-0011 | must | server | Ingestion accepts these source types: FIR text (PDF/scanned), CDR CSV, bank statement, surveillance text, social media JSON, criminal history record, photo. | broken | JSON source files still rejected by the allowed extension list (evidence/evidence-intake.service.ts:27) |
+| R-0011 | must | server | Ingestion accepts these source types: FIR text (PDF/scanned), CDR CSV, bank statement, surveillance text, social media JSON, criminal history record, photo. | works | JSON exports are accepted, read and shown (server/src/parsers/json/chunk-json.ts); seen on the running stack 2026-12-22 [test] |
 | R-0012 | should | server | The system processes accumulated case data in batch; no real-time streaming ingestion is required. | works | server/src/outbox-relay.ts:6 queues uploads to batch Inngest jobs; no streaming ingestion [read] |
 | R-0013 | must | server | No AI suggestion (entity match, face match, flagged anomaly) is written into the Neo4j graph before a human confirms it. | works | server/src/graph/graph-projector.service.ts projects no candidates or anomalies; agent writes need approval [read] |
 | R-0014 | must | ledger-service | Only hashes and access-control transactions go on-chain; raw case data and raw personal data never do. | works | ledger-service/migrations/001_init.sql ledger_entry stores payload_hash only, no case data [read] |
@@ -139,7 +139,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0102 | must | client | Clicking an incident marker navigates to the case detail/graph view. | works | The incident panel names its case and links to it (client/__tests__/features/map/map-incident.test.tsx) [test] |
 | R-0103 | must | server | Crime locations are bucketed into H3 cells with `h3-js` at resolution 8 or 9. | works | server/src/geospatial/h3-indexing.service.ts:16,27 resolution 9 via h3-js [read] |
 | R-0104 | must | server | Each hex score is severity-weighted and time-decayed and normalized to the range 0–1. | works | server/src/geospatial/zone-risk.service.ts:140 severity and decay, normalised by maximum [read] |
-| R-0105 | must | server | Banding: score below 0.33 = green, 0.33 to 0.66 inclusive = amber, above 0.66 = red. | broken | Red band starts at 0.66 where the spec puts amber (geospatial/zone-risk.service.ts:64) |
+| R-0105 | must | server | Banding: score below 0.33 = green, 0.33 to 0.66 inclusive = amber, above 0.66 = red. | works | Red starts above 0.66 and both limits are amber (geospatial/zone-risk.service.ts; zone-risk.test.ts) [test] |
 | R-0106 | must | client | Zones render with deck.gl `H3HexagonLayer` composited on Google Maps through `GoogleMapsOverlay` from `@deck.gl/google-maps`. | superseded | RESEARCH.md:6257 MapboxOverlay on maplibre; client/features/map/components/map-view.tsx:226 [read] |
 | R-0107 | must | server | The zone endpoint supports filters: offense type, time window, jurisdiction. | broken | Cached zone read ignores jurisdiction (controllers/map.controller.ts:66) |
 | R-0108 | must | server | Map/zone data is read-only and readable by all three roles. | superseded | RESEARCH.md:5467-5468 six-role matrix; server/src/auth/policy/matrix.ts:34,61,77 [read] |
@@ -426,7 +426,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0389 | must | server | `repositories/base.repository.ts` exists and wraps Prisma CRUD using the shared client | works | server/src/repositories/base.repository.ts wraps Prisma CRUD [read] |
 | R-0390 | must | server | `src/common/` has `async-handler.ts`, `error-handler.middleware.ts`, `pagination.ts`, `errors.ts`, `logger.ts` | works | Same helpers live in server/src/utils, middleware, types, validations, not common/ [read] |
 | R-0391 | must | server | `error-handler.middleware.ts` is a 4-argument Express error middleware and is the last middleware mounted in `app.ts` | works | server/src/app.ts:74 four-argument errorHandler is last middleware [read] |
-| R-0392 | must | server | A request with a malformed JSON body gets the standard shaped error response (4xx), not an unhandled 500 | broken | No branch for malformed JSON bodies, so parse errors return 500 (middleware/error-handler.middleware.ts:83) |
+| R-0392 | must | server | A request with a malformed JSON body gets the standard shaped error response (4xx), not an unhandled 500 | works | A malformed body gets 400 and the standard shape (middleware/error-handler.middleware.ts; test/body-errors.test.ts) [test] |
 | R-0393 | must | server | A client-certificate failure in `zero-trust-gateway.middleware.ts` produces the standard shaped error response | broken | server/src/security/zero-trust-gateway.middleware.ts:9 has no client-certificate check and is never mounted |
 | R-0394 | must | server | An error thrown by `invite-only.hook.ts` during sign-in produces the standard shaped error response | broken | Sign-up hook throws AppError inside the auth library, bypassing the error handler (auth/invite-only.hook.ts:56) |
 | R-0395 | must | server | Error responses never include a stack trace | works | server/src/middleware/error-handler.middleware.ts:43 never returns stack [read] |
