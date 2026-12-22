@@ -6,6 +6,7 @@
  * identifies them (number, account, plate, record id) leaves the server.
  */
 import prisma from '../lib/db.js';
+import { newContacts, type NewContact } from '../graph/anomaly/new-contacts.js';
 import { loadCasePeople, protectedAssets } from './case-entities.service.js';
 
 /** Calls and transfers read for one chart. Past this the response says it is incomplete. */
@@ -51,6 +52,8 @@ export interface CaseChart {
   truncated: boolean;
   /** Records left out because one end was never identified. */
   undrawable: number;
+  /** Pairs first in touch in the days before the incident. */
+  newContacts: NewContact[];
 }
 
 const PROTECTED_LABEL: Record<ChartNodeKind, string> = {
@@ -69,7 +72,8 @@ export async function loadCaseChart(caseId: string): Promise<CaseChart> {
   const personIds = [...new Set(people.links.map((l) => l.personId))];
   const onCase = { in: personIds };
 
-  const [hiddenAssets, calls, transfers, ownerships, associations, sightings, places, mentions] = await Promise.all([
+  const [incident, hiddenAssets, calls, transfers, ownerships, associations, sightings, places, mentions] = await Promise.all([
+    prisma.case.findUnique({ where: { id: caseId }, select: { occurredAt: true } }),
     protectedAssets(people.protectedIds),
     prisma.callRecord.findMany({
       where: { caseId },
@@ -234,11 +238,19 @@ export async function loadCaseChart(caseId: string): Promise<CaseChart> {
   }
   for (const m of mentions) addLink(m.personId, m.evidenceFileId, 'named-in', { evidenceId: m.evidenceFileId });
 
+  // The newest records are the ones kept, so when some were left out "first" cannot be known. A
+  // bank or a shop that sends messages is not somebody to have started talking to.
+  const cut = { call: calls.length > RECORD_LIMIT, money: transfers.length > RECORD_LIMIT };
+  const datable = [...links.values()].filter(
+    (l) => (l.kind === 'call' || l.kind === 'money') && !cut[l.kind] && ![l.source, l.target].some((id) => nodes.get(id)?.label.startsWith('SENDER:')),
+  );
+
   return {
     nodes: [...nodes.values()],
     links: [...links.values()],
     evidence: files.map((f) => ({ id: f.id, fileName: f.originalFileName, uploadedAt: f.uploadedAt.toISOString() })),
     truncated: calls.length > RECORD_LIMIT || transfers.length > RECORD_LIMIT,
+    newContacts: incident ? newContacts(datable, incident.occurredAt) : [],
     undrawable: transferRows.filter((t) => !t.fromAccountId || !t.toAccountId).length,
   };
 }

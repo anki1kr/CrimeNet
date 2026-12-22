@@ -17,7 +17,7 @@ mock.module('../src/lib/db.js', () => ({
   default: {
     case: {
       findUnique: async ({ where }: { where: { id: string } }) =>
-        ({ id: where.id, policeStationId: 'station-1', classification: 'ROUTINE', assignments: [] }),
+        ({ id: where.id, policeStationId: 'station-1', classification: 'ROUTINE', assignments: [], occurredAt: at(8) }),
     },
     caseAssignment: {
       findFirst: async ({ where }: { where: { caseId: string } }) => (where.caseId === 'case-mine' ? { role: 'OWNER' } : null),
@@ -44,6 +44,7 @@ mock.module('../src/lib/db.js', () => ({
         call('ph-open', 'ph-other', 5, 'file-1'),
         call('ph-open', 'ph-other', 9, 'file-2'),
         call('ph-hidden', 'ph-other', 7, 'file-1'),
+        call('ph-other', 'ph-old', -30 * 24 * 60, 'file-1'),
       ],
     },
     transaction: {
@@ -58,6 +59,7 @@ mock.module('../src/lib/db.js', () => ({
         { id: 'ph-hidden', number: '+910000000001', carrier: null },
         { id: 'ph-open', number: '+910000000002', carrier: null },
         { id: 'ph-other', number: '+910000000003', carrier: null },
+        { id: 'ph-old', number: '+910000000004', carrier: null },
       ],
     },
     bankAccount: { findMany: async () => [] },
@@ -98,6 +100,13 @@ describe('GET /api/graph/:caseId/chart', () => {
     for (const secret of ['Secret Name', '+910000000001', 'p-hidden', 'ph-hidden']) expect(text).not.toContain(secret);
     expect(text).toContain('Protected person');
     expect(text).toContain('Protected number');
+  });
+
+  it('points out contacts that began just before the incident, a protected one without its record id', async () => {
+    const { newContacts } = ((await (await chart('case-mine')).json()) as { data: any }).data;
+    expect(newContacts).toHaveLength(2);
+    expect(newContacts).toContainEqual({ kind: 'call', source: 'ph-open', target: 'ph-other', firstAt: at(5).toISOString(), before: 1 });
+    expect(JSON.stringify(newContacts)).not.toContain('ph-hidden');
   });
 
   it('labels things by what they are and gives every line its source files', async () => {

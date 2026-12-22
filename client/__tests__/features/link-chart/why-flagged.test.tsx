@@ -65,6 +65,15 @@ describe('why is this flagged', () => {
     expect(within(why()).queryByRole('button', { name: 'f4.pdf' })).not.toBeInTheDocument();
   });
 
+  it('says that two were first in touch just before the incident, on a line drawn either way', () => {
+    const fresh = { ...chart, newContacts: [{ kind: 'money' as const, source: 'y', target: 'x', firstAt: '2026-01-05T00:00:00Z', before: 2 }] };
+    const quiet = { ...graph, anomalies: ready({ transactionAnomalies: [] }) };
+    render(<ChartInspector {...base} pickedLink={transfer.id} findings={findingsFor({ link: transfer }, fresh, quiet)} />);
+    expect(why()).toHaveTextContent('First in touch just before the incident');
+    expect(why()).toHaveTextContent('5 Jan 2026');
+    expect(within(why()).getByRole('button', { name: 'f3.pdf' })).toBeInTheDocument();
+  });
+
   it('explains a score on a person', () => {
     render(<ChartInspector {...base} pickedNode="c" findings={findingsFor({ node: chart.nodes[2] }, chart, graph)} />);
     expect(why()).toHaveTextContent('PageRank');

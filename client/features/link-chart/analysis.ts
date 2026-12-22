@@ -3,7 +3,7 @@
  * together, and which accounts or contacts look unusual. Pure functions over the drawn chart, so
  * the answer is always the one the officer sees and needs no server job.
  */
-import type { ChartLink, ChartNode, NodeKind } from './types';
+import type { ChartLink, ChartNode, NodeKind, NewContact } from './types';
 
 export interface NodeMetrics {
     /** Distinct things this one is linked to, not counting files. */
@@ -25,7 +25,11 @@ export interface Group {
     leader: string;
 }
 
-export type FlagKind = 'pass-through' | 'bridge' | 'hub' | 'shared';
+/** Room is left in the short list for the other kinds. */
+const NEW_CONTACT_FLAGS = 3;
+const firstDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
+
+export type FlagKind = 'new-contact' | 'pass-through' | 'bridge' | 'hub' | 'shared';
 
 export interface Flag {
     kind: FlagKind;
@@ -174,7 +178,7 @@ function communities(ids: string[], neighbours: Map<string, string[]>): Map<stri
     return new Map(ids.map((id, i) => [id, membership[i]!]));
 }
 
-export function analyse(nodes: ChartNode[], links: ChartLink[]): Analysis {
+export function analyse(nodes: ChartNode[], links: ChartLink[], newContacts: NewContact[] = []): Analysis {
     const counted = nodes.filter((n) => COUNTED_KINDS.has(n.kind));
     const ids = counted.map((n) => n.id);
     const known = new Set(ids);
@@ -298,7 +302,17 @@ export function analyse(nodes: ChartNode[], links: ChartLink[]): Analysis {
             });
         }
     }
-    const order: Record<FlagKind, number> = { 'pass-through': 0, bridge: 1, hub: 2, shared: 3 };
+    for (const contact of newContacts.filter((c) => label.has(c.source) && label.has(c.target)).slice(0, NEW_CONTACT_FLAGS)) {
+        const name = (id: string) => (owners.get(id) ? `${owners.get(id)} (${label.get(id)})` : label.get(id));
+        const [one, many] = contact.kind === 'call' ? ['call', 'calls'] : ['transfer', 'transfers'];
+        flags.push({
+            kind: 'new-contact',
+            nodeId: contact.source,
+            title: `${name(contact.source)} and ${name(contact.target)} were first in touch just before the incident`,
+            detail: `First ${one} on ${firstDay.format(new Date(contact.firstAt))}; ${contact.before} ${contact.before === 1 ? one : many} up to the incident. No earlier ${one} between them is in the files.`,
+        });
+    }
+    const order: Record<FlagKind, number> = { 'new-contact': 0, 'pass-through': 1, bridge: 2, hub: 3, shared: 4 };
     flags.sort((a, b) => order[a.kind] - order[b.kind]);
 
     const count = (kind: NodeKind) => counted.filter((n) => n.kind === kind).length;

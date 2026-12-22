@@ -18,7 +18,7 @@ const TILES = [
 /** What the records add up to, worked out from the same chart the officer can open. */
 export function CaseSnapshot({ caseId }: { caseId: string }) {
   const { data } = useChart(caseId);
-  const insight = useMemo(() => (data ? analyse(data.nodes, data.links) : null), [data]);
+  const insight = useMemo(() => (data ? analyse(data.nodes, data.links, data.newContacts) : null), [data]);
 
   // Nothing is shown until there is something to say: the overview must not wait on, or break because of, this card.
   if (!data || !insight || insight.ranked.length === 0) return null;
@@ -89,7 +89,7 @@ export function CaseSnapshot({ caseId }: { caseId: string }) {
               </h3>
               <ul className="space-y-2">
                 {flags.map((flag) => (
-                  <li key={`${flag.kind}-${flag.nodeId}`} className="text-sm">
+                  <li key={`${flag.kind}-${flag.nodeId}-${flag.title}`} className="text-sm">
                     <span className="font-medium">{flag.title}</span>
                     <span className="block text-xs text-muted-foreground">{flag.detail}</span>
                   </li>

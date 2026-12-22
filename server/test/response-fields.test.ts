@@ -25,7 +25,7 @@ const tx = {
 mock.module('../src/lib/db.js', () => ({
   default: {
     $transaction: async (run: (client: typeof tx) => unknown) => run(tx),
-    case: { findUnique: async () => ({ id: 'case-1' }) },
+    case: { findUnique: async () => ({ id: 'case-1', occurredAt: new Date('2026-12-10T10:00:00Z') }) },
     personCase: { findMany: async () => links },
     ownership: { findMany: async () => [] },
     callRecord: { findMany: async () => [] },

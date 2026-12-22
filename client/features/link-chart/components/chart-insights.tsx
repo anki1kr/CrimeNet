@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, ArrowLeftRight, GitBranch, Network, Star } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, CalendarClock, GitBranch, Network, Star } from 'lucide-react';
 import type { Analysis, Flag } from '../analysis';
 import { KIND_COLOUR, groupColour } from '../look';
 import { NODE_KINDS, type ChartNode } from '../types';
@@ -8,6 +8,7 @@ import { NODE_ICONS } from './entity-node';
 import { compactRupees } from '../model';
 
 const FLAG_LOOK: Record<Flag['kind'], { icon: React.ComponentType<{ className?: string }>; name: string; tone: string }> = {
+    'new-contact': { icon: CalendarClock, name: 'New contact', tone: 'text-[#5B21B6] bg-[#EDE9FE]' },
     'pass-through': { icon: ArrowLeftRight, name: 'Money passes through', tone: 'text-[#B45309] bg-[#FEF3C7]' },
     bridge: { icon: GitBranch, name: 'Bridge', tone: 'text-[#9F1239] bg-[#FFE4E6]' },
     hub: { icon: Network, name: 'Busy contact', tone: 'text-[#1D4ED8] bg-[#DBEAFE]' },
@@ -124,7 +125,7 @@ export function ChartInsights({ nodes, analysis, onFocus, onShowGroup }: {
                             const look = FLAG_LOOK[flag.kind];
                             const Icon = look.icon;
                             return (
-                                <li key={`${flag.kind}:${flag.nodeId}`}>
+                                <li key={`${flag.kind}:${flag.nodeId}:${flag.title}`}>
                                     <button type="button" onClick={() => onFocus(flag.nodeId)} className="w-full rounded-lg border px-2.5 py-2 text-left hover:bg-muted">
                                         <span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${look.tone}`}>
                                             <Icon className="h-3 w-3" /> {look.name}

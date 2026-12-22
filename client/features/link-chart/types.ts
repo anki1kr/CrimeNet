@@ -30,12 +30,22 @@ export interface ChartLink {
     events: ChartEvent[];
 }
 
+/** Two phones or accounts first in touch in the days before the incident. */
+export interface NewContact {
+    kind: 'call' | 'money';
+    source: string;
+    target: string;
+    firstAt: string;
+    before: number;
+}
+
 export interface CaseChartData {
     nodes: ChartNode[];
     links: ChartLink[];
     evidence: Array<{ id: string; fileName: string; uploadedAt: string }>;
     truncated: boolean;
     undrawable: number;
+    newContacts?: NewContact[];
 }
 
 export const NODE_KINDS: Record<NodeKind, string> = {

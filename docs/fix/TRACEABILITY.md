@@ -10,9 +10,9 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 774 |
+| works | 775 |
 | broken | 354 |
-| missing | 123 |
+| missing | 122 |
 | stub | 6 |
 | mocked | 1 |
 | superseded | 322 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 577 | 242 | 69 | 2 | 1 | 221 |
+| server | 578 | 242 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -89,7 +89,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0052 | must | server | Link prediction returns scores using common-neighbors, Jaccard and Adamic-Adar. | works | Link prediction is implemented and wired (graph/analytics/link-prediction.service.ts:43) |
 | R-0053 | must | server | Transaction anomaly detection uses rolling z-score/IQR on amount and frequency (statistical, no trained model). | broken | Anomaly detection is amount only (graph/anomaly/anomaly-detection.service.ts:21) |
 | R-0054 | must | server | Communication anomaly detection uses sliding-window burst counts on call/message volume. | works | server/src/cdr/burst-sql.service.ts:10 and server/src/cdr/bursts.ts:11 sliding window, routed at server/src/routes/cdr.routes.ts:31 (no client screen calls it) |
-| R-0055 | must | server | A "new-edge-before-incident" heuristic flags edges first seen shortly before an incident date. | missing | no new-contact-before-incident rule in server/src; grep for newEdge and incidentDate finds nothing |
+| R-0055 | must | server | A "new-edge-before-incident" heuristic flags edges first seen shortly before an incident date. | works | graph/anomaly/new-contacts.ts, shown on the link chart and the case overview |
 | R-0056 | should | server | Timeline analysis shows how the network changed over time. | works | server/src/routes/index.ts:84 mounts the case timeline, client/features/timeline/components/unified-timeline.tsx:60 reads it; link chart has a From/To filter |
 | R-0057 | could | server | Network resilience simulation reports fragmentation after removing a node. | missing | no node-removal or fragmentation simulation in server/src/graph or server/src/routes |
 | R-0058 | must | client | The graph view (reagraph) supports zoom, expanding a node's neighbours and filtering by time and by case. | works | chart-canvas.tsx:118-134 zoom, chart-inspector.tsx:132 add neighbours, chart-toolbar.tsx From/To time filter, one chart per case route |

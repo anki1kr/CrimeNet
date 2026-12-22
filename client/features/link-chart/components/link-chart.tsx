@@ -75,7 +75,7 @@ export function LinkChart({ caseId }: { caseId: string }) {
 
     const view = useMemo(() => visibleChart(all, options), [all, options]);
     // Worked out on the whole chart, so a filter never changes who counts as central.
-    const insight = useMemo(() => analyse(all.nodes, all.links), [all]);
+    const insight = useMemo(() => analyse(all.nodes, all.links, chart.data?.newContacts), [all, chart.data]);
     const span = useMemo(() => timeSpan(all), [all]);
     const path: Path | 'none' | null = useMemo(
         () => (pathFrom && pathTo ? (shortestPath(view.links, pathFrom, pathTo) ?? 'none') : null),

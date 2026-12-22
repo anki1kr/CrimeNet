@@ -58,10 +58,24 @@ export function findingsFor({ node, link }: Picked, chart: CaseChartData, graph:
         });
 
     if (link) {
+        const fresh = (chart.newContacts ?? [])
+            .filter((c) => c.kind === link.kind && [c.source, c.target].every((id) => id === link.source || id === link.target))
+            .map((c): ChartFinding => ({
+                key: `new-contact:${link.id}`,
+                heading: 'First in touch just before the incident',
+                method: 'First record between the two, within 7 days before the incident',
+                scores: [
+                    ['First record', day.format(new Date(c.firstAt))],
+                    ['Records up to the incident', String(c.before)],
+                ],
+                explanation: 'One of them has older records in the files, but none with the other. It is a reason to look, not proof of planning.',
+                sources: files(link.evidenceIds),
+                basis: 'the records between these two',
+            }));
         if (link.kind === 'money') {
-            return unusual(anomalies.filter(({ data }) => data.fromAccountId === link.source && data.toAccountId === link.target));
+            return [...fresh, ...unusual(anomalies.filter(({ data }) => data.fromAccountId === link.source && data.toAccountId === link.target))];
         }
-        if (link.kind !== 'predicted') return [];
+        if (link.kind !== 'predicted') return fresh;
         return predictions
             .filter(({ data }) => data.node1Id === link.source && data.node2Id === link.target)
             .map(({ data, explanation }) => {

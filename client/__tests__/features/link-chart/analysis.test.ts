@@ -45,6 +45,14 @@ describe('analyse', () => {
         expect(result.flags.some((f) => f.kind === 'pass-through' && f.nodeId === 'acc-mid')).toBe(true);
     });
 
+    it('puts contacts that began just before the incident first, and explains them', () => {
+        const contact = (target: string) => ({ kind: 'call' as const, source: 'a', target, firstAt: '2026-12-08T10:00:00Z', before: 2 });
+        const { flags } = analyse(nodes as never, links as never, ['b', 'c', 'd', 'e', 'gone'].map(contact));
+        expect(flags.slice(0, 4).map((f) => f.kind === 'new-contact')).toEqual([true, true, true, false]);
+        expect(flags[0].title).toBe('a and b were first in touch just before the incident');
+        expect(flags[0].detail).toContain('First call on 8 Dec 2026; 2 calls up to the incident.');
+    });
+
     it('adds up the money moved once', () => {
         expect(result.stats.moved).toBe(1950);
     });
