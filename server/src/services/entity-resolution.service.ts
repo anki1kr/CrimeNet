@@ -10,12 +10,17 @@ const TEXT_MATCH_THRESHOLDS = { high: 0.90, medium: 0.80 };
 const PHONETIC_SENTINEL_SCORE = 0.75;
 
 export function stripHonorifics(name: string): string {
-  let cleaned = name.replace(/\b(Shri|Smt|Smt\.|Mohd|Mohd\.|Sardar|Dr|Dr\.|Mr|Mr\.|Mrs|Mrs\.|Ms|Ms\.)\b/gi, '').trim();
+  let cleaned = name.replace(/\b(?:Shri|Smt|Mohd|Sardar|Dr|Mr|Mrs|Ms)\b\.?/gi, '').trim();
   const aliasMatch = cleaned.match(/^(.*?)\s+(?:S\/o|D\/o|W\/o|R\/o|alias|aka)\s+/i);
   if (aliasMatch && aliasMatch[1]) {
     cleaned = aliasMatch[1];
   }
   return cleaned.replace(/\s+/g, ' ').trim();
+}
+
+/** The form of a name people are matched by: Latin letters, no titles, lower case. */
+export async function nameKey(name: string): Promise<string> {
+  return stripHonorifics(await transliterateIndicToLatin(name.trim())).toLowerCase();
 }
 
 export function generateIndicPhoneticKey(name: string): string {
