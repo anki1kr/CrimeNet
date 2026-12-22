@@ -22,7 +22,7 @@ mock.module('./case-assets.js', () => ({
 }));
 
 const { resolveChange } = await import('./resolve-change.js');
-const ask = (kind: 'associate' | 'owns', person: string, other: string) =>
+const ask = (kind: 'associate' | 'family' | 'owns', person: string, other: string) =>
   resolveChange('case-1', `${person} ${other}`, { kind, person, other });
 
 describe('turning a request into records of the case', () => {
@@ -35,6 +35,11 @@ describe('turning a request into records of the case', () => {
       proposal: { type: 'LinkPersonToPerson', personAId: 'p1', personBId: 'p2', relationshipType: 'ASSOCIATED_WITH' },
     });
     expect(personQueries[0].where).toEqual({ caseLinks: { some: { caseId: 'case-1' } } });
+  });
+
+  it('records relatives as family, not as associates', async () => {
+    expect(await ask('family', 'Imran Sheikh', 'Deepu')).toMatchObject({ proposal: { personAId: 'p1', personBId: 'p2', relationshipType: 'FAMILY' } });
+    expect(await ask('family', 'Imran Sheikh', 'Chotu')).toHaveProperty('problem', expect.stringContaining('minor'));
   });
 
   it('asks which person is meant when a name fits two', async () => {

@@ -69,17 +69,60 @@ export function toRisk(rawScore: number): { riskScore: number; band: RiskBand } 
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
+/** How far back the map looks unless it is asked for another period. */
+export const MAP_WINDOW_DAYS = 30;
+
 export interface ZoneRiskScore {
   h3Index: string;
   offenseType: string | null;
+  /** Null when the cell counts the cases of every station. */
+  policeStationId: string | null;
   rawScore: number;
   riskScore: number;   // normalized 0–1
   band: RiskBand;
 }
 
+interface LocatedCase {
+  latitude: number | null;
+  longitude: number | null;
+  offenseType: string;
+  occurredAt: Date;
+  policeStationId: string;
+}
+
+async function locatedCases(where: Record<string, unknown>, windowDays: number | undefined, now: Date): Promise<LocatedCase[]> {
+  const since = windowDays ? { occurredAt: { gte: new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000) } } : {};
+  return prisma.case.findMany({
+    where: {
+      latitude: { not: null },
+      longitude: { not: null },
+      ...notDecoy(await decoyIds('CASE')),
+      ...since,
+      ...where,
+    } as any,
+    select: { latitude: true, longitude: true, offenseType: true, occurredAt: true, policeStationId: true },
+  });
+}
+
+/** One row for each cell and offence type, and one for the cell as a whole. */
+function scoreCells(cases: LocatedCase[], policeStationId: string | null, now: Date): ZoneRiskScore[] {
+  const cells = new Map<string, Map<string | null, number>>();
+  for (const c of cases) {
+    if (c.latitude == null || c.longitude == null) continue;
+    const h3 = latLngToH3(c.latitude, c.longitude, DEFAULT_H3_RESOLUTION);
+    const ageInDays = (now.getTime() - c.occurredAt.getTime()) / (1000 * 60 * 60 * 24);
+    const contribution = severityOf(c.offenseType) * timeDecay(ageInDays);
+    const types = cells.get(h3) ?? new Map<string | null, number>();
+    cells.set(h3, types);
+    for (const type of [c.offenseType, null]) types.set(type, (types.get(type) ?? 0) + contribution);
+  }
+  return [...cells].flatMap(([h3Index, types]) =>
+    [...types].map(([offenseType, rawScore]) => ({ h3Index, offenseType, policeStationId, rawScore, ...toRisk(rawScore) })),
+  );
+}
+
 /**
- * Compute risk scores for all H3 cells from Postgres Case data.
- * Returns one entry per (h3Index, offenseType) plus one aggregate per cell.
+ * Scores worked out now, for one station, offence type or period.
  *
  * @param jurisdictionId     - If provided, only cases in this police station are scored.
  * @param offenseTypeFilter  - If provided, only this offense type is scored.
@@ -91,55 +134,22 @@ export async function computeZoneRiskScores(
   windowDays?: number,
 ): Promise<ZoneRiskScore[]> {
   const now = new Date();
+  const cases = await locatedCases(
+    { ...(jurisdictionId ? { policeStationId: jurisdictionId } : {}), ...(offenseTypeFilter ? { offenseType: offenseTypeFilter } : {}) },
+    windowDays,
+    now,
+  );
+  return scoreCells(cases, jurisdictionId ?? null, now);
+}
 
-  const where: Record<string, unknown> = {
-    latitude: { not: null },
-    longitude: { not: null },
-  };
-  Object.assign(where, notDecoy(await decoyIds('CASE')));
-  if (jurisdictionId) where['policeStationId'] = jurisdictionId;
-  if (offenseTypeFilter) where['offenseType'] = offenseTypeFilter;
-  if (windowDays) {
-    const cutoff = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
-    where['occurredAt'] = { gte: cutoff };
-  }
-
-  const cases = await prisma.case.findMany({
-    where: where as any,
-    select: {
-      id: true,
-      latitude: true,
-      longitude: true,
-      offenseType: true,
-      occurredAt: true,
-    },
-  });
-
-  // Aggregate by (h3, offenseType)
-  const cellMap = new Map<string, Map<string, number>>();
-
-  for (const c of cases) {
-    if (c.latitude == null || c.longitude == null) continue;
-    const h3 = latLngToH3(c.latitude, c.longitude, DEFAULT_H3_RESOLUTION);
-    const ageInDays = (now.getTime() - c.occurredAt.getTime()) / (1000 * 60 * 60 * 24);
-    const contribution = severityOf(c.offenseType) * timeDecay(ageInDays);
-
-    // Per-type bucket
-    if (!cellMap.has(h3)) cellMap.set(h3, new Map());
-    const typeMap = cellMap.get(h3)!;
-    typeMap.set(c.offenseType, (typeMap.get(c.offenseType) ?? 0) + contribution);
-
-    // Aggregate bucket (key = '' means all types)
-    typeMap.set('', (typeMap.get('') ?? 0) + contribution);
-  }
-
-  // Flatten into array and normalise
-  const raw: { h3Index: string; offenseType: string | null; rawScore: number }[] = [];
-  for (const [h3, typeMap] of cellMap) {
-    for (const [type, score] of typeMap) {
-      raw.push({ h3Index: h3, offenseType: type === '' ? null : type, rawScore: score });
-    }
-  }
-
-  return raw.map((r) => ({ ...r, ...toRisk(r.rawScore) }));
+/** Everything the map can ask of the stored scores: all stations together, and each on its own. */
+export async function computeMapScores(): Promise<ZoneRiskScore[]> {
+  const now = new Date();
+  const cases = await locatedCases({}, MAP_WINDOW_DAYS, now);
+  const byStation = new Map<string, LocatedCase[]>();
+  for (const c of cases) byStation.set(c.policeStationId, [...(byStation.get(c.policeStationId) ?? []), c]);
+  return [
+    ...scoreCells(cases, null, now),
+    ...[...byStation].flatMap(([stationId, own]) => scoreCells(own, stationId, now)),
+  ];
 }

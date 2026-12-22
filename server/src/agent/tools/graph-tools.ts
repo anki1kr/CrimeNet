@@ -135,11 +135,14 @@ export async function neighbors(input: z.input<typeof NeighborsSchema>, caseId: 
     WITH neighbor, shortest, last(relationships(shortest)) AS via
     RETURN neighbor.id AS neighborId,
            coalesce(neighbor.fullName, neighbor.number, neighbor.accountNumber, neighbor.plateNumber) AS fullName,
-           type(via) AS relType, via.id AS edgeId, via.sourceEvidenceId AS sourceEvidenceId,
+           ${relName('via')} AS relType, via.id AS edgeId, via.sourceEvidenceId AS sourceEvidenceId,
            length(shortest) AS hops
     ORDER BY hops, neighborId LIMIT $limit
   `, { personId, from, to, limit: limitParam(DEFAULT_LIMIT) });
 }
+
+/** A family tie is stored as an association that says so; an answer should call it family. */
+const relName = (rel: string) => `CASE WHEN type(${rel}) = 'ASSOCIATED_WITH' AND ${rel}.type = 'FAMILY' THEN 'FAMILY' ELSE type(${rel}) END`;
 
 /** The shortest chain of case links between two people of the case. */
 export async function pathBetween(input: z.input<typeof PathBetweenSchema>, caseId: string, run = toolRunner) {
@@ -151,7 +154,7 @@ export async function pathBetween(input: z.input<typeof PathBetweenSchema>, case
     WHERE ${pathInCase('path')}
     RETURN [n IN nodes(path) | n.id] AS nodeIds,
            [n IN nodes(path) | coalesce(n.fullName, n.number, n.accountNumber)] AS names,
-           [rel IN relationships(path) | type(rel)] AS relTypes,
+           [rel IN relationships(path) | ${relName('rel')}] AS relTypes,
            [rel IN relationships(path) | rel.id] AS edgeIds,
            length(path) AS hops
     LIMIT 5

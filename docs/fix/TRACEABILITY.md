@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 765 |
-| broken | 363 |
+| works | 774 |
+| broken | 354 |
 | missing | 123 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 568 | 251 | 69 | 2 | 1 | 221 |
+| server | 577 | 242 | 69 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -58,7 +58,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0021 | must | server | Entities that resolve as not relevant to the case are anonymized (k-anonymity or differential-privacy utility) before any graph write. | broken | server/src/security/pii-redaction.service.ts:14 redactNonRelevantPii has no caller; server/src/graph/graph-projector.service.ts:68 writes every full name |
 | R-0022 | must | server | The evidence hash is anchored through `ledger-service` after entity resolution and before the graph write (conflict: I.2 says hashing happens at ingestion). | superseded | RESEARCH.md:5610 anchors original first; server/src/inngest/pipelines/document.pipeline.ts:13 [read] |
 | R-0023 | must | server | Edge confidence factors in the source-reliability weight of the originating record. | works | Confidence follows the reliability of the source kind (server/test/import-confidence.test.ts) [test] |
-| R-0024 | must | server | Zone risk scores are recomputed by an Inngest cron function and cached in `CrimeZoneScore`; map requests read the cache and do not recompute. | broken | Client always sends windowDays 30, which forces live recompute instead of the cache (client/features/map/components/map-view.tsx:169) |
+| R-0024 | must | server | Zone risk scores are recomputed by an Inngest cron function and cached in `CrimeZoneScore`; map requests read the cache and do not recompute. | works | inngest/zone-risk-recompute.ts stores the scores; the map reads them (controllers/map.controller.ts) |
 | R-0025 | must | client | The dashboard provides: reagraph network view, Google Maps/deck.gl zone view, NL query box, explainability panel, case export, audit trail view. | works | Link chart, deck.gl map, Ask panel, server explanations (graph-analytics.tsx), export (cases/[caseId]/page.tsx:94) and audit log page are all wired; unused explainability-panel.tsx is dead code |
 | R-0026 | must | server | Every action is logged in the Postgres audit table with user and timestamp. | broken | Every API route is audited or records its own entry (server/test/route-registry.test.ts); sign-in, sign-out and failed sign-in are not recorded [test] |
 | R-0027 | must | infra | Pinecone index `face-embeddings` exists with dimension 512 and metric cosine. | superseded | RESEARCH.md:5903 default 128-d face engine; env FACE_EMBEDDING_DIM sets dimension [read] |
@@ -141,7 +141,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0104 | must | server | Each hex score is severity-weighted and time-decayed and normalized to the range 0–1. | works | server/src/geospatial/zone-risk.service.ts:140 severity and decay, normalised by maximum [read] |
 | R-0105 | must | server | Banding: score below 0.33 = green, 0.33 to 0.66 inclusive = amber, above 0.66 = red. | works | Red starts above 0.66 and both limits are amber (geospatial/zone-risk.service.ts; zone-risk.test.ts) [test] |
 | R-0106 | must | client | Zones render with deck.gl `H3HexagonLayer` composited on Google Maps through `GoogleMapsOverlay` from `@deck.gl/google-maps`. | superseded | RESEARCH.md:6257 MapboxOverlay on maplibre; client/features/map/components/map-view.tsx:226 [read] |
-| R-0107 | must | server | The zone endpoint supports filters: offense type, time window, jurisdiction. | broken | Cached zone read ignores jurisdiction (controllers/map.controller.ts:66) |
+| R-0107 | must | server | The zone endpoint supports filters: offense type, time window, jurisdiction. | works | controllers/map.controller.ts filters stored scores by offence and station; another period is worked out |
 | R-0108 | must | server | Map/zone data is read-only and readable by all three roles. | superseded | RESEARCH.md:5467-5468 six-role matrix; server/src/auth/policy/matrix.ts:34,61,77 [read] |
 | R-0109 | must | infra | The ledger is a permissioned Hyperledger Fabric network; each organization runs its own peer under its own MSP on one shared channel. | superseded | RESEARCH.md:5637 Postgres hash-chain provider replaces Fabric network [read] |
 | R-0110 | must | infra | The Fabric channel has the organizations `PoliceOrg`, `BankOrg`, `TelecomOrg`, `IntelOrg`. | superseded | RESEARCH.md:5637 and 5076 hash chain, no Fabric organisations [read] |
@@ -190,7 +190,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0153 | must | server | `controllers/crud-controller.factory.ts` exports `createCrudController<T>(repository, schema)` used for simple resources. | missing | no createCrudController or crud-controller.factory.ts in server/src |
 | R-0154 | should | server | Graph, face-match, NL-query and ledger controllers are hand-written, not produced by the factory. | works | server/src/controllers graph, face and nl-query are hand-written; ledger handled in routes [read] |
 | R-0155 | must | server | Every controller is wrapped by `common/async-handler.ts`, which catches errors and produces one error shape. | works | server/src/utils/async-handler.ts wraps routes; one errorHandler at app.ts:74 [read] |
-| R-0156 | must | server | `/me/permissions` returns the signed-in user's role and their slice of `RBAC_POLICY`. | broken | Me permissions endpoint returns no role (routes/me.routes.ts:11) |
+| R-0156 | must | server | `/me/permissions` returns the signed-in user's role and their slice of `RBAC_POLICY`. | works | routes/me.routes.ts returns the role with its permissions |
 | R-0157 | must | client | `lib/api/hooks/create-resource-hooks.ts` generates `useX`, `useXList`, `useCreateX`, `useUpdateX` from one typed API path. | superseded | Replaced by per-feature hooks in client/features/<domain>/api with a typed client (RESEARCH.md:5986 P23); no factory is used |
 | R-0158 | must | client | `lib/permissions.ts` and `<CanAccess resource action>` gate UI from the policy returned by the backend; components contain no direct `role === "ADMIN"` checks. | superseded | RESEARCH.md:5998 deletes lib/permissions.ts for useCan; client/lib/hooks/use-can.ts [read] |
 | R-0159 | must | server | `better-auth.config.ts` uses `prismaAdapter(prisma, { provider: "postgresql" })` with the shared client. | works | server/src/lib/auth.ts:40-41 prismaAdapter with postgresql provider and shared client [read] |
@@ -258,7 +258,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0221 | could | server | Pinecone namespaces per state are future-scope and not built now. | works | No per-state namespaces built, as required; namespaces are per case and engine [read] |
 | R-0222 | could | infra | Kubernetes manifests are future-scope only. | works | No Kubernetes manifests in the repository, as required [read] |
 | R-0223 | must | infra | CDR, bank and telecom ingestion endpoints each use a per-source client certificate at the proxy. | missing | No proxy and no per-source client certificate for CDR, bank or telecom ingestion (docker-compose.yml:182; server/src/routes/cdr.routes.ts:18) |
-| R-0224 | must | server | RBAC is enforced by Express middleware on every protected route. | broken | Evidence view, tile and working-copy routes carry no requirePermission; access is checked only inside the controller (routes/evidence.routes.ts:77) |
+| R-0224 | must | server | RBAC is enforced by Express middleware on every protected route. | works | test/route-registry.test.ts fails for a route without a role check that is not on its short list |
 | R-0225 | must | infra | Each of `backend/` (server), `web/` (client), `ner-service/`, `face-recognition-service/`, `ledger-service/` has its own `package.json` or `requirements.txt` and its own `Dockerfile` | works | Each service folder has package.json or requirements.txt and its own Dockerfile [read] |
 | R-0226 | must | infra | Each of the five projects installs and builds on its own, with no dependency on a sibling folder | works | grep for sibling-folder imports in server, client, ledger-service found none [read] |
 | R-0227 | must | infra | No monorepo tooling at the repo root (no `workspaces`, turbo, nx, lerna, pnpm-workspace) | works | No root package.json, workspaces, turbo, nx or lerna files [read] |
@@ -345,7 +345,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0308 | must | server | `CrimeZoneScore` has `h3Index`, `offenseType?`, `riskScore`, `band`, `computedAt`, `@@unique([h3Index, offenseType])`, `@@index([band])`, table `crime_zone_score` | superseded | RESEARCH.md:5439 unique on (h3Index, offenseKey) [read] |
 | R-0309 | must | server | `CrimeZoneScore.riskScore` is normalized to the range 0 to 1 | works | server/src/geospatial/zone-risk.service.ts:140 normalises by maximum to 0-1 [read] |
 | R-0310 | must | server | A `CrimeZoneScore` row with `offenseType = null` is the aggregate across all offense types for that cell, and there is at most one per `h3Index` | superseded | RESEARCH.md:5439 non-null offenseKey replaces null offenseType [read] |
-| R-0311 | must | server | Zone scores are cached in `CrimeZoneScore` and recomputed on a schedule, not on every map request | broken | Map requests bypass cached zone scores when windowDays is set (controllers/map.controller.ts:58) |
+| R-0311 | must | server | Zone scores are cached in `CrimeZoneScore` and recomputed on a schedule, not on every map request | works | controllers/map.controller.ts reads CrimeZoneScore; recomputed every six hours and after a case changes |
 | R-0312 | must | server | `enum LedgerAnchorType` has exactly `EVIDENCE_HASH`, `AUDIT_BATCH`, `GRAPH_SNAPSHOT` | superseded | RESEARCH.md:5640 wider anchored types; prisma/schema/ledger.prisma uses string [read] |
 | R-0313 | must | server | `LedgerAnchor` has `anchorType`, `resourceType`, `resourceId?`, `hash`, `txId`, `anchoredAt`, `@@index([resourceType, resourceId])`, table `ledger_anchor` | superseded | RESEARCH.md:5637 hashes live in ledger-service; LedgerAnchor holds sequence and entry id [read] |
 | R-0314 | must | server | `LedgerAnchor` stores only a sha256 hash and tx id; no personal data field | works | server/prisma/schema/ledger.prisma LedgerAnchor has ids and types only, no personal data [read] |
@@ -808,9 +808,9 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0771 | must | server | An explicit cross-case request from a user with the cross-case permission succeeds. | works | Route uses the cross case search permission and service (routes/access.routes.ts:75) |
 | R-0772 | must | server | A person named with a phonetic-variant spelling still resolves through the existing matcher. | works | nl-query/cypher-generator.service.ts uses isPhoneticMatch for mention resolution. [read] |
 | R-0773 | must | server | A person named with an exact alias stored in the case resolves to that Person. | works | nl-query/cypher-generator.service.ts scores aliases as well as fullName. [read] |
-| R-0774 | must | server | Write proposals are a discriminated union with exactly the shapes `LinkPersonToEvidence { personId, evidenceFileId, relationshipType, reasoning }`, `LinkPersonToPerson { personAId, personBId, relationshipType, reasoning }`, `LinkPersonToAsset { personId, assetId, assetType, reasoning }`. | broken | Proposal types lack the FAMILY relationship (rag/state.ts:6) |
+| R-0774 | must | server | Write proposals are a discriminated union with exactly the shapes `LinkPersonToEvidence { personId, evidenceFileId, relationshipType, reasoning }`, `LinkPersonToPerson { personAId, personBId, relationshipType, reasoning }`, `LinkPersonToAsset { personId, assetId, assetType, reasoning }`. | works | rag/state.ts WriteProposal |
 | R-0775 | must | server | `LinkPersonToEvidence.relationshipType` accepts only `MENTIONED_IN` or `ASSOCIATED_WITH`. | works | rag/state.ts restricts evidence links to MENTIONED_IN or ASSOCIATED_WITH. [read] |
-| R-0776 | must | server | `LinkPersonToPerson.relationshipType` accepts only `ASSOCIATED_WITH` or `FAMILY`. | broken | Relationship proposal union still has no FAMILY type (rag/state.ts:8) |
+| R-0776 | must | server | `LinkPersonToPerson.relationshipType` accepts only `ASSOCIATED_WITH` or `FAMILY`. | works | rag/state.ts accepts ASSOCIATED_WITH or FAMILY |
 | R-0777 | must | server | `LinkPersonToAsset.assetType` accepts only `Phone`, `BankAccount` or `Vehicle`. | works | rag/state.ts restricts assetType to Phone, BankAccount, Vehicle. [read] |
 | R-0778 | must | server | A proposal that references an id that does not exist is rejected before `interrupt()` is called and is never shown to the inspector. | works | Live workflow validates the ids of a proposal before the approval interrupt (rag/workflow.ts:16) |
 | R-0779 | must | server | A proposal with empty or missing `reasoning` is rejected at proposal-creation time. | works | rag/state.ts and agent/tools/propose-link.tool.ts require non-empty reasoning. [read] |
@@ -836,7 +836,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0799 | must | server | Executor writes run in a write session/transaction (not `executeRead()`) with a timeout. | superseded | RESEARCH.md:5779 executor writes Postgres, not a Neo4j write session. [read] |
 | R-0800 | must | server | Immediately before the MERGE the executor verifies both ids resolve to existing nodes of the expected labels; if one is missing it fails with a clear error and writes nothing. | broken | Executor does not re-verify the asset belongs to the case before writing (nl-query/graph-write-executor.service.ts:116) |
 | R-0801 | must | server | Each executed write creates an `AuditLog` entry holding the proposal as shown, the approving user, the time, the agent's reasoning and the resulting relationship id. | broken | Audit entry holds no resulting relationship id (nl-query/graph-write-executor.service.ts:116) |
-| R-0802 | must | server | Executing the same approved proposal twice results in one relationship. | broken | Co-occurrence create has no duplicate check (nl-query/graph-write-executor.service.ts:58) |
+| R-0802 | must | server | Executing the same approved proposal twice results in one relationship. | works | nl-query/graph-write-executor.service.ts looks for the link before writing; sightings can no longer be proposed |
 | R-0803 | must | client | `client/features/agent-chat/` exists with a chat panel showing the message list (user questions and agent answers) and a text input. | works | features/agent-chat/components/agent-chat-panel.tsx shows the message list, answers and a text input; opened from cases/[caseId]/page.tsx:85 |
 | R-0804 | must | client | A pending-approval response renders as a distinct bordered card with the proposed change in plain language, the agent's reasoning, and Approve and Reject buttons. | works | client agent-chat-panel.tsx renders bordered approval card with reasoning and buttons. [read] |
 | R-0805 | must | client | A hook (`useAgentChat`) calls `POST /api/nl-query/chat` and `POST /api/nl-query/chat/:threadId/resume`. | works | client use-agent-chat.ts calls /api/nl-query/chat and /resume. [read] |
@@ -1054,7 +1054,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-1017 | must | server | `importCdrFile` and `importTransactionFile` accept `options.dryRun`; a dry run returns the summary and writes zero rows | superseded | RESEARCH.md:5670 preview endpoint replaces dryRun option. [read] |
 | R-1018 | must | server | `executeGraphWriteProposal` handles an `ImportCsv` proposal by running the real import on approval (no "Unknown proposal type") | works | ImportCsv execution commits the CDR import (nl-query/graph-write-executor.service.ts:180) |
 | R-1019 | must | server | `server/src/env.ts` uses `z.stringbool()` so `RAG_HYBRID_SEARCH_ENABLED=false` parses to `false` | works | config/env-schema.ts custom stringbool parses RAG_HYBRID_SEARCH_ENABLED=false as false. [read] |
-| R-1020 | must | server | env.ts defines `INTERNAL_SERVICE_KEY` (min 32 chars), `LEDGER_SERVICE_URL`, `INNGEST_BASE_URL`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_DEV`, `DB_POOL_MAX`, `DB_SSL` | broken | Internal service key only needs one character (config/env-schema.ts:81) |
+| R-1020 | must | server | env.ts defines `INTERNAL_SERVICE_KEY` (min 32 chars), `LEDGER_SERVICE_URL`, `INNGEST_BASE_URL`, `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_DEV`, `DB_POOL_MAX`, `DB_SSL` | works | config/env-schema.ts asks for at least 32 characters |
 | R-1021 | must | server | With `NODE_ENV=production`, env validation rejects placeholder secrets ("password", "dev-...", "abc", "changeme") and requires the INNGEST keys | broken | Only dev-only prefixes and the literal password are rejected as secrets (config/env-schema.ts:251) |
 | R-1022 | must | server | `scripts/gen-env-example.ts` generates `server/.env.example` from the Zod schema, and a test fails when `.env.example` lacks a schema key | broken | Env example script writes only the repo root example (server/scripts/env-example.ts:6) |
 | R-1023 | must | server | `lib/db.ts` reads configuration only through env.ts and configures the pg Pool (max, idle timeout, ssl) | broken | Database pool has no idle timeout and disables certificate verification (lib/db.ts:14) |

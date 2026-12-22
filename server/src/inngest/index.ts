@@ -1,5 +1,5 @@
 import { vectorReconciler } from './vector-reconciler.js';
-import { zoneRiskRecompute } from './zone-risk-recompute.js';
+import { zoneRiskRecompute, zoneRiskRefresh } from './zone-risk-recompute.js';
 import { auditThreatMonitor } from './audit-threat-monitor.js';
 import { verifyAuditChain } from './audit-verify.js';
 import { anchorAuditLog } from './audit-anchor.js';
@@ -19,6 +19,7 @@ export const functions = [
   processEvidence,
   vectorReconciler,
   zoneRiskRecompute,
+  zoneRiskRefresh,
   auditThreatMonitor,
   verifyAuditChain,
   anchorAuditLog,

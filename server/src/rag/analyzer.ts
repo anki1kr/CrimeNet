@@ -14,7 +14,7 @@ export const IntentSchema = z.object({
   reasoning: z.string(),
   // Names as the officer wrote them. Record ids are never asked of the model.
   change: z
-    .object({ kind: z.enum(['associate', 'mentioned_in', 'owns']), person: z.string(), other: z.string() })
+    .object({ kind: z.enum(['associate', 'family', 'mentioned_in', 'owns']), person: z.string(), other: z.string() })
     .nullish(),
 });
 
@@ -38,7 +38,8 @@ Determine the intent:
 - WRITE: Query proposes adding/editing data (e.g. "Link John to Jane").
 - SMALLTALK: General greeting or out-of-domain chat.
 
-For WRITE only, fill 'change': kind 'associate' (two people know or work with each other), 'mentioned_in' (a person
+For WRITE only, fill 'change': kind 'associate' (two people know or work with each other), 'family' (they are
+related by blood or marriage), 'mentioned_in' (a person
 appears in a file) or 'owns' (a person holds or uses a phone, account or vehicle); 'person' is the person's name and
 'other' is the second name, the file name or the number, copied exactly as written.
 

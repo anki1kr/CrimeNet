@@ -20,6 +20,7 @@ describe('graph-write-executor', () => {
         (prisma.personEvidenceMention as any).create = mock(async () => ({ id: 'pm1' })) as any;
         (prisma.personEvidenceMention as any).findFirst = mock(async () => null) as any;
         prisma.familyOrAssociate.findFirst = mock(async () => null) as any;
+        prisma.person.findUnique = mock(async () => ({ isMinor: false })) as any;
         prisma.ownership.findFirst = mock(async () => null) as any;
         prisma.ownership.update = mock(async () => ({ id: 'ow1' })) as any;
     });
@@ -43,13 +44,20 @@ describe('graph-write-executor', () => {
             type: 'LinkPersonToPerson',
             personAId: 'p1',
             personBId: 'p2',
-            relationshipType: 'CO_OCCURRED_WITH',
+            relationshipType: 'FAMILY',
             reasoning: 'test'
         }, 'user1', 'case1');
 
-        expect(result).toEqual({ relationshipType: 'CO_OCCURRED_WITH' });
-        expect(prisma.coOccurrence.create).toHaveBeenCalled();
+        expect(result).toEqual({ relationshipType: 'FAMILY' });
+        expect((prisma.familyOrAssociate.create as any).mock.calls[0][0].data).toMatchObject({ personAId: 'p1', personBId: 'p2', associationType: 'FAMILY' });
         expect(prisma.outboxEvent.create).toHaveBeenCalled();
+    });
+
+    test('does not record a sighting nobody gave a time or place for', async () => {
+        const proposal = { type: 'LinkPersonToPerson', personAId: 'p1', personBId: 'p2', relationshipType: 'CO_OCCURRED_WITH', reasoning: 'test' };
+        await expect(executeGraphWriteProposal(proposal as any, 'user1', 'case1')).rejects.toThrow('Invalid relationshipType');
+        expect(prisma.coOccurrence.create).not.toHaveBeenCalled();
+        expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
     });
 
     test('executes LinkPersonToAsset by creating Postgres record and outbox event', async () => {

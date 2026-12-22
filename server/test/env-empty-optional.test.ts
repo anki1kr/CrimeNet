@@ -13,7 +13,7 @@ const REQUIRED: Record<string, string> = {
   ALLOWED_GOOGLE_WORKSPACE_DOMAIN: 'example.org',
   PINECONE_API_KEY: 'key',
   PINECONE_INDEX_NAME: 'idx',
-  INTERNAL_SERVICE_KEY: 'k',
+  INTERNAL_SERVICE_KEY: 'k'.repeat(32),
   LLM_API_KEY: 'k',
   S3_ENDPOINT: 'http://localhost:9000',
   S3_BUCKET: 'b',

@@ -4,7 +4,7 @@ import type { PersonChoice } from '../nl-query/cypher-generator.service.js';
 import type { RetrievedChunk } from './retriever.js';
 export type WriteProposal = 
   | { type: 'LinkPersonToEvidence'; personId: string; evidenceFileId: string; relationshipType: 'MENTIONED_IN' | 'ASSOCIATED_WITH'; reasoning: string }
-  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'CO_OCCURRED_WITH'; reasoning: string }
+  | { type: 'LinkPersonToPerson'; personAId: string; personBId: string; relationshipType: 'ASSOCIATED_WITH' | 'FAMILY'; reasoning: string }
   | { type: 'LinkPersonToAsset'; personId: string; assetId: string; assetType: 'Phone' | 'BankAccount' | 'Vehicle'; reasoning: string }
   | { type: 'ImportCsv'; evidenceFileId: string; format: 'CDR' | 'TRANSACTION'; summary: any; reasoning: string };
 
@@ -20,7 +20,7 @@ export const WriteProposalSchema = z.union([
     type: z.literal('LinkPersonToPerson'),
     personAId: z.string(),
     personBId: z.string(),
-    relationshipType: z.enum(['ASSOCIATED_WITH', 'CO_OCCURRED_WITH']),
+    relationshipType: z.enum(['ASSOCIATED_WITH', 'FAMILY']),
     reasoning: z.string().min(1, 'Reasoning is required')
   }),
   z.object({

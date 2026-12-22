@@ -2,7 +2,7 @@
 import { describe, it, expect, mock } from 'bun:test';
 
 process.env.OPENAI_API_KEY = 'test-key';
-process.env.INTERNAL_SERVICE_KEY = 'test';
+process.env.INTERNAL_SERVICE_KEY = 'test'.repeat(8);
 process.env.GATEWAY_SECRET_TOKEN = 'test';
 
 const mockPrisma = {

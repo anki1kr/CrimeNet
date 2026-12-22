@@ -6,6 +6,7 @@ import { AppResponse } from '../types/app-response.js';
 import { AppError } from '../types/app-error.js';
 import { buildCaseScope } from '../auth/case-access.service.js';
 import { logAuditAction } from '../audit/audit.service.js';
+import { requestZoneRefresh } from '../graph/request-projection.js';
 import prisma from '../lib/db.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { Role } from '../auth/policy/types.js';
@@ -54,6 +55,7 @@ export async function createCase(req: Request, res: Response): Promise<void> {
     resourceType: 'case',
     resourceId: newCase.id,
   });
+  await requestZoneRefresh();
   AppResponse.created(res, 'Case created successfully.', newCase);
 }
 
@@ -103,6 +105,9 @@ export async function getCase(req: Request, res: Response): Promise<void> {
   AppResponse.ok(res, 'Case fetched successfully.', c);
 }
 
+/** What the map scores are worked out from. */
+const ON_THE_MAP = ['latitude', 'longitude', 'offenseType', 'occurredAt', 'policeStationId'];
+
 export async function updateCase(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const body = updateCaseBodySchema.parse(req.body);
@@ -122,6 +127,7 @@ export async function updateCase(req: Request, res: Response): Promise<void> {
   }
 
   const updatedCase = await caseRepository.update(id, body);
+  if (ON_THE_MAP.some((field) => field in body)) await requestZoneRefresh();
   AppResponse.ok(res, 'Case updated successfully.', updatedCase);
 }
 

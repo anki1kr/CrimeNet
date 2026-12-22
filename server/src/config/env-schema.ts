@@ -78,7 +78,7 @@ export const envSchema = z.object({
   NER_SERVICE_URL: z.string().url().default('http://localhost:8000'),
 
   // ── Internal Service Auth ──
-  INTERNAL_SERVICE_KEY: z.string().min(1, 'INTERNAL_SERVICE_KEY is required'),
+  INTERNAL_SERVICE_KEY: z.string().min(32, 'INTERNAL_SERVICE_KEY must be at least 32 characters'),
 
   // ── OpenAI ───────────────────────────────────────────────────────────────────
   LLM_API_KEY: z.string().optional(),

@@ -15,7 +15,7 @@ import { AppError } from '../../types/app-error.js';
 import { caseAssets } from '../../nl-query/case-assets.js';
 
 // Relationship types the LLM is allowed to propose.
-const ALLOWED_PERSON_PERSON_RELS = ['ASSOCIATED_WITH', 'CO_OCCURRED_WITH'] as const;
+const ALLOWED_PERSON_PERSON_RELS = ['ASSOCIATED_WITH', 'FAMILY'] as const;
 const ALLOWED_PERSON_EVIDENCE_RELS = ['MENTIONED_IN', 'ASSOCIATED_WITH'] as const;
 
 export const ProposeLinkSchema = z.discriminatedUnion('type', [

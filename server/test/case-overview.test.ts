@@ -36,6 +36,7 @@ mock.module('../src/lib/db.js', () => ({
       }),
       create: create('case'),
     },
+    outboxEvent: { create: create('outboxEvent') },
     caseAssignment: {
       findFirst: async ({ where }: { where: { caseId: string } }) => (assigned.has(where.caseId) ? { role: 'OWNER' } : null),
       findMany: async () => [...assigned].map((caseId) => ({ caseId })),
@@ -167,6 +168,8 @@ describe('POST /api/cases', () => {
     expect(writes[0]!.data.offenceSectionId).toBe('sec-1');
     expect(writes[0]!.data.offenceSectionIds).toBeUndefined();
     expect(audits.some((a) => a.action === 'CASE_CREATE' && a.caseId === 'case-new')).toBeTrue();
+    // The map scores are redone, so the new case shows without waiting for the schedule.
+    expect(writes.some((w) => w.model === 'outboxEvent' && w.data.topic === 'map.zones.refresh')).toBeTrue();
   });
 
   it('refuses another station for an inspector and for a station supervisor', async () => {

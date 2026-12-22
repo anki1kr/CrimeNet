@@ -73,6 +73,28 @@ const NOT_CASE_DATA = [
   'GET /api/cases/:caseId/team/candidates',
 ];
 
+/** No role is asked for: health, the caller's own things, or a request signed by another system. */
+const NO_ROLE_CHECK = [
+  'GET /healthz',
+  'GET /readyz',
+  'GET /api/health/ready',
+  'GET /api/me/permissions',
+  'GET /api/me/preferences',
+  'PUT /api/me/preferences',
+  'GET /api/playbooks',
+  'POST /api/playbooks',
+  'GET /api/dlp/budget',
+  'GET /api/dlp/devices',
+  'POST /api/dlp/devices',
+  'DELETE /api/dlp/devices/:id',
+  'POST /api/insider/acknowledge-notice',
+  'POST /api/telemetry',
+  // Counts only the caller's own assignments.
+  'GET /api/dashboard/summary',
+  // Sent by the personnel system; the handler checks its signature.
+  'POST /api/insider/admin/personnel-events',
+];
+
 describe('Route Registry', () => {
   const routes = getRegisteredRoutes(registerRoutes);
   const name = (r: { method: string; path: string }) => `${r.method} ${r.path}`;
@@ -90,5 +112,10 @@ describe('Route Registry', () => {
   it('lists no route that is gone or has since been tagged', () => {
     const untagged = new Set(routes.filter((r) => !r.hasAudit).map(name));
     expect([...RECORDS_ITS_OWN, ...NOT_CASE_DATA].filter((entry) => !untagged.has(entry))).toEqual([]);
+  });
+
+  it('checks the role before the handler on every other route', () => {
+    const open = routes.filter((r) => !r.permission).map(name);
+    expect(open.sort()).toEqual([...NO_ROLE_CHECK].sort());
   });
 });

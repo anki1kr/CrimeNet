@@ -18,6 +18,7 @@ const WORDS: Record<string, string> = {
   CALLED: 'called or was called by',
   CO_OCCURRED_WITH: 'appears in the same record as',
   ASSOCIATED_WITH: 'is recorded as associated with',
+  FAMILY: 'is recorded as family of',
   MENTIONED_IN: 'is mentioned in',
   OWNS: 'is recorded as holding',
   TRANSFERRED_TO: 'has a money transfer with',

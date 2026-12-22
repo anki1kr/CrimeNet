@@ -2,11 +2,13 @@ import prisma from '../lib/db.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import type { WriteProposal } from '../rag/state.js';
 import { commitImport } from '../importers/import.service.js';
-import { SourceReliabilityTier, AssociationType, OwnedAssetType } from '../generated/prisma/client.js';
+import { SourceReliabilityTier, OwnedAssetType, type AssociationType } from '../generated/prisma/client.js';
 import { AppError } from '../types/app-error.js';
 
 /** Nothing is written, projected or audited as a write when the link is already on record. */
 const alreadyRecorded = (relationshipType: string) => ({ relationshipType, alreadyRecorded: true as const });
+
+const PERSON_TIES: Record<string, AssociationType | undefined> = { ASSOCIATED_WITH: 'ASSOCIATE', FAMILY: 'FAMILY' };
 
 export async function executeGraphWriteProposal(proposal: WriteProposal, approvedByUserId: string, caseId: string) {
     if (proposal.type === 'LinkPersonToEvidence') {
@@ -54,46 +56,34 @@ export async function executeGraphWriteProposal(proposal: WriteProposal, approve
         const pB = await prisma.personCase.findFirst({ where: { personId: proposal.personBId, caseId } });
         if (!pB) throw AppError.badRequest(400, `Validation failed: Person B ${proposal.personBId} does not belong to case ${caseId} or does not exist.`);
 
-        if (proposal.relationshipType === 'CO_OCCURRED_WITH') {
-            await prisma.coOccurrence.create({
-                data: {
-                    caseId,
-                    personAId: proposal.personAId,
-                    personBId: proposal.personBId,
-                    reliability: SourceReliabilityTier.CORROBORATED,
-                    confidenceScore: 1.0,
-                    occurredAt: new Date(),
-                }
-            });
-        } else if (proposal.relationshipType === 'ASSOCIATED_WITH') {
-            const pAFull = await prisma.person.findUnique({ where: { id: proposal.personAId } });
-            const pBFull = await prisma.person.findUnique({ where: { id: proposal.personBId } });
-            if (pAFull?.isMinor || pBFull?.isMinor) {
-                throw AppError.badRequest(400, 'Validation failed: Minors cannot be linked via automatic associate edges.');
-            }
-            // Associates are recorded once, whichever of the two was named first.
-            const known = await prisma.familyOrAssociate.findFirst({
-                where: {
-                    associationType: 'ASSOCIATE',
-                    OR: [
-                        { personAId: proposal.personAId, personBId: proposal.personBId },
-                        { personAId: proposal.personBId, personBId: proposal.personAId },
-                    ],
-                },
-            });
-            if (known) return alreadyRecorded(proposal.relationshipType);
-            await prisma.familyOrAssociate.create({
-                data: {
-                    personAId: proposal.personAId,
-                    personBId: proposal.personBId,
-                    associationType: 'ASSOCIATE',
-                    confidenceScore: 0.8,
-                    sourceEvidenceId: null
-                }
-            });
-        } else {
-            throw AppError.badRequest(400, 'Invalid relationshipType for LinkPersonToPerson');
+        // A sighting needs a time and a place, which a request in words does not give; only ties are recorded.
+        const associationType = PERSON_TIES[proposal.relationshipType];
+        if (!associationType) throw AppError.badRequest(400, 'Invalid relationshipType for LinkPersonToPerson');
+        const pAFull = await prisma.person.findUnique({ where: { id: proposal.personAId } });
+        const pBFull = await prisma.person.findUnique({ where: { id: proposal.personBId } });
+        if (pAFull?.isMinor || pBFull?.isMinor) {
+            throw AppError.badRequest(400, 'Validation failed: A minor cannot be linked to another person this way.');
         }
+        // A tie is recorded once, whichever of the two was named first.
+        const known = await prisma.familyOrAssociate.findFirst({
+            where: {
+                associationType,
+                OR: [
+                    { personAId: proposal.personAId, personBId: proposal.personBId },
+                    { personAId: proposal.personBId, personBId: proposal.personAId },
+                ],
+            },
+        });
+        if (known) return alreadyRecorded(proposal.relationshipType);
+        await prisma.familyOrAssociate.create({
+            data: {
+                personAId: proposal.personAId,
+                personBId: proposal.personBId,
+                associationType,
+                confidenceScore: 0.8,
+                sourceEvidenceId: null
+            }
+        });
 
         await prisma.outboxEvent.create({
             data: {

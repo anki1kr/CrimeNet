@@ -7,7 +7,8 @@ export function usePermissions() {
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/api/me/permissions');
       if (error) throw error;
-      return data?.data ?? data ?? [];
+      const body = data?.data ?? data;
+      return Array.isArray(body) ? body : (body?.permissions ?? []);
     },
     staleTime: 5 * 60 * 1000,
   });

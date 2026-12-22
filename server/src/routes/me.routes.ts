@@ -14,7 +14,7 @@ meRouter.get(
     const role = (req.session?.user as any)?.role as Role;
     const matrix = POLICY_MATRIX[role];
     if (!matrix) {
-      AppResponse.ok(res, 'Permissions', []);
+      AppResponse.ok(res, 'Permissions', { role: role ?? null, permissions: [] });
       return;
     }
     
@@ -29,6 +29,6 @@ meRouter.get(
       }
     }
     
-    AppResponse.ok(res, 'Permissions', permissions);
+    AppResponse.ok(res, 'Permissions', { role, permissions });
   })
 );

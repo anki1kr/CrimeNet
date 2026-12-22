@@ -6,7 +6,8 @@ export function describeChange(proposal: WriteProposal | undefined, names: Recor
   const name = (id: string | undefined, kind: string) => (id && names[id]) || kind;
 
   if (proposal.type === 'LinkPersonToPerson') {
-    return `Record ${name(proposal.personAId, 'a person')} and ${name(proposal.personBId, 'a person')} as associates.`;
+    const tie = proposal.relationshipType === 'FAMILY' ? 'family' : 'associates';
+    return `Record ${name(proposal.personAId, 'a person')} and ${name(proposal.personBId, 'a person')} as ${tie}.`;
   }
   if (proposal.type === 'LinkPersonToEvidence') {
     return `Record that ${name(proposal.personId, 'a person')} appears in ${name(proposal.evidenceFileId, 'a file')}.`;

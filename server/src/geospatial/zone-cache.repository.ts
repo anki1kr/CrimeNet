@@ -1,82 +1,42 @@
-/**
- * Zone-cache repository — persists computed ZoneRiskScore rows to Postgres.
- *
- * Design choices:
- * - Rows are upserted on (h3Index, offenseType) unique constraint — safe to call multiple
- *   times (idempotent). Prisma's upsert uses "ON CONFLICT DO UPDATE" under the
- *   hood when the index pair is provided in `where`.
- * - Bulk-upsert in a $transaction for atomicity: either the whole batch lands
- *   or none of it does.
- */
+/** The stored zone scores the map reads. They are worked out by the job in `inngest/zone-risk-recompute.ts`. */
 import prisma from '../lib/db.js';
 import type { ZoneRiskScore } from './zone-risk.service.js';
 
-/**
- * Make CrimeZoneScore hold exactly this full recomputation: cells are written, and cells
- * that no longer have a score are removed. Pass the whole result, never a filtered one.
- */
-export async function replaceZoneScores(scores: ZoneRiskScore[]): Promise<void> {
-  const now = new Date();
+const EVERY = 'ALL';
+/** Keeps one statement well inside Postgres's limit on bound values. */
+const ROWS_PER_INSERT = 2000;
 
+/** Makes the stored scores exactly these. Readers see the old set or the new one, never a mixture. */
+export async function replaceZoneScores(scores: ZoneRiskScore[]): Promise<void> {
+  const computedAt = new Date();
+  const rows = scores.map(({ h3Index, offenseType, policeStationId, riskScore, band }) => ({
+    h3Index,
+    offenseType,
+    offenseKey: offenseType ?? EVERY,
+    stationKey: policeStationId ?? EVERY,
+    riskScore,
+    band,
+    computedAt,
+  }));
+  const batches = Array.from({ length: Math.ceil(rows.length / ROWS_PER_INSERT) }, (_, i) =>
+    rows.slice(i * ROWS_PER_INSERT, (i + 1) * ROWS_PER_INSERT),
+  );
   await prisma.$transaction([
-    ...scores.map((s) => {
-      const offenseKey = s.offenseType ?? 'ALL';
-      return prisma.crimeZoneScore.upsert({
-        where: {
-          h3Index_offenseKey: {
-            h3Index: s.h3Index,
-            offenseKey: offenseKey,
-          },
-        },
-        update: {
-          riskScore: s.riskScore,
-          band: s.band,
-          computedAt: now,
-        },
-        create: {
-          h3Index: s.h3Index,
-          offenseType: s.offenseType,
-          offenseKey: offenseKey,
-          riskScore: s.riskScore,
-          band: s.band,
-          computedAt: now,
-        },
-      });
-    }),
-    prisma.crimeZoneScore.deleteMany({ where: { computedAt: { lt: now } } }),
+    prisma.crimeZoneScore.deleteMany({}),
+    ...batches.map((data) => prisma.crimeZoneScore.createMany({ data })),
   ]);
 }
 
-/**
- * Read cached scores from Postgres with optional filters.
- * Used by the map API endpoint — no GDS/Neo4j involved; this is pure PG.
- */
-export async function getZoneScores(opts: {
-  offenseType?: string | null;
-  band?: string | null;
-  limit?: number;
-}) {
-  const where: Record<string, unknown> = {};
-
-  if (opts.offenseType) {
-    where['offenseType'] = opts.offenseType;
-  } else {
-    // Default: return aggregate rows (offenseType = null)
-    where['offenseType'] = null;
-  }
-
-  if (opts.band) where['band'] = opts.band;
-
+/** Without an offence type or a station, the scores that count all of them. */
+export async function getZoneScores(opts: { offenseType?: string; band?: 'GREEN' | 'AMBER' | 'RED'; policeStationId?: string }) {
   return prisma.crimeZoneScore.findMany({
-    where: where as any,
-    orderBy: { riskScore: 'desc' },
-    take: opts.limit ?? 5000,
-    select: {
-      h3Index: true,
-      offenseType: true,
-      riskScore: true,
-      band: true,
-      computedAt: true,
+    where: {
+      offenseType: opts.offenseType ?? null,
+      stationKey: opts.policeStationId ?? EVERY,
+      ...(opts.band ? { band: opts.band } : {}),
     },
+    orderBy: { riskScore: 'desc' },
+    take: 5000,
+    select: { h3Index: true, offenseType: true, riskScore: true, band: true, computedAt: true },
   });
 }

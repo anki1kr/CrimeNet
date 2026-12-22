@@ -1,9 +1,8 @@
-import { logger } from '../utils/logger.js';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AppResponse } from '../types/app-response.js';
 import { getZoneScores } from '../geospatial/zone-cache.repository.js';
-import { computeZoneRiskScores } from '../geospatial/zone-risk.service.js';
+import { computeZoneRiskScores, MAP_WINDOW_DAYS } from '../geospatial/zone-risk.service.js';
 import { logAuditAction } from '../audit/audit.service.js';
 import { sessionUser } from '../auth/session-user.js';
 import { listIncidents } from '../map/incidents.service.js';
@@ -43,27 +42,17 @@ export async function getMapIncidents(req: Request, res: Response): Promise<void
 }
 
 /**
- * GET /api/map/zones
- * Returns cached CrimeZoneScore rows. Filters:
- *   - offenseType (string): filter to a specific offense type; omit for aggregates
- *   - band (GREEN | AMBER | RED): filter by risk band
- *   - windowDays (integer): re-score on-the-fly for the given recent window
- *   - jurisdiction (policeStationId): applied to live queries
+ * GET /api/map/zones: risk by cell, from the stored scores. Filters: offenseType, band and
+ * jurisdiction (a police station id). Scores are stored for one period only, so another
+ * `windowDays` is worked out on the spot.
  */
 export async function getMapZones(req: Request, res: Response): Promise<void> {
-  const { offenseType, band, windowDays, jurisdiction } = mapQuerySchema.parse(req.query);
-
-  // If a time-window filter is requested, recompute on the fly from Postgres
-  // (the scheduled cache may be stale for short windows).
-  if (windowDays) {
-    const live = await computeZoneRiskScores(jurisdiction, offenseType, windowDays);
-    // Not cached: these are for one window and one station. One row for each cell.
-    const cells = live.filter((row) => row.offenseType === null && (!band || row.band === band));
-    AppResponse.ok(res, 'Zone scores (live).', cells);
+  const { offenseType, band, windowDays = MAP_WINDOW_DAYS, jurisdiction } = mapQuerySchema.parse(req.query);
+  if (windowDays === MAP_WINDOW_DAYS) {
+    const scores = await getZoneScores({ offenseType, band, policeStationId: jurisdiction });
+    AppResponse.ok(res, 'Zone scores (cached).', scores);
     return;
   }
-
-  const scores = await getZoneScores({ offenseType, band });
-  AppResponse.ok(res, 'Zone scores (cached).', scores);
+  const live = await computeZoneRiskScores(jurisdiction, offenseType, windowDays);
+  AppResponse.ok(res, 'Zone scores (live).', live.filter((row) => row.offenseType === null && (!band || row.band === band)));
 }
-

@@ -68,26 +68,32 @@ evidenceRouter.get('/cases/:caseId',
   asyncHandler(getEvidenceCases),
 );
 
+// These four take the role only. Which file it is, and whether an officer of another station was
+// granted it, is settled in the handler: a case check here would refuse every such grant.
 evidenceRouter.get('/:id',
   withAudit('READ', 'evidence'),
+  requirePermission('evidence', 'read'),
   asyncHandler(getEvidenceDetails),
 );
 
 // X2: Secure viewer — issues a single-use viewer token; no bytes leave here
 evidenceRouter.get('/:id/viewer-session',
   withAudit('EVIDENCE_VIEW', 'evidence'),
+  requirePermission('evidence', 'read'),
   asyncHandler(getViewerSession),
 );
 
 // X2: Tile streaming — consumes viewer token, returns watermarked PNG
 evidenceRouter.get('/:id/tile/:page',
   withAudit('EVIDENCE_VIEW_TILE', 'evidence'),
+  requirePermission('evidence', 'read'),
   asyncHandler(getTile),
 );
 
 // X2: Download working copy — watermarked, budgeted, receipt-anchored
 evidenceRouter.get('/:id/download-working-copy',
   withAudit('EVIDENCE_DOWNLOAD', 'evidence'),
+  requirePermission('evidence', 'download'),
   downloadLimiter,
   asyncHandler(downloadWorkingCopy),
 );

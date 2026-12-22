@@ -166,7 +166,7 @@ export function MapView() {
   const [snapshotError, setSnapshotError] = useState<string>();
 
   // Data queries
-  const zonesQuery = useMapZones({ offenseType: offenseType || undefined, windowDays: 30 });
+  const zonesQuery = useMapZones({ offenseType: offenseType || undefined });
   const incidentsQuery = useMapIncidents(timeRange, {});
 
   const zones = React.useMemo(() => zonesQuery.data ?? [], [zonesQuery.data]);

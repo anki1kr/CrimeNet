@@ -9,7 +9,7 @@ const LOCAL: Record<string, string> = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   BETTER_AUTH_SECRET: 'x'.repeat(32),
   BETTER_AUTH_URL: 'http://localhost:3000',
-  INTERNAL_SERVICE_KEY: 'k'.repeat(16),
+  INTERNAL_SERVICE_KEY: 'k'.repeat(32),
   GATEWAY_SECRET_TOKEN: 't'.repeat(16),
   S3_ENDPOINT: 'http://localhost:9000',
   S3_BUCKET: 'b',

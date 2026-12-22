@@ -7,7 +7,7 @@ import type { WriteProposal } from '../rag/state.js';
 import { caseAssets, plain } from './case-assets.js';
 
 export interface ChangeRequest {
-  kind: 'associate' | 'mentioned_in' | 'owns';
+  kind: 'associate' | 'family' | 'mentioned_in' | 'owns';
   person: string;
   other: string;
 }
@@ -37,7 +37,7 @@ function casePersons(caseId: string) {
 }
 
 const HOW_TO_ASK =
-  'Say who should be linked to what, for example "Record that A is an associate of B" or "Record that A uses the number 9800000000".';
+  'Say who should be linked to what, for example "Record that A is an associate of B", "Record that A is the brother of B" or "Record that A uses the number 9800000000".';
 
 export async function resolveChange(caseId: string, question: string, change: ChangeRequest | null): Promise<ResolvedChange> {
   if (!change?.person?.trim() || !change.other?.trim()) return { problem: HOW_TO_ASK };
@@ -49,14 +49,15 @@ export async function resolveChange(caseId: string, question: string, change: Ch
   if ('problem' in person) return person;
   const who = names(person.item)[0]!;
 
-  if (change.kind === 'associate') {
+  if (change.kind === 'associate' || change.kind === 'family') {
+    const family = change.kind === 'family';
     const other = pick(change.other, persons, names, 'person');
     if ('problem' in other) return other;
     if (other.item.id === person.item.id) return { problem: 'Both names point to the same person.' };
-    if (person.item.isMinor || other.item.isMinor) return { problem: 'A minor cannot be recorded as an associate.' };
+    if (person.item.isMinor || other.item.isMinor) return { problem: `A minor cannot be recorded as ${family ? 'family' : 'an associate'} here.` };
     const known = await prisma.familyOrAssociate.findFirst({
       where: {
-        associationType: 'ASSOCIATE',
+        associationType: family ? 'FAMILY' : 'ASSOCIATE',
         OR: [
           { personAId: person.item.id, personBId: other.item.id },
           { personAId: other.item.id, personBId: person.item.id },
@@ -64,9 +65,9 @@ export async function resolveChange(caseId: string, question: string, change: Ch
       },
       select: { id: true },
     });
-    if (known) return { problem: `${who} and ${names(other.item)[0]} are already recorded as associates.` };
+    if (known) return { problem: `${who} and ${names(other.item)[0]} are already recorded as ${family ? 'family' : 'associates'}.` };
     return {
-      proposal: { type: 'LinkPersonToPerson', personAId: person.item.id, personBId: other.item.id, relationshipType: 'ASSOCIATED_WITH', reasoning },
+      proposal: { type: 'LinkPersonToPerson', personAId: person.item.id, personBId: other.item.id, relationshipType: family ? 'FAMILY' : 'ASSOCIATED_WITH', reasoning },
     };
   }
 

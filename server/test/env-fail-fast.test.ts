@@ -58,6 +58,11 @@ describe('server settings: fail fast', () => {
     expect(r.out).not.toContain('ENV_OK');
   });
 
+  it('refuses an internal service key short enough to guess', () => {
+    expect(parseEnv({ ...VALID, INTERNAL_SERVICE_KEY: 'k'.repeat(31) }).success).toBeFalse();
+    expect(parseEnv({ ...VALID, INTERNAL_SERVICE_KEY: 'k'.repeat(32) }).success).toBeTrue();
+  });
+
   it('treats REPLACE_ME placeholders as missing', () => {
     const r = runEnvImport({ ...VALID, S3_SECRET_ACCESS_KEY: PLACEHOLDER });
     expect(r.code).toBe(1);
