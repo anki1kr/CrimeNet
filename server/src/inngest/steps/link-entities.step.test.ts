@@ -1,8 +1,9 @@
 import { describe, it, expect, mock, beforeEach } from 'bun:test';
 
 let entities: { text: string; normalized: string; label: string }[] = [];
-let chunks: { recognizedFields: unknown }[] = [];
+let chunks: { recognizedFields: unknown; evidenceFile?: { sourceType: string | null; suggestedSourceType: string | null } }[] = [];
 let roles: ReadonlyMap<string, string> = new Map();
+let confidence: ReadonlyMap<string, number> = new Map();
 
 mock.module('../../lib/db.js', () => ({
   default: {
@@ -11,8 +12,9 @@ mock.module('../../lib/db.js', () => ({
   },
 }));
 mock.module('../../services/entity-resolution.service.js', () => ({
-  resolveExtractedPersons: async (_names: string[], _caseId: string, _fileId: string, given: Map<string, string>) => {
+  resolveExtractedPersons: async (_names: string[], _caseId: string, _fileId: string, given: Map<string, string>, sure: Map<string, number>) => {
     roles = given;
+    confidence = sure;
     return [{ id: 'person-1' }];
   },
 }));
@@ -52,6 +54,18 @@ describe('roles given to people read from a file', () => {
 
     expect(roles.get('Imran Sheikh')).toBe('SUSPECT');
     expect(roles.get('Deepak Verma')).toBe('ASSOCIATE');
+  });
+
+  it('is surer of a name in a labelled field than of one spotted in the text', async () => {
+    entities = [person('ravi kumar', 'person'), person('Suresh Patil', 'person')];
+    const parties = [{ name: 'Ravi Kumar', phones: [], accounts: [], vehicles: [] }];
+    chunks = [{ recognizedFields: { parties } }];
+    await run();
+    expect([confidence.get('ravi kumar'), confidence.get('Suresh Patil')]).toEqual([0.8, 0.5]);
+
+    chunks = [{ recognizedFields: { parties }, evidenceFile: { sourceType: null, suggestedSourceType: 'SOCIAL_MEDIA' } }];
+    await run();
+    expect(confidence.get('ravi kumar')).toBe(0.4);
   });
 
   it('takes a person from a name field the extractor missed, and then links what they own', async () => {

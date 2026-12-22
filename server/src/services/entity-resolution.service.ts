@@ -28,6 +28,9 @@ export function generateIndicPhoneticKey(name: string): string {
   return key;
 }
 
+/** For a caller that does not say where it read the name. */
+const UNSURE = 0.5;
+
 /**
  * Records the people named in a file on the case, one record per name. Who may be the same person as
  * somebody already known is worked out afterwards, by `suggestMatches`.
@@ -37,6 +40,8 @@ export async function resolveExtractedPersons(
   caseId: string,
   evidenceFileId?: string,
   roles: ReadonlyMap<string, PersonRoleInCase> = new Map(),
+  /** How sure the file makes us of each name, 0 to 1. */
+  confidence: ReadonlyMap<string, number> = new Map(),
 ) {
   if (!personNames || personNames.length === 0) return [];
   
@@ -91,10 +96,17 @@ export async function resolveExtractedPersons(
 
       // Where the name came from, so an officer can check it against the page.
       if (evidenceFileId) {
+        const mention = { personId: newPerson.id, evidenceFileId };
+        const sure = confidence.get(rawName) ?? UNSURE;
         await tx.personEvidenceMention.upsert({
-          where: { personId_evidenceFileId: { personId: newPerson.id, evidenceFileId } },
-          create: { personId: newPerson.id, evidenceFileId },
+          where: { personId_evidenceFileId: mention },
+          create: { ...mention, confidence: sure },
           update: {},
+        });
+        // The same person can be in a field and in the text of one file; the better reading stands.
+        await tx.personEvidenceMention.updateMany({
+          where: { ...mention, confidence: { lt: sure } },
+          data: { confidence: sure },
         });
       }
 

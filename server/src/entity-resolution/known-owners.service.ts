@@ -8,14 +8,10 @@
  * Every link is a claim read by software: it is stored unconfirmed, and nothing here creates a person.
  */
 import prisma from '../lib/db.js';
-import { OwnedAssetType, SourceReliabilityTier } from '../generated/prisma/client.js';
+import { OwnedAssetType } from '../generated/prisma/client.js';
 import type { Party, PartyAccount } from '../parsers/doc/extract-parties.js';
 import { nameKey } from '../services/entity-resolution.service.js';
-
-/** A labelled field says what it is, so it is worth more than a name spotted in prose (UNVERIFIED). */
-const FROM_FORM = { reliability: SourceReliabilityTier.MEDIUM, confidenceScore: 0.8 };
-/** Anyone can type any number into a profile. */
-const FROM_SOCIAL_MEDIA = { reliability: SourceReliabilityTier.LOW, confidenceScore: 0.4 };
+import { worthOf } from './source-worth.js';
 
 type Asset = { phoneId: string } | { bankAccountId: string } | { vehicleId: string };
 
@@ -88,8 +84,7 @@ export async function linkKnownOwners(caseId: string): Promise<number> {
   let linked = 0;
   for (const { evidenceFileId, recognizedFields, evidenceFile } of files) {
     const parties = (recognizedFields as { parties?: Party[] } | null)?.parties ?? [];
-    const type = evidenceFile?.sourceType ?? evidenceFile?.suggestedSourceType;
-    const worth = type === 'SOCIAL_MEDIA' ? FROM_SOCIAL_MEDIA : FROM_FORM;
+    const worth = worthOf(evidenceFile, 'field');
 
     for (const party of parties) {
       if (party.phones.length + party.accounts.length + party.vehicles.length === 0) continue;

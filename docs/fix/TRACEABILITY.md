@@ -10,8 +10,8 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 
 | Status | Rows |
 |---|---|
-| works | 776 |
-| broken | 353 |
+| works | 777 |
+| broken | 352 |
 | missing | 122 |
 | stub | 6 |
 | mocked | 1 |
@@ -29,7 +29,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | infra | 34 | 11 | 14 | 1 | 0 | 34 |
 | ledger-service | 21 | 3 | 4 | 2 | 0 | 22 |
 | ner-service | 29 | 7 | 7 | 0 | 0 | 2 |
-| server | 579 | 241 | 68 | 2 | 1 | 221 |
+| server | 580 | 240 | 68 | 2 | 1 | 221 |
 
 ## Rows
 
@@ -753,7 +753,7 @@ Evidence tags: `[read]` seen in the source, `[test]` shown by running a test or 
 | R-0716 | must | server | The extractor returns `{ recognizedFields, unrecognizedFields, narrativeText }`; `narrativeText` contains only text that did not match the label:value pattern. | superseded | RESEARCH.md:5725 whole-document parser replaces split; current code also leaves labelled lines in narrativeText. [read] |
 | R-0717 | must | server | From the sample FIR form, the extractor returns `firNumber` `34916B12`, `fullName` `Mrs Conchita Delgado`, `phoneNumber` `+16519730442`, `imei` `51-443317-588102-0`, `vehicleRegistrationNumber` `OY67AZX`. | superseded | RESEARCH.md:5725 replaces the sample-form extractor with a statutory FIR parser |
 | R-0718 | must | server | Recognised structured fields (name, phone, vehicle registration, etc.) are passed directly to entity-resolution / Phone / Vehicle creation without going through NER. | works | Name, phone, account and vehicle fields go straight to people and their assets (parsers/doc/extract-parties.ts, inngest/steps/link-entities.step.ts) [test] |
-| R-0719 | must | server | Data from a labelled field gets a higher default confidence tier than the same data found by narrative NER. | broken | A labelled number is stored as MEDIUM and 0.8, but a labelled name carries no higher tier than one found in prose (entity-resolution/known-owners.service.ts) [read] |
+| R-0719 | must | server | Data from a labelled field gets a higher default confidence tier than the same data found by narrative NER. | works | A name in a labelled field is stored at 0.8 and one spotted in prose at 0.5; numbers in fields stay MEDIUM and 0.8 (entity-resolution/source-worth.ts) [test] |
 | R-0720 | must | server | For a document with recognised label:value lines, only `narrativeText` is sent to ner-service `/extract`. | missing | server/src/inngest/steps/extract-entities.step.ts:15-16 sends each full chunk text to the NER service |
 | R-0721 | must | server | A document with no recognisable label:value lines is sent to NER in full, same as before the change. | works | Every non-empty chunk is sent to NER whether or not it has labelled fields (inngest/steps/extract-entities.step.ts:16) |
 | R-0722 | must | server | `recognizedFields` and `unrecognizedFields` are persisted with the existing NER-entity storage (the `extractedEntities` pattern on `CaseNarrativeEmbedding`), not in a new parallel location. | works | chunk-and-persist.step.ts:33-34 writes recognizedFields and unrecognizedFields on CaseNarrativeEmbedding. [read] |
